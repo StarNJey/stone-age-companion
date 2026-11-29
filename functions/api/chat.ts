@@ -1,3 +1,5 @@
+import { assessSafetyRisk, crisisFallback, nonCrisisFallback, safetyPriorityPrompt, urgentSafetyReply, unsafeSafetyReply } from './safety'
+
 interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>
 }
@@ -292,13 +294,26 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const locale = inferConversationLocale(messages)
   const model = env.AI_MODEL || '@cf/qwen/qwen3.8-27b'
 
-  try {
-    const systemPrompt = createSystemPrompt(gender, locale)
-    const replyText = await generateText(env, model, systemPrompt, messages)
+  const safety = assessSafetyRisk(messages)
+  const visual = safety.level >= 2
+    ? { emotion: 'empathetic' as Emotion, expression: 'concerned' as Expression, gesture: 'hand_to_chest' as Gesture }
+    : chooseVisual(latestUserText)
 
-    const visual = chooseVisual(latestUserText)
-    return json({ text: replyText, ...visual, language: locale, model })
+  // Imminent danger uses a deterministic safety response. Ordinary dialogue remains
+  // on the same original prompt and one model inference as before.
+  if (safety.level === 3) {
+    return json({ text: urgentSafetyReply(locale, safety.type), ...visual, language: locale, model, safetyLevel: safety.level, safetyType: safety.type })
+  }
+
+  try {
+    const systemPrompt = createSystemPrompt(gender, locale) + safetyPriorityPrompt(safety, locale)
+    let replyText = await generateText(env, model, systemPrompt, messages)
+    if (safety.level >= 1 && unsafeSafetyReply(replyText)) replyText = safety.level >= 2 ? crisisFallback(locale, safety.type) : nonCrisisFallback(locale)
+    return json({ text: replyText, ...visual, language: locale, model, safetyLevel: safety.level, safetyType: safety.type })
   } catch (error) {
+    if (safety.level >= 2) {
+      return json({ text: crisisFallback(locale, safety.type), ...visual, language: locale, model, safetyLevel: safety.level, safetyType: safety.type, safetyFallback: true })
+    }
     const message = error instanceof Error ? error.message : '알 수 없는 AI 오류'
     return json({ error: `AI 응답을 만들지 못했습니다: ${message}` }, 502)
   }

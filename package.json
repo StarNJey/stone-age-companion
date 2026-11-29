@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "preview:cf": "npm run build && wrangler pages dev dist --ai AI",
     "deploy": "npm run build && wrangler pages deploy dist",
-    "check:function": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck functions/api/chat.ts functions/api/speech-token.ts",
+    "check:function": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck functions/api/chat.ts functions/api/speech-token.ts functions/api/speech.ts functions/api/safety.ts",
     "check:assets": "python tools/validate_2d_assets.py"
   },
   "dependencies": {

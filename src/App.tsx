@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { Flame, Globe2, LoaderCircle, MessageCircle, Mic, MicOff, RotateCcw, Send, ShieldCheck, Sparkles, UserRound, Users, Wifi, WifiOff, Volume2, VolumeX, Square } from 'lucide-react'
 import CharacterStage from './components/CharacterStage'
 import { sendMessage } from './lib/chat'
-import { speakCharacterLine, stopSpeech, warmSpeechToken } from './lib/speech'
+import { speakCharacterLine, stopSpeech, unlockSpeechAudio, warmSpeechToken } from './lib/speech'
 import { startAutoLanguageVoiceInput, type VoiceInputHandle } from './lib/voice-input'
 import type { CharacterReply, ChatMessage, Emotion, Expression, Gender, Gesture } from './types'
 
@@ -33,6 +33,8 @@ export default function App() {
   const [connectionError, setConnectionError] = useState('')
   const [isListening, setIsListening] = useState(false)
   const [showPrivacy, setShowPrivacy] = useState(false)
+  const [safetyLevel, setSafetyLevel] = useState<0 | 1 | 2 | 3>(0)
+  const [safetyType, setSafetyType] = useState<'none' | 'self_harm' | 'other_harm'>('none')
   const listRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const voiceInputRef = useRef<VoiceInputHandle | null>(null)
@@ -67,6 +69,8 @@ export default function App() {
     setReplyState(initialState)
     setDemoMode(false)
     setConnectionError('')
+    setSafetyLevel(0)
+    setSafetyType('none')
     setSpeechError('')
     setSpeechProvider(null)
     setSpeechLocale(null)
@@ -84,6 +88,8 @@ export default function App() {
     setReplyState(initialState)
     setDemoMode(false)
     setConnectionError('')
+    setSafetyLevel(0)
+    setSafetyType('none')
     setInput('')
     setSpeechError('')
     setSpeechProvider(null)
@@ -123,6 +129,7 @@ export default function App() {
       setSpeechLoading(false)
       return
     }
+    unlockSpeechAudio()
     void playVoice(text, language)
   }
 
@@ -173,6 +180,7 @@ export default function App() {
     event?.preventDefault()
     const content = input.trim()
     if (!content || isSending) return
+    if (autoSpeak) unlockSpeechAudio()
     const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content }
     const nextMessages = [...messages, userMessage]
     setMessages(nextMessages)
@@ -203,6 +211,8 @@ export default function App() {
       })
       setDemoMode(demo)
       setConnectionError(error || '')
+      setSafetyLevel(reply.safetyLevel ?? 0)
+      setSafetyType(reply.safetyType ?? 'none')
       setSpeaking(false)
       if (autoSpeak) void playVoice(reply.text, reply.language)
     } finally {
@@ -234,7 +244,7 @@ export default function App() {
           <span><strong>먼 옛날의 친구</strong><small>STONE AGE COMPANION</small></span>
         </a>
         <div className="top-actions">
-          <button className={`icon-button ${autoSpeak ? 'voice-enabled' : ''}`} type="button" onClick={() => setAutoSpeak((value) => !value)} aria-label={autoSpeak ? '자동 음성 끄기' : '자동 음성 켜기'} title={autoSpeak ? '자동 음성 켜짐' : '자동 음성 꺼짐'}>
+          <button className={`icon-button ${autoSpeak ? 'voice-enabled' : ''}`} type="button" onClick={() => { unlockSpeechAudio(); setAutoSpeak((value) => !value) }} aria-label={autoSpeak ? '자동 음성 끄기' : '자동 음성 켜기'} title={autoSpeak ? '자동 음성 켜짐' : '자동 음성 꺼짐'}>
             {autoSpeak ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
           <span className="language-note"><Globe2 size={14} /> 언어 자동 인식</span>
@@ -296,6 +306,19 @@ export default function App() {
           ))}
           {isSending && <article className="message assistant typing-message"><span className="message-avatar"><Flame size={14} /></span><div className="typing"><i /><i /><i /></div></article>}
         </div>
+        {safetyLevel >= 2 && (
+          <div className="safety-support" role="alert" aria-live="assertive">
+            <strong>{safetyType === 'other_harm' ? '누군가 다칠 수 있는 상황이라면' : '지금 안전을 먼저 챙겨 주세요'}</strong>
+            <span>{safetyType === 'other_harm'
+              ? '상대방과 거리를 두고 위험한 물건을 내려놓으세요. 당장 행동할 것 같다면 긴급 도움을 요청하세요.'
+              : '가능하면 혼자 있지 말고 믿을 수 있는 사람에게 지금 연락해 주세요. 급박한 위험이나 부상·약물 복용이 있다면 즉시 응급 도움을 요청하세요.'}</span>
+            <div className="safety-actions">
+              {safetyType === 'self_harm' && <a href="tel:109">109 자살예방상담</a>}
+              {safetyType === 'other_harm' && <a href="tel:112">112 경찰</a>}
+              <a href="tel:119">119 응급구조</a>
+            </div>
+          </div>
+        )}
         {demoMode && connectionError && (
           <div className="connection-warning">
             <strong>실제 AI에 연결되지 않아 데모 답변을 표시하고 있습니다.</strong>

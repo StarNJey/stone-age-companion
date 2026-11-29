@@ -1,4 +1,3 @@
-import type * as SpeechSDKTypes from 'microsoft-cognitiveservices-speech-sdk'
 import type { Gender } from '../types'
 
 type SpeechCallbacks = {
@@ -55,27 +54,47 @@ function inferLocale(text: string, preferred?: string): string {
   return preferred && voices[preferred] ? preferred : 'en-US'
 }
 
-let activeSynthesizer: SpeechSDKTypes.SpeechSynthesizer | null = null
-let activeDestination: SpeechSDKTypes.SpeakerAudioDestination | null = null
+let activeAudioSource: AudioBufferSourceNode | null = null
+let audioContext: AudioContext | null = null
 let activeBrowserUtterance: SpeechSynthesisUtterance | null = null
 let requestId = 0
 let cachedToken: (TokenResponse & { expiresAt: number }) | null = null
-let speechSdkPromise: Promise<typeof import('microsoft-cognitiveservices-speech-sdk')> | null = null
 
-function loadSpeechSdk() {
-  speechSdkPromise ??= import('microsoft-cognitiveservices-speech-sdk')
-  return speechSdkPromise
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  if (audioContext) return audioContext
+  const AudioContextConstructor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AudioContextConstructor) return null
+  audioContext = new AudioContextConstructor()
+  return audioContext
+}
+
+/** Must be called synchronously from a tap/click to unlock audio on iOS Safari. */
+export function unlockSpeechAudio(): void {
+  const context = getAudioContext()
+  if (!context) return
+  try {
+    if (context.state === 'suspended') void context.resume().catch(() => undefined)
+    const buffer = context.createBuffer(1, 1, context.sampleRate)
+    const source = context.createBufferSource()
+    const gain = context.createGain()
+    gain.gain.value = 0
+    source.buffer = buffer
+    source.connect(gain)
+    gain.connect(context.destination)
+    source.start(0)
+    source.onended = () => { source.disconnect(); gain.disconnect() }
+  } catch { /* Actual playback reports a useful error if the context remains locked. */ }
 }
 
 export function stopSpeech() {
   requestId += 1
-  try { activeDestination?.close() } catch { /* no-op */ }
-  try { activeSynthesizer?.close() } catch { /* no-op */ }
+  try { activeAudioSource?.stop() } catch { /* no-op */ }
+  try { activeAudioSource?.disconnect() } catch { /* no-op */ }
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
   } catch { /* no-op */ }
-  activeSynthesizer = null
-  activeDestination = null
+  activeAudioSource = null
   activeBrowserUtterance = null
 }
 
@@ -96,22 +115,6 @@ export async function warmSpeechToken(): Promise<void> {
   try { await getSpeechCredentials() } catch { /* Azure errors are shown when the user requests speech. */ }
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
-
-function buildSpeechSsml(text: string, voiceName: string, locale: string): string {
-  const escaped = escapeXml(text.trim())
-    .replace(/([.!?。！？])(?=\s|$)/g, '$1<break time="170ms"/>')
-    .replace(/([,，、])(?=\s|[^\s])/g, '$1<break time="85ms"/>')
-  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voiceName}"><prosody rate="-3%">${escaped}</prosody></voice></speak>`
-}
-
 async function speakWithAzure(
   text: string,
   gender: Gender,
@@ -119,61 +122,55 @@ async function speakWithAzure(
   callbacks: SpeechCallbacks,
   currentRequest: number
 ): Promise<void> {
-  const { token, region } = await getSpeechCredentials()
-  if (currentRequest !== requestId) return
-  const SpeechSDK = await loadSpeechSdk()
-  if (currentRequest !== requestId) return
-
-  const voiceSet = voices[locale] ?? voices['en-US']
-  const voiceName = gender === 'female' ? voiceSet.female : voiceSet.male
-  const speechConfig = SpeechSDK.SpeechConfig.fromAuthorizationToken(token, region)
-  speechConfig.speechSynthesisLanguage = locale
-  speechConfig.speechSynthesisVoiceName = voiceName
-  speechConfig.speechSynthesisOutputFormat = SpeechSDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3
-
-  const destination = new SpeechSDK.SpeakerAudioDestination()
-  activeDestination = destination
-  const audioConfig = SpeechSDK.AudioConfig.fromSpeakerOutput(destination)
-  const synthesizer = new SpeechSDK.SpeechSynthesizer(speechConfig, audioConfig)
-  activeSynthesizer = synthesizer
-
-  let markAudioStarted: (() => void) | null = null
-  const audioStarted = new Promise<void>((resolve) => { markAudioStarted = resolve })
-  let hasAudioStarted = false
-  destination.onAudioStart = () => {
-    hasAudioStarted = true
-    callbacks.onProvider?.('azure', locale)
-    callbacks.onStart?.()
-    markAudioStarted?.()
+  const response = await fetch('/api/speech', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify({ text, gender, locale })
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({})) as { error?: string }
+    throw new Error(data.error || `Azure 음성 합성 실패 (${response.status})`)
   }
-  destination.onAudioEnd = () => {
-    callbacks.onEnd?.()
-    synthesizer.close()
-    if (activeSynthesizer === synthesizer) activeSynthesizer = null
-    if (activeDestination === destination) activeDestination = null
+  if (currentRequest !== requestId) return
+
+  const context = getAudioContext()
+  if (!context) throw new Error('이 브라우저에서 Web Audio를 사용할 수 없습니다.')
+  if (context.state !== 'running') {
+    // Safari may report a non-running state after an interruption as well as an initial suspend.
+    try { await context.resume() } catch { /* checked below */ }
   }
+  if (context.state !== 'running') {
+    throw new Error('브라우저가 오디오 재생을 허용하지 않았습니다. 듣기 버튼을 직접 눌러 오디오를 먼저 활성화해 주세요.')
+  }
+
+  const audioData = await response.arrayBuffer()
+  if (currentRequest !== requestId) return
+  const audioBuffer = await context.decodeAudioData(audioData.slice(0))
+  if (currentRequest !== requestId) return
+
+  const source = context.createBufferSource()
+  source.buffer = audioBuffer
+  source.connect(context.destination)
+  activeAudioSource = source
 
   await new Promise<void>((resolve, reject) => {
-    synthesizer.speakSsmlAsync(
-      buildSpeechSsml(text, voiceName, locale),
-      () => resolve(),
-      (error) => reject(new Error(error))
-    )
-  })
-
-  if (!hasAudioStarted) {
-    let timer: number | undefined
-    try {
-      await Promise.race([
-        audioStarted,
-        new Promise<void>((_resolve, reject) => {
-          timer = window.setTimeout(() => reject(new Error('Azure 음성 출력이 브라우저에서 시작되지 않았습니다.')), 2500)
-        })
-      ])
-    } finally {
-      if (timer !== undefined) window.clearTimeout(timer)
+    source.onended = () => {
+      source.disconnect()
+      if (activeAudioSource === source) activeAudioSource = null
+      if (currentRequest === requestId) callbacks.onEnd?.()
+      resolve()
     }
-  }
+    try {
+      source.start(0)
+      callbacks.onProvider?.('azure', locale)
+      callbacks.onStart?.()
+    } catch (error) {
+      if (activeAudioSource === source) activeAudioSource = null
+      source.disconnect()
+      reject(error instanceof Error ? error : new Error('Azure 오디오 재생을 시작하지 못했습니다.'))
+    }
+  })
 }
 
 function chooseBrowserVoice(locale: string, gender: Gender): SpeechSynthesisVoice | null {
@@ -234,6 +231,7 @@ export async function speakCharacterLine(
 ): Promise<void> {
   stopSpeech()
   if (!text.trim()) return
+  unlockSpeechAudio()
   const currentRequest = requestId
   const locale = inferLocale(text, preferredLocale)
 
@@ -241,10 +239,8 @@ export async function speakCharacterLine(
     await speakWithAzure(text, gender, locale, callbacks, currentRequest)
   } catch (azureError) {
     if (currentRequest !== requestId) return
-    try { activeDestination?.close() } catch { /* no-op */ }
-    try { activeSynthesizer?.close() } catch { /* no-op */ }
-    activeDestination = null
-    activeSynthesizer = null
+    try { activeAudioSource?.stop() } catch { /* no-op */ }
+    activeAudioSource = null
     const azureMessage = azureError instanceof Error ? azureError.message : 'Azure Speech 연결 실패'
     callbacks.onFallback?.(azureMessage)
     try {

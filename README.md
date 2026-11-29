@@ -10,7 +10,7 @@
 - 배경 장면은 고정하고, 대화 중에는 표정 신호가 분명한 경우에만 캐릭터 정지 초상화를 변경(대기 중 임시 표정 전환 없음)
 - Cloudflare Workers AI 대화 API (기본 모델: Qwen 3.8 27B; 대화문만 생성하고 감정 상태는 서버에서 별도 판정)
 - Workers AI 연결 실패 시 화면 시험용 데모 응답
-- Azure Speech SSML 음성 합성: 실제 답변 언어를 판별해 한국어·영어 음성을 자동 선택(실패 시 브라우저 기본 음성으로 대체하고 사용 엔진과 오류 표시)
+- Azure Speech REST 음성 합성: 서버에서 MP3를 생성하고 Web Audio로 재생해 iOS Safari의 스피커 출력 제약을 회피하도록 구성. 실제 답변 언어에 따라 음성 선택
 - Azure Speech 마이크 입력: 한국어·영어 자동 언어 식별 및 전사(실패 시 브라우저 음성 인식으로 대체)
 - 빠른 질문, 추천 질문, 답변 선택 버튼은 없음. 채팅 입력란에서 자유롭게 대화
 
@@ -46,7 +46,7 @@ npx wrangler login
 npm run preview:cf
 ```
 
-`preview:cf`는 앱을 빌드한 다음 Pages Functions를 로컬로 실행하면서 Workers AI 바인딩을 사용합니다. 실제 계정의 AI 사용량이 발생할 수 있습니다. Azure Speech도 로컬에서 시험하려면 `.dev.vars.example`을 `.dev.vars`로 복사해 실제 Azure Speech 키를 입력해야 합니다. 키가 없더라도 NPC의 음성 읽기는 브라우저 기본 음성으로 대체됩니다.
+`preview:cf`는 앱을 빌드한 다음 Pages Functions를 로컬로 실행하면서 Workers AI 바인딩을 사용합니다. 실제 계정의 AI 사용량이 발생할 수 있습니다. Azure 음성 기능을 로컬에서 시험하려면 `.dev.vars.example`을 `.dev.vars`로 복사하고 실제 Azure Speech 키를 입력해야 합니다. Azure 연결에 실패하면 NPC 음성은 브라우저 기본 음성으로 대체됩니다.
 
 ## Cloudflare Pages 배포
 
@@ -80,23 +80,25 @@ Cloudflare Pages 환경 변수에 `AI_MODEL`을 별도로 등록해 두었다면
 
 모델에는 감정·언어를 포함한 JSON을 만들도록 요구하지 않습니다. 모델은 자연스러운 대화문만 생성하고, 서버는 최근 대화 맥락과 사용자의 언어를 감지해 응답 언어를 정합니다. Qwen 3.8은 기본 thinking 모드가 대화 UI에 맞지 않아 `chat_template_kwargs.enable_thinking=false`로 최종 답변만 받습니다. 감정 표현은 대화 생성과 분리해 서버가 별도로 선택합니다.
 
-Azure Speech 키는 저장소에 넣지 않습니다. Cloudflare Pages Secret으로 등록합니다.
+Azure Speech 키는 저장소나 브라우저에 넣지 않습니다. Cloudflare Pages Secret으로 등록합니다. TTS 호출은 `/api/speech`에서 처리하므로 키가 클라이언트에 노출되지 않습니다.
 
 ```bash
 npx wrangler pages secret put AZURE_SPEECH_KEY --project-name stone-age-companion
 ```
 
-지역이 다르면 `AZURE_SPEECH_REGION`을 실제 Azure Speech 리소스 리전에 맞춥니다. 로컬 Pages Functions 실행에서는 `.dev.vars.example`을 `.dev.vars`로 복사해 키를 입력하고, `.dev.vars`를 Git에 커밋하지 않습니다. Azure 키가 없거나 Azure 연결에 실패하면 브라우저의 `speechSynthesis` 음성으로 읽습니다. 이 음성은 기기·운영체제에 설치된 목소리를 사용하므로 Azure Neural 음성과 품질·성별 선택 결과가 다를 수 있습니다.
+지역이 다르면 `AZURE_SPEECH_REGION`을 실제 Azure Speech 리소스 리전에 맞춥니다. 로컬 Pages Functions 실행에서는 `.dev.vars.example`을 `.dev.vars`로 복사해 키를 입력하고, `.dev.vars`를 Git에 커밋하지 않습니다. Azure 키가 없거나 Azure 연결에 실패하면 브라우저의 `speechSynthesis` 음성으로 읽습니다. 이 음성은 기기·운영체제에 설치된 목소리를 사용하므로 Azure Neural 음성과 품질·성별 선택 결과가 다를 수 있습니다. iPhone Safari에서는 화면 상단 스피커 버튼을 직접 눌러 오디오를 활성화한 뒤 자동 읽기를 사용하세요.
 
 ## 구조
 
 - `src/App.tsx`: 대화 화면, 자유 입력, 남녀 전환, 음성 설정
 - `src/components/CharacterStage.tsx`: 두 캐릭터의 2D 정지 표정 이미지 선택(배경 고정, 입력 대기 중 이미지 교체 없음)
 - `src/lib/chat.ts`: `/api/chat` 호출 및 개발용 fallback
-- `src/lib/speech.ts`: Azure Speech SSML 음성 합성 및 브라우저 기본 음성 대체/상태 보고
+- `src/lib/speech.ts`: Azure MP3를 Web Audio로 재생, iOS 오디오 활성화 및 브라우저 기본 음성 대체
 - `src/lib/voice-input.ts`: Azure Speech의 한국어·영어 자동 언어 식별 및 마이크 전사, 실패 시 브라우저 인식 대체
-- `functions/api/chat.ts`: 입력 검증, 최근 대화 문맥 기반 언어 판단, Workers AI 대화 생성·문장 교정, 감정 신호 분리 판정
-- `functions/api/speech-token.ts`: 브라우저용 단기 Azure Speech 토큰 발급
+- `functions/api/chat.ts`: 입력 검증, 최근 대화 문맥 기반 언어 판단, Workers AI 대화 생성, 안전 지침 우선 적용, 감정 신호 분리 판정
+- `functions/api/speech-token.ts`: Azure 마이크 음성 인식용 단기 토큰 발급
+- `functions/api/speech.ts`: Azure TTS 음성을 서버에서 생성해 MP3로 전달
+- `functions/api/safety.ts`: 한국어·영어 위험 신호를 분류하고 우선 안전 지침과 위기 안내문 제공
 - `public/characters/`: 캐릭터별 2D 표정 이미지
 - `public/scenes/`: 감정과 상황에 따른 배경 이미지
 
@@ -104,7 +106,7 @@ npx wrangler pages secret put AZURE_SPEECH_KEY --project-name stone-age-companio
 
 ## 빌드·검증 상태
 
-Cloudflare Functions와 독립 음성 모듈의 TypeScript 검사를 수행했습니다. 이 패키지를 만든 실행 환경에서는 npm 의존성 설치가 네트워크 시간 초과로 완료되지 않아 React 프런트엔드 전체 프로덕션 빌드는 다시 실행하지 못했습니다. 내려받은 환경에서 `npm install` 후 `npm run build`로 최종 확인해 주세요.
+Cloudflare Functions(채팅·위기 분류·음성 API)와 독립 음성 모듈의 TypeScript 검사를 수행했습니다. 이 패키지를 만든 실행 환경에서는 npm 의존성 설치가 네트워크 시간 초과로 완료되지 않아 React 프런트엔드 전체 프로덕션 빌드는 다시 실행하지 못했습니다. 내려받은 환경에서 `npm install` 후 `npm run build`로 최종 확인해 주세요.
 
 ## 대화 품질과 음성 기능
 
@@ -124,6 +126,9 @@ Cloudflare Functions와 독립 음성 모듈의 TypeScript 검사를 수행했�
 
 ## 개인정보·안전
 
+- 대화 안전 계층은 일반 대화에서는 추가 모델 호출을 하지 않습니다. 자해·자살·타해 위험 신호가 감지되면 같은 생성 호출에 안전 지침을 우선 적용하고, 임박한 위험으로 분류되면 모델 생성 대신 즉시 안전 안내를 반환합니다.
+- 안전 분류는 한국어·영어의 주요 표현을 검사하는 규칙 기반 보조 기능입니다. 간접적·은유적 표현이나 다른 언어, 문맥에 따라 위험을 놓치거나 오분류할 수 있으므로 완전한 보호 장치로 간주하지 마세요.
+
 - AI 연결 시 사용자가 입력한 대화는 답변 생성을 위해 Cloudflare Workers AI로 전송됩니다.
 - 기본 버전은 대화 내용을 서버 DB에 저장하지 않습니다. 브라우저 메모리에만 존재하며 새로고침하면 초기화됩니다.
 - 로그인, 사용자별 저장, 정교한 rate limit은 아직 없습니다. 공개 배포 전 Cloudflare Turnstile, rate limiting, Cloudflare Access 또는 인증을 검토하세요.
@@ -136,3 +141,19 @@ Cloudflare Functions와 독립 음성 모듈의 TypeScript 검사를 수행했�
 - 서버가 선택한 `emotion`, `expression`, `gesture` 값은 `src/components/CharacterStage.tsx`에서 캐릭터 표정 파일로 매핑됩니다. 중립적인 메시지는 기존 표정을 초기화하지 않습니다.
 - 음성 재생 중에도 현재 감정 이미지 하나를 계속 표시합니다. `speaking-open.webp`는 더 이상 발화 애니메이션에 사용하지 않습니다.
 - 에셋 파일 검사는 `npm run check:assets`로 실행합니다. 현재 필수 표정 파일은 아루 9개, 아라 8개입니다.
+
+
+## 안전 우선순위 계층
+
+- 일반 대화(level 0)는 기존 시스템 프롬프트와 단일 Workers AI 호출을 그대로 사용합니다.
+- 자기비하·절망(level 1)은 감정은 인정하되 부정적인 자기평가를 사실로 강화하지 않는 지침을 추가합니다.
+- 자해·자살 또는 타해 생각(level 2)은 같은 AI 호출에 최우선 안전 지침을 추가하고, 답변의 위험한 동조 여부를 검사합니다. 이 단계에서 AI가 실패하면 정해진 안전 안내문을 반환합니다.
+- 임박한 위험(level 3)은 생성 모델이 임의로 대응하지 않도록 하고 즉시 안전 확보와 긴급 연락을 안내합니다.
+- 위험 수준 2 이상이면 대화창에 한국의 109(자살예방상담), 112(경찰), 119(응급구조) 연락 링크가 해당 유형에 맞게 표시됩니다.
+- 이 분류는 보조적인 규칙 기반 감지로서 임상 평가나 완전한 위험 탐지 기능이 아닙니다. 간접 표현·맥락·다국어 혼용을 놓치거나 오분류할 수 있습니다. 공개 전 별도 안전성 테스트와 사람의 검토를 권장합니다.
+
+## iPhone 음성 재생
+
+- NPC 음성은 `/api/speech`가 Azure TTS MP3를 생성하고, 클라이언트가 Web Audio로 재생합니다. 기존 Azure SDK의 브라우저 SpeakerAudioDestination에 직접 의존하지 않습니다.
+- iPhone Safari에서 자동 음성을 쓰려면 화면 상단 스피커 버튼을 사용자가 직접 한 번 눌러 오디오를 활성화하는 것이 좋습니다. 개별 답변은 각 답변의 '듣기' 버튼을 직접 누르면 됩니다. 브라우저가 백그라운드로 갔다 돌아온 뒤 자동 재생이 차단되면 듣기 버튼을 다시 눌러 주세요.
+- `AZURE_SPEECH_KEY`와 `AZURE_SPEECH_REGION`은 기존 Cloudflare 설정을 그대로 사용합니다. 새 Secret이나 별도 브라우저 설정은 필요하지 않습니다.

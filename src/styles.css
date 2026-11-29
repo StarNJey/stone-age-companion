@@ -144,3 +144,9 @@ button { color: inherit; }
 
 .speech-provider { margin-left: 5px; color: rgba(239,198,146,.78); font-size: inherit; white-space: nowrap; }
 .speech-provider.browser { color: rgba(238,180,145,.9); }
+
+.safety-support { display: flex; flex-direction: column; gap: 6px; margin: 0 12px 10px; padding: 10px 11px; border: 1px solid rgba(224, 144, 112, .42); border-radius: 11px; background: rgba(83, 34, 29, .76); color: #f8e5d8; font-size: 10px; line-height: 1.55; }
+.safety-support strong { color: #ffe4c8; font-size: 11px; }
+.safety-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
+.safety-actions a { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 10px; border: 1px solid rgba(255, 220, 188, .42); border-radius: 8px; color: #fff0de; background: rgba(255,255,255,.08); text-decoration: none; font-weight: 700; }
+.safety-actions a:focus-visible { outline: 2px solid #ffe0b6; outline-offset: 2px; }

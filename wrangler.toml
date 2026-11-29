@@ -6,5 +6,5 @@ compatibility_date = "2026-11-28"
 binding = "AI"
 
 [vars]
-AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+AI_MODEL = "@cf/qwen/qwen3.8-27b"
 AZURE_SPEECH_REGION = "koreacentral"

@@ -12,7 +12,6 @@ type Props = {
 type PortraitState =
   | 'neutral'
   | 'soft-smile'
-  | 'speaking-open'
   | 'concerned'
   | 'thinking'
   | 'sincere'
@@ -25,12 +24,12 @@ function choosePortraitState(
   expression: Expression,
   gesture: Gesture
 ): PortraitState {
-  if (gesture === 'hand_to_chest') return 'sincere'
-  if (expression === 'surprised') return 'surprised'
   if (expression === 'concerned' || emotion === 'empathetic') return 'concerned'
+  if (expression === 'surprised') return 'surprised'
+  if (gesture === 'hand_to_chest') return 'sincere'
   if (expression === 'warm_smile' || emotion === 'happy') return 'soft-smile'
-  if (emotion === 'thoughtful' || emotion === 'curious' || gesture === 'listen') return 'thinking'
   if (emotion === 'serious') return 'serious'
+  if (emotion === 'thoughtful' || emotion === 'curious' || gesture === 'listen') return 'thinking'
   if (expression === 'soft_smile') return 'soft-smile'
   return 'neutral'
 }
@@ -42,19 +41,21 @@ function portraitUrl(gender: Gender, state: PortraitState) {
 }
 
 export default function CharacterStage({ gender, emotion, expression, gesture, speaking }: Props) {
-  const [mouthOpen, setMouthOpen] = useState(false)
   const [assetFailed, setAssetFailed] = useState(false)
   const [sceneFailed, setSceneFailed] = useState(false)
   const desiredState = useMemo(
     () => choosePortraitState(emotion, expression, gesture),
     [emotion, expression, gesture]
   )
-  const visualState: PortraitState = speaking && mouthOpen ? 'speaking-open' : desiredState
+  // 2D portraits are static: speech never swaps to a mouth-open frame.
+  const visualState: PortraitState = desiredState
   const src = assetFailed
     ? `/characters/${gender === 'male' ? 'aru' : 'ara'}/expressions/neutral.webp`
     : portraitUrl(gender, visualState)
   const fallbackSrc = `/characters/${gender === 'male' ? 'aru' : 'ara'}/expressions/neutral.webp`
-  const sceneName = emotion === 'happy' ? 'village-day' : emotion === 'curious' ? 'forest-morning' : emotion === 'empathetic' ? 'campfire-night' : emotion === 'serious' ? 'rain-shelter' : 'campfire-evening'
+  const stableBackdropSrc = fallbackSrc
+  // Keep the environment fixed. Only the portrait expression changes when a meaningful emotion is detected.
+  const sceneName = 'campfire-evening'
   const sceneSrc = `/scenes/${sceneName}.webp`
 
   useEffect(() => {
@@ -65,22 +66,13 @@ export default function CharacterStage({ gender, emotion, expression, gesture, s
     setSceneFailed(false)
   }, [sceneName])
 
-  useEffect(() => {
-    if (!speaking) {
-      setMouthOpen(false)
-      return
-    }
-    const timer = window.setInterval(() => setMouthOpen((open) => !open), 260)
-    return () => window.clearInterval(timer)
-  }, [speaking, gender])
-
   return (
     <section className={`character-stage ${gender}`} aria-label="선사시대 대화 상대">
       {!sceneFailed && <img className="scene-environment-image" src={sceneSrc} alt="" aria-hidden="true" onError={() => setSceneFailed(true)} />}
-      <div className="character-backdrop" style={{ backgroundImage: `url("${src}")` }} />
+      <div className="character-backdrop" style={{ backgroundImage: `url("${stableBackdropSrc}")` }} />
       <div className="character-shade" />
       <img
-        className={`character-portrait${speaking ? ' is-speaking' : ''}`}
+        className="character-portrait"
         src={src}
         onError={() => {
           if (!assetFailed) setAssetFailed(true)

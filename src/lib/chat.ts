@@ -32,7 +32,7 @@ export async function sendMessage(
   messages: ChatMessage[],
   gender: Gender
 ): Promise<{ reply: CharacterReply; demo: boolean; error?: string }> {
-  const payload = messages.slice(-12).map(({ role, content }) => ({ role, content }))
+  const payload = messages.slice(-20).map(({ role, content }) => ({ role, content }))
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',

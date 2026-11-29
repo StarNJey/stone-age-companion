@@ -3,7 +3,7 @@ import { Flame, Globe2, LoaderCircle, MessageCircle, Mic, MicOff, RotateCcw, Sen
 import CharacterStage from './components/CharacterStage'
 import { sendMessage } from './lib/chat'
 import { speakCharacterLine, stopSpeech, warmSpeechToken } from './lib/speech'
-import { startKoreanVoiceInput } from './lib/voice-input'
+import { startAutoLanguageVoiceInput, type VoiceInputHandle } from './lib/voice-input'
 import type { CharacterReply, ChatMessage, Emotion, Expression, Gender, Gesture } from './types'
 
 const welcome: Record<Gender, string> = {
@@ -26,6 +26,8 @@ export default function App() {
   const [speaking, setSpeaking] = useState(false)
   const [speechLoading, setSpeechLoading] = useState(false)
   const [speechError, setSpeechError] = useState('')
+  const [speechProvider, setSpeechProvider] = useState<'azure' | 'browser' | null>(null)
+  const [speechLocale, setSpeechLocale] = useState<string | null>(null)
   const [autoSpeak, setAutoSpeak] = useState(false)
   const [demoMode, setDemoMode] = useState(false)
   const [connectionError, setConnectionError] = useState('')
@@ -33,7 +35,8 @@ export default function App() {
   const [showPrivacy, setShowPrivacy] = useState(false)
   const listRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const voiceInputRef = useRef<ReturnType<typeof startKoreanVoiceInput> | null>(null)
+  const voiceInputRef = useRef<VoiceInputHandle | null>(null)
+  const voiceInputRequestRef = useRef(0)
 
   useEffect(() => {
     void warmSpeechToken()
@@ -52,6 +55,7 @@ export default function App() {
 
   function changeGender(next: Gender) {
     if (next === gender) return
+    voiceInputRequestRef.current += 1
     voiceInputRef.current?.abort()
     voiceInputRef.current = null
     setIsListening(false)
@@ -64,9 +68,12 @@ export default function App() {
     setDemoMode(false)
     setConnectionError('')
     setSpeechError('')
+    setSpeechProvider(null)
+    setSpeechLocale(null)
   }
 
   function resetConversation() {
+    voiceInputRequestRef.current += 1
     voiceInputRef.current?.abort()
     voiceInputRef.current = null
     setIsListening(false)
@@ -79,15 +86,24 @@ export default function App() {
     setConnectionError('')
     setInput('')
     setSpeechError('')
+    setSpeechProvider(null)
+    setSpeechLocale(null)
     inputRef.current?.focus()
   }
 
   async function playVoice(text: string, language?: string) {
     setSpeechError('')
+    setSpeechProvider(null)
+    setSpeechLocale(null)
     setSpeechLoading(true)
     setSpeaking(false)
     try {
       await speakCharacterLine(text, gender, language, {
+        onProvider: (provider, locale) => { setSpeechProvider(provider); setSpeechLocale(locale) },
+        onFallback: (reason) => {
+          setSpeechProvider('browser')
+          setSpeechError(`Azure 음성을 사용하지 못해 기기 기본 음성으로 대체했습니다. (${reason})`)
+        },
         onStart: () => { setSpeechLoading(false); setSpeaking(true) },
         onEnd: () => { setSpeechLoading(false); setSpeaking(false) },
         onError: (message) => { setSpeechError(message); setSpeechLoading(false); setSpeaking(false) }
@@ -110,25 +126,46 @@ export default function App() {
     void playVoice(text, language)
   }
 
-  function toggleVoiceInput() {
+  async function toggleVoiceInput() {
     if (isListening) {
+      voiceInputRequestRef.current += 1
       voiceInputRef.current?.stop()
+      voiceInputRef.current = null
+      setIsListening(false)
       return
     }
+
+    const requestId = voiceInputRequestRef.current + 1
+    voiceInputRequestRef.current = requestId
     setSpeechError('')
+    setIsListening(true)
+
+    const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
+    const fallbackLocale = latestUserMessage && /[A-Za-z]/.test(latestUserMessage.content) && !/[가-힣]/.test(latestUserMessage.content)
+      ? 'en-US' as const
+      : 'ko-KR' as const
+
     try {
-      voiceInputRef.current = startKoreanVoiceInput({
-        onText: (transcript) => setInput((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`),
+      const handle = await startAutoLanguageVoiceInput({
+        onText: (transcript, _locale) => setInput((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`),
         onError: (message) => setSpeechError(message),
         onEnd: () => {
-          setIsListening(false)
-          voiceInputRef.current = null
+          if (voiceInputRequestRef.current === requestId) {
+            setIsListening(false)
+            voiceInputRef.current = null
+          }
         }
-      })
-      setIsListening(true)
+      }, fallbackLocale)
+      if (voiceInputRequestRef.current !== requestId) {
+        handle.abort()
+      } else {
+        voiceInputRef.current = handle
+      }
     } catch (error) {
-      setIsListening(false)
-      setSpeechError(error instanceof Error ? error.message : '음성 입력을 시작하지 못했습니다.')
+      if (voiceInputRequestRef.current === requestId) {
+        setIsListening(false)
+        setSpeechError(error instanceof Error ? error.message : '음성 입력을 시작하지 못했습니다.')
+      }
     }
   }
 
@@ -141,18 +178,29 @@ export default function App() {
     setMessages(nextMessages)
     setInput('')
     setIsSending(true)
+    voiceInputRequestRef.current += 1
     voiceInputRef.current?.abort()
     voiceInputRef.current = null
     setIsListening(false)
     stopSpeech()
     setSpeaking(false)
     setSpeechLoading(false)
-    setReplyState({ emotion: 'thoughtful', expression: 'neutral', gesture: 'listen' })
+    // Keep the current portrait while waiting. The expression changes only after a new reply.
     try {
       const { reply, demo, error } = await sendMessage(nextMessages, gender)
       const assistantMessage: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: reply.text, language: reply.language }
       setMessages((current) => [...current, assistantMessage])
-      setReplyState({ emotion: reply.emotion, expression: reply.expression, gesture: reply.gesture })
+      setReplyState((current) => {
+        // Neutral/ordinary turns should not reset a meaningful portrait expression.
+        // Only switch the 2D portrait when the user has expressed a clear new emotion.
+        if (reply.emotion === 'neutral' && reply.expression === 'neutral') return current
+        if (
+          current.emotion === reply.emotion &&
+          current.expression === reply.expression &&
+          current.gesture === reply.gesture
+        ) return current
+        return { emotion: reply.emotion, expression: reply.expression, gesture: reply.gesture }
+      })
       setDemoMode(demo)
       setConnectionError(error || '')
       setSpeaking(false)
@@ -202,7 +250,7 @@ export default function App() {
       {showPrivacy && (
         <div className="privacy-popover">
           <strong>대화와 개인정보</strong>
-          <p>AI 대화 내용은 답변 생성을 위해 Cloudflare로 전송됩니다. 마이크 음성 입력은 브라우저의 음성 인식 기능을 사용하며, 브라우저·기기 설정에 따라 음성 인식 서비스로 전송될 수 있습니다. 이 앱은 음성 파일이나 대화 기록을 자체 서버에 저장하지 않습니다.</p>
+          <p>AI 대화 내용은 답변 생성을 위해 Cloudflare로 전송됩니다. 마이크 음성은 한국어·영어 자동 식별과 텍스트 변환을 위해 Azure Speech로 전송됩니다. 이 앱은 음성 파일이나 대화 기록을 자체 서버에 저장하지 않습니다.</p>
           <button type="button" onClick={() => setShowPrivacy(false)}>확인</button>
         </div>
       )}
@@ -273,7 +321,7 @@ export default function App() {
           </button>
         </form>
         {speechError && <div className="voice-error">음성 기능: {speechError}</div>}
-        <div className="conversation-footer"><Sparkles size={12} /> {isListening ? '말씀하시면 인식한 문장을 입력란에 넣습니다.' : autoSpeak ? '새 답변을 자동으로 읽습니다.' : '마이크로 말하거나 답변 옆 듣기 버튼을 눌러 보세요.'}</div>
+        <div className="conversation-footer"><Sparkles size={12} /> {isListening ? '한국어 또는 영어를 말하면 언어를 자동 감지해 입력란에 넣습니다.' : autoSpeak ? '새 답변을 자동으로 읽습니다.' : '마이크로 말하거나 답변 옆 듣기 버튼을 눌러 보세요.'}{speechProvider && <span className={`speech-provider ${speechProvider}`}>{speechProvider === 'azure' ? '· Azure Neural' : '· 기기 기본 음성'}{speechLocale === 'ko-KR' ? ' · 한국어' : speechLocale === 'en-US' ? ' · English' : speechLocale ? ` · ${speechLocale}` : ''}</span>}</div>
       </section>
 
       <div className="bottom-note"><span>REAL TALK, ANCIENT WORLD</span><span>당신의 이야기를 듣고 있습니다</span></div>

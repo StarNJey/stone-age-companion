@@ -5,13 +5,15 @@ type SpeechCallbacks = {
   onStart?: () => void
   onEnd?: () => void
   onError?: (message: string) => void
+  onProvider?: (provider: 'azure' | 'browser', locale: string) => void
+  onFallback?: (reason: string) => void
 }
 
 type TokenResponse = { token: string; region: string }
 
 const voices: Record<string, { male: string; female: string }> = {
-  'ko-KR': { male: 'ko-KR-InJoonNeural', female: 'ko-KR-SunHiNeural' },
-  'en-US': { male: 'en-US-GuyNeural', female: 'en-US-JennyNeural' },
+  'ko-KR': { male: 'ko-KR-HyunsuNeural', female: 'ko-KR-JiMinNeural' },
+  'en-US': { male: 'en-US-AndrewNeural', female: 'en-US-JennyNeural' },
   'ja-JP': { male: 'ja-JP-KeitaNeural', female: 'ja-JP-NanamiNeural' },
   'zh-CN': { male: 'zh-CN-YunxiNeural', female: 'zh-CN-XiaoxiaoNeural' },
   'de-DE': { male: 'de-DE-ConradNeural', female: 'de-DE-KatjaNeural' },
@@ -23,14 +25,34 @@ const voices: Record<string, { male: string; female: string }> = {
   'ar-SA': { male: 'ar-SA-HamedNeural', female: 'ar-SA-ZariyahNeural' }
 }
 
+function countMatches(value: string, pattern: RegExp): number {
+  return (value.match(pattern) || []).length
+}
+
+function detectLocaleFromText(text: string): string | null {
+  const hangul = countMatches(text, /[\uac00-\ud7a3]/g)
+  const kana = countMatches(text, /[\u3040-\u30ff]/g)
+  const han = countMatches(text, /[\u3400-\u9fff]/g)
+  const cyrillic = countMatches(text, /[\u0400-\u04ff]/g)
+  const arabic = countMatches(text, /[\u0600-\u06ff]/g)
+  const latin = countMatches(text, /[A-Za-zÀ-ÖØ-öø-ÿ]/g)
+
+  if (hangul > 0 && hangul >= latin * 0.25) return 'ko-KR'
+  if (kana > 0) return 'ja-JP'
+  if (han > 0) return 'zh-CN'
+  if (cyrillic > 0) return 'ru-RU'
+  if (arabic > 0) return 'ar-SA'
+  if (latin > 0) return 'en-US'
+  return null
+}
+
 function inferLocale(text: string, preferred?: string): string {
-  if (preferred && voices[preferred]) return preferred
-  if (/[\uac00-\ud7af]/.test(text)) return 'ko-KR'
-  if (/[\u3040-\u30ff]/.test(text)) return 'ja-JP'
-  if (/[\u4e00-\u9fff]/.test(text)) return 'zh-CN'
-  if (/[\u0400-\u04ff]/.test(text)) return 'ru-RU'
-  if (/[\u0600-\u06ff]/.test(text)) return 'ar-SA'
-  return 'en-US'
+  // The script used in the actual reply is more reliable than a model-supplied language tag.
+  // This prevents an English answer mislabeled ko-KR from being read in Korean.
+  const detected = detectLocaleFromText(text)
+  if (detected === 'en-US' && preferred && voices[preferred] && !['ko-KR', 'en-US'].includes(preferred)) return preferred
+  if (detected) return detected
+  return preferred && voices[preferred] ? preferred : 'en-US'
 }
 
 let activeSynthesizer: SpeechSDKTypes.SpeechSynthesizer | null = null
@@ -57,7 +79,7 @@ export function stopSpeech() {
   activeBrowserUtterance = null
 }
 
-async function getSpeechToken(): Promise<TokenResponse> {
+export async function getSpeechCredentials(): Promise<TokenResponse> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
     return { token: cachedToken.token, region: cachedToken.region }
   }
@@ -71,7 +93,23 @@ async function getSpeechToken(): Promise<TokenResponse> {
 }
 
 export async function warmSpeechToken(): Promise<void> {
-  try { await getSpeechToken() } catch { /* Browser speech is available as a fallback. */ }
+  try { await getSpeechCredentials() } catch { /* Azure errors are shown when the user requests speech. */ }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+function buildSpeechSsml(text: string, voiceName: string, locale: string): string {
+  const escaped = escapeXml(text.trim())
+    .replace(/([.!?。！？])(?=\s|$)/g, '$1<break time="170ms"/>')
+    .replace(/([,，、])(?=\s|[^\s])/g, '$1<break time="85ms"/>')
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voiceName}"><prosody rate="-3%">${escaped}</prosody></voice></speak>`
 }
 
 async function speakWithAzure(
@@ -81,7 +119,7 @@ async function speakWithAzure(
   callbacks: SpeechCallbacks,
   currentRequest: number
 ): Promise<void> {
-  const { token, region } = await getSpeechToken()
+  const { token, region } = await getSpeechCredentials()
   if (currentRequest !== requestId) return
   const SpeechSDK = await loadSpeechSdk()
   if (currentRequest !== requestId) return
@@ -104,6 +142,7 @@ async function speakWithAzure(
   let hasAudioStarted = false
   destination.onAudioStart = () => {
     hasAudioStarted = true
+    callbacks.onProvider?.('azure', locale)
     callbacks.onStart?.()
     markAudioStarted?.()
   }
@@ -115,14 +154,13 @@ async function speakWithAzure(
   }
 
   await new Promise<void>((resolve, reject) => {
-    synthesizer.speakTextAsync(
-      text,
+    synthesizer.speakSsmlAsync(
+      buildSpeechSsml(text, voiceName, locale),
       () => resolve(),
       (error) => reject(new Error(error))
     )
   })
 
-  // If the SDK synthesizes audio but browser playback never starts, fall back to device speech.
   if (!hasAudioStarted) {
     let timer: number | undefined
     try {
@@ -148,10 +186,9 @@ function chooseBrowserVoice(locale: string, gender: Gender): SpeechSynthesisVoic
   const candidates = localCandidates.length ? localCandidates : languageCandidates
   if (!candidates.length) return null
 
-  // Voice gender metadata is not standardized; use name hints only when available.
   const hints = gender === 'female'
-    ? ['female', 'woman', 'zira', 'samantha', 'susan', 'xiaoxiao', 'sunhi', 'nanami']
-    : ['male', 'man', 'david', 'mark', 'guy', 'injoon', 'keita', 'yunxi']
+    ? ['female', 'woman', 'jenny', 'ava', 'zira', 'samantha', 'susan', 'xiaoxiao', 'sunhi', 'nanami']
+    : ['male', 'man', 'andrew', 'guy', 'david', 'mark', 'injoon', 'keita', 'yunxi']
   return candidates.find((voice) => hints.some((hint) => voice.name.toLowerCase().includes(hint))) ?? candidates[0]
 }
 
@@ -175,7 +212,7 @@ function speakWithBrowser(
   activeBrowserUtterance = utterance
 
   return new Promise<void>((resolve, reject) => {
-    utterance.onstart = () => callbacks.onStart?.()
+    utterance.onstart = () => { callbacks.onProvider?.('browser', locale); callbacks.onStart?.() }
     utterance.onend = () => {
       if (activeBrowserUtterance === utterance) activeBrowserUtterance = null
       callbacks.onEnd?.()
@@ -208,11 +245,12 @@ export async function speakCharacterLine(
     try { activeSynthesizer?.close() } catch { /* no-op */ }
     activeDestination = null
     activeSynthesizer = null
+    const azureMessage = azureError instanceof Error ? azureError.message : 'Azure Speech 연결 실패'
+    callbacks.onFallback?.(azureMessage)
     try {
       await speakWithBrowser(text, gender, locale, callbacks)
     } catch (browserError) {
       if (currentRequest !== requestId) return
-      const azureMessage = azureError instanceof Error ? azureError.message : 'Azure Speech 연결 실패'
       const browserMessage = browserError instanceof Error ? browserError.message : '브라우저 음성 읽기 실패'
       const combined = `Azure 음성 서비스를 사용할 수 없습니다 (${azureMessage}). ${browserMessage}`
       callbacks.onError?.(combined)

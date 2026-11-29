@@ -165,3 +165,32 @@ button { color: inherit; }
 .safety-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
 .safety-actions a { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 10px; border: 1px solid rgba(255, 220, 188, .42); border-radius: 8px; color: #fff0de; background: rgba(255,255,255,.08); text-decoration: none; font-weight: 700; }
 .safety-actions a:focus-visible { outline: 2px solid #ffe0b6; outline-offset: 2px; }
+
+/* Local-only conversation history and expanded privacy disclosure. */
+.privacy-popover {
+  width: min(370px, calc(100vw - 24px));
+  max-height: min(72vh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.privacy-popover .privacy-section { margin-top: 11px; }
+.privacy-popover .privacy-section b { display: block; color: #f1d5b5; font-size: 11px; }
+.privacy-popover .privacy-section p { margin: 4px 0 0; font-size: 10px; line-height: 1.65; }
+.privacy-popover .privacy-note { margin: 11px 0 0; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.1); font-size: 9px; line-height: 1.6; }
+.privacy-links { display: flex; flex-direction: column; gap: 5px; margin: 9px 0 12px; }
+.privacy-links a { color: #e6b77e; font-size: 10px; text-decoration: underline; text-underline-offset: 2px; }
+.privacy-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.privacy-popover .privacy-actions .privacy-clear { padding: 7px 10px; border: 1px solid rgba(230,160,130,.35); background: rgba(115,52,39,.35); color: #f1c7b4; }
+.local-save-status { color: rgba(191,214,167,.72); white-space: nowrap; }
+.local-save-status.unavailable { color: #eab08f; }
+
+@media (max-width: 760px) {
+  .privacy-popover {
+    top: 59px;
+    right: 10px;
+    width: min(370px, calc(100vw - 20px));
+    max-height: min(74dvh, 620px);
+    padding: 14px;
+  }
+  .conversation-footer { flex-wrap: wrap; row-gap: 3px; }
+}

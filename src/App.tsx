@@ -4,6 +4,7 @@ import CharacterStage from './components/CharacterStage'
 import { sendMessage } from './lib/chat'
 import { speakCharacterLine, stopSpeech, unlockSpeechAudio, warmSpeechToken } from './lib/speech'
 import { startAutoLanguageVoiceInput, type VoiceInputHandle } from './lib/voice-input'
+import { clearAllSavedConversations, loadInitialConversationSession, loadSavedConversation, saveConversation, savedConversationLimit } from './lib/conversation-storage'
 import type { CharacterReply, ChatMessage, Emotion, Expression, Gender, Gesture } from './types'
 
 const welcome: Record<Gender, string> = {
@@ -16,10 +17,10 @@ const initialState: Omit<CharacterReply, 'text'> = {
 }
 
 export default function App() {
-  const [gender, setGender] = useState<Gender>('male')
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    { id: crypto.randomUUID(), role: 'assistant', content: welcome.male }
-  ])
+  const [initialSession] = useState(() => loadInitialConversationSession(welcome))
+  const [gender, setGender] = useState<Gender>(initialSession.gender)
+  const [messages, setMessages] = useState<ChatMessage[]>(initialSession.messages)
+  const [storageAvailable, setStorageAvailable] = useState(true)
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [replyState, setReplyState] = useState<Omit<CharacterReply, 'text'>>(initialState)
@@ -52,11 +53,16 @@ export default function App() {
     if (listRef.current) listRef.current.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, isSending])
 
+  useEffect(() => {
+    const saved = saveConversation(gender, messages)
+    setStorageAvailable((current) => current === saved ? current : saved)
+  }, [gender, messages])
+
   const npcName = gender === 'male' ? '아루' : '아라'
   const userMessageCount = useMemo(() => messages.filter((item) => item.role === 'user').length, [messages])
 
   function changeGender(next: Gender) {
-    if (next === gender) return
+    if (next === gender || isSending) return
     voiceInputRequestRef.current += 1
     voiceInputRef.current?.abort()
     voiceInputRef.current = null
@@ -65,7 +71,7 @@ export default function App() {
     setSpeaking(false)
     setSpeechLoading(false)
     setGender(next)
-    setMessages([{ id: crypto.randomUUID(), role: 'assistant', content: welcome[next] }])
+    setMessages(loadSavedConversation(next, welcome[next]))
     setReplyState(initialState)
     setDemoMode(false)
     setConnectionError('')
@@ -77,6 +83,7 @@ export default function App() {
   }
 
   function resetConversation() {
+    if (isSending) return
     voiceInputRequestRef.current += 1
     voiceInputRef.current?.abort()
     voiceInputRef.current = null
@@ -95,6 +102,21 @@ export default function App() {
     setSpeechProvider(null)
     setSpeechLocale(null)
     inputRef.current?.focus()
+  }
+
+  function clearAllLocalConversations() {
+    const confirmed = window.confirm('이 브라우저에 저장된 아루와 아라의 모든 대화를 삭제할까요? 삭제한 대화는 복구할 수 없습니다.')
+    if (!confirmed) return
+    const cleared = clearAllSavedConversations()
+    setMessages([{ id: crypto.randomUUID(), role: 'assistant', content: welcome[gender] }])
+    setReplyState(initialState)
+    setInput('')
+    setDemoMode(false)
+    setConnectionError('')
+    setSafetyLevel(0)
+    setSafetyType('none')
+    setShowPrivacy(false)
+    setStorageAvailable(cleared)
   }
 
   async function playVoice(text: string, language?: string) {
@@ -248,20 +270,40 @@ export default function App() {
             {autoSpeak ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
           <span className="language-note"><Globe2 size={14} /> 언어 자동 인식</span>
-          <button className="icon-button" type="button" onClick={() => setShowPrivacy((value) => !value)} aria-label="개인정보 안내">
+          <button className="icon-button" type="button" onClick={() => setShowPrivacy((value) => !value)} aria-label="대화 개인정보 및 저장 안내">
             <ShieldCheck size={17} />
           </button>
-          <button className="icon-button" type="button" onClick={resetConversation} aria-label="대화 초기화">
+          <button className="icon-button" type="button" onClick={resetConversation} disabled={isSending} aria-label="현재 캐릭터 대화 초기화" title="현재 캐릭터 대화 초기화">
             <RotateCcw size={16} />
           </button>
         </div>
       </header>
 
       {showPrivacy && (
-        <div className="privacy-popover">
+        <div className="privacy-popover" role="dialog" aria-label="대화와 개인정보 안내">
           <strong>대화와 개인정보</strong>
-          <p>AI 대화 내용은 답변 생성을 위해 Cloudflare로 전송됩니다. 마이크 음성은 한국어·영어 자동 식별과 텍스트 변환을 위해 Azure Speech로 전송됩니다. 이 앱은 음성 파일이나 대화 기록을 자체 서버에 저장하지 않습니다.</p>
-          <button type="button" onClick={() => setShowPrivacy(false)}>확인</button>
+          <div className="privacy-section">
+            <b>1. 대화 기록 저장</b>
+            <p>대화 기록은 이 브라우저의 로컬 저장소에 보관됩니다(캐릭터별 최근 최대 {savedConversationLimit}개 메시지). 개발자 운영 데이터베이스에 저장하거나 개발자가 과거 대화 기록을 조회하는 기능은 없습니다. 다른 기기나 브라우저와 동기화되지 않으며, 브라우저의 사이트 데이터 삭제 또는 시크릿 모드 이용 시 사라질 수 있습니다. localStorage는 별도 암호화되지 않으며, 같은 브라우저 프로필을 사용하는 사람은 기록을 볼 수 있으므로 개인 기기에서 사용하고 민감한 개인정보는 입력하지 않는 것이 좋습니다.</p>
+          </div>
+          <div className="privacy-section">
+            <b>2. AI 답변 생성</b>
+            <p>새 답변을 만들 때 맥락을 위해 최근 대화 최대 20개 메시지가 Cloudflare Workers AI로 전송되어 처리됩니다. 따라서 대화 기록을 서버에 저장하지 않는다는 뜻이지, AI 처리 과정에서도 대화 내용이 전혀 전송되지 않는다는 뜻은 아닙니다.</p>
+          </div>
+          <div className="privacy-section">
+            <b>3. 음성 기능</b>
+            <p>Azure 음성 합성을 사용할 때는 읽어 줄 NPC 답변 문장만 Microsoft Azure Speech로 전송됩니다. 마이크 입력을 사용할 때는 음성 데이터가 Azure Speech로 전송되어 텍스트로 변환됩니다. Azure 연결 실패로 기기·브라우저 기본 음성 기능으로 대체되면 해당 기능 제공자의 처리 방식이 적용됩니다. 음성 기능을 사용하지 않으면 이 음성 데이터 전송은 발생하지 않습니다.</p>
+          </div>
+          <p className="privacy-note">이 앱은 대화 본문을 자체 서버 데이터베이스나 애플리케이션 로그에 저장하지 않습니다. 다만 Cloudflare와 Microsoft는 각 서비스 제공자로서 데이터를 처리하며, 각 사업자의 개인정보 처리 정책이 적용됩니다.</p>
+          <div className="privacy-links">
+            <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">Cloudflare AI 데이터 처리 정책</a>
+            <a href="https://learn.microsoft.com/en-us/azure/ai-services/speech-service/text-to-speech/data-privacy-security" target="_blank" rel="noreferrer">Microsoft 음성 합성(TTS) 데이터 처리 정책</a>
+            <a href="https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/speech-service/speech-to-text/data-privacy-security" target="_blank" rel="noreferrer">Microsoft 음성 인식(STT) 데이터 처리 정책</a>
+          </div>
+          <div className="privacy-actions">
+            <button className="privacy-clear" type="button" onClick={clearAllLocalConversations} disabled={isSending}>이 브라우저의 모든 대화 삭제</button>
+            <button type="button" onClick={() => setShowPrivacy(false)}>확인</button>
+          </div>
         </div>
       )}
 
@@ -272,10 +314,10 @@ export default function App() {
           <p>{gender === 'male' ? '호기심 많은 선사시대의 청년' : '다정하고 지혜로운 선사시대의 동반자'}</p>
         </div>
         <div className="gender-switch" role="group" aria-label="대화 상대 선택">
-          <button type="button" className={gender === 'male' ? 'selected' : ''} onClick={() => changeGender('male')}>
+          <button type="button" className={gender === 'male' ? 'selected' : ''} onClick={() => changeGender('male')} disabled={isSending}>
             <UserRound size={15} /> 남성
           </button>
-          <button type="button" className={gender === 'female' ? 'selected' : ''} onClick={() => changeGender('female')}>
+          <button type="button" className={gender === 'female' ? 'selected' : ''} onClick={() => changeGender('female')} disabled={isSending}>
             <Users size={15} /> 여성
           </button>
         </div>
@@ -289,7 +331,7 @@ export default function App() {
           </span>
         </div>
         <div className="message-list" ref={listRef}>
-          {messages.slice(-7).map((message) => (
+          {messages.map((message) => (
             <article className={`message ${message.role}`} key={message.id}>
               {message.role === 'assistant' && <span className="message-avatar"><Flame size={14} /></span>}
               <div className="message-body">
@@ -344,7 +386,7 @@ export default function App() {
           </button>
         </form>
         {speechError && <div className="voice-error">음성 기능: {speechError}</div>}
-        <div className="conversation-footer"><Sparkles size={12} /> {isListening ? '한국어 또는 영어를 말하면 언어를 자동 감지해 입력란에 넣습니다.' : autoSpeak ? '새 답변을 자동으로 읽습니다.' : '마이크로 말하거나 답변 옆 듣기 버튼을 눌러 보세요.'}{speechProvider && <span className={`speech-provider ${speechProvider}`}>{speechProvider === 'azure' ? '· Azure Neural' : '· 기기 기본 음성'}{speechLocale === 'ko-KR' ? ' · 한국어' : speechLocale === 'en-US' ? ' · English' : speechLocale ? ` · ${speechLocale}` : ''}</span>}</div>
+        <div className="conversation-footer"><Sparkles size={12} /> {isListening ? '한국어 또는 영어를 말하면 언어를 자동 감지해 입력란에 넣습니다.' : autoSpeak ? '새 답변을 자동으로 읽습니다.' : '마이크로 말하거나 답변 옆 듣기 버튼을 눌러 보세요.'}{speechProvider && <span className={`speech-provider ${speechProvider}`}>{speechProvider === 'azure' ? '· Azure Neural' : '· 기기 기본 음성'}{speechLocale === 'ko-KR' ? ' · 한국어' : speechLocale === 'en-US' ? ' · English' : speechLocale ? ` · ${speechLocale}` : ''}</span>}<span className={`local-save-status${storageAvailable ? '' : ' unavailable'}`}>{storageAvailable ? '· 이 브라우저에 저장됨' : '· 브라우저 저장을 사용할 수 없음'}</span></div>
       </section>
 
       <div className="bottom-note"><span>REAL TALK, ANCIENT WORLD</span><span>당신의 이야기를 듣고 있습니다</span></div>

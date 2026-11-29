@@ -83,32 +83,75 @@ function inferConversationLocale(messages: ChatMessage[]): Locale {
   return detectLocale(latest, fallback)
 }
 
-function responseLooksLikeLocale(text: string, expected: Locale): boolean {
-  const hangul = countMatches(text, /[\uac00-\ud7a3]/g)
-  const latin = countMatches(text, /[A-Za-zÀ-ÖØ-öø-ÿ]/g)
-  const kana = countMatches(text, /[\u3040-\u30ff]/g)
-  const han = countMatches(text, /[\u3400-\u9fff]/g)
-  if (expected === 'ko-KR') return hangul > 0 && hangul >= latin * 0.25
-  if (expected === 'en-US') return latin > 0 && latin >= hangul * 2 && kana === 0 && han === 0
-  if (expected === 'ja-JP') return kana > 0
-  if (expected === 'zh-CN') return han > 0 && kana === 0
-  return true
-}
-
-function extractResponse(result: unknown): string {
-  if (typeof result === 'string') return result
-  if (result && typeof result === 'object') {
-    const value = result as Record<string, unknown>
-    if (typeof value.response === 'string') return value.response
-    if (typeof value.result === 'string') return value.result
-    if (typeof value.content === 'string') return value.content
+function textFromContent(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    return value.map((part) => {
+      if (typeof part === 'string') return part
+      if (!part || typeof part !== 'object') return ''
+      const item = part as Record<string, unknown>
+      return typeof item.text === 'string' ? item.text : ''
+    }).filter(Boolean).join('')
+  }
+  if (value && typeof value === 'object') {
+    const item = value as Record<string, unknown>
+    if (typeof item.text === 'string') return item.text
+    if (typeof item.content === 'string' || Array.isArray(item.content)) return textFromContent(item.content)
   }
   return ''
 }
 
+function extractResponse(result: unknown): string {
+  if (typeof result === 'string') return result
+  if (!result || typeof result !== 'object') return ''
+  const value = result as Record<string, unknown>
+
+  // Native Workers AI results normally expose { response: string }.
+  // OpenAI-compatible adapters expose choices[0].message.content.
+  for (const candidate of [value.response, value.output_text, value.generated_text, value.content, value.text]) {
+    const text = textFromContent(candidate).trim()
+    if (text) return text
+  }
+
+  if (Array.isArray(value.choices)) {
+    for (const choice of value.choices) {
+      if (!choice || typeof choice !== 'object') continue
+      const item = choice as Record<string, unknown>
+      const message = item.message && typeof item.message === 'object'
+        ? item.message as Record<string, unknown> : null
+      const delta = item.delta && typeof item.delta === 'object'
+        ? item.delta as Record<string, unknown> : null
+      const text = textFromContent(message?.content ?? delta?.content ?? item.text).trim()
+      if (text) return text
+    }
+  }
+
+  for (const key of ['result', 'data', 'output']) {
+    const nested = value[key]
+    if (nested && nested !== result) {
+      const text = extractResponse(nested)
+      if (text) return text
+    }
+  }
+  return ''
+}
+
+function describeOutputShape(result: unknown): string {
+  if (result === null) return '결과가 null입니다.'
+  if (typeof result !== 'object') return `결과 형식: ${typeof result}`
+  const value = result as Record<string, unknown>
+  const keys = Object.keys(value).slice(0, 12)
+  const choiceCount = Array.isArray(value.choices) ? value.choices.length : undefined
+  const finishReason = Array.isArray(value.choices) && value.choices[0] && typeof value.choices[0] === 'object'
+    ? (value.choices[0] as Record<string, unknown>).finish_reason : undefined
+  return `응답 필드: ${keys.join(', ') || '(없음)'}` +
+    (choiceCount === undefined ? '' : ` / choices: ${choiceCount}`) +
+    (typeof finishReason === 'string' ? ` / finish_reason: ${finishReason}` : '')
+}
+
 function cleanModelText(raw: string): string {
   let text = raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '')
     .replace(/^\s*```(?:text|markdown)?\s*/i, '')
     .replace(/\s*```\s*$/i, '')
     .trim()
@@ -172,34 +215,6 @@ function createSystemPrompt(gender: 'male' | 'female', locale: Locale): string {
   return `${persona}\n\n${sameLanguage}\n\nOUTPUT RULES: Return only the dialogue itself as plain text. No JSON, labels, markdown, bullet points, stage directions, emotion tags, or explanations about your answer.`
 }
 
-async function polishDialogue(
-  env: Env,
-  model: string,
-  gender: 'male' | 'female',
-  locale: Locale,
-  draft: string
-): Promise<string> {
-  if (locale !== 'ko-KR' && locale !== 'en-US') return draft
-  const isKorean = locale === 'ko-KR'
-  const editorPrompt = isKorean
-    ? `너는 자연스러운 한국어 대화문을 다듬는 전문 편집자야. 아래 초안을 원어민이 실제 대화에서 말할 법한 정확하고 매끄러운 현대 해요체로 교정해. 조사, 어미, 호응, 어순, 높임말, 문장 연결을 꼼꼼히 확인해. 의미와 사실, 화자의 감정과 성격을 그대로 유지하고 새로운 정보나 조언을 덧붙이지 마. 이미 자연스러우면 거의 손대지 마. 문장을 지나치게 문어체로 만들거나 더 길게 늘이지 마. 오직 최종 대화문만 출력해.`
-    : `You are an expert editor of natural spoken English dialogue. Lightly revise the draft so it sounds fluent, idiomatic, grammatically correct, and conversational. Preserve its exact meaning, facts, emotional intent, and the character's voice. Do not add information, advice, or a question. Do not make it longer or more formal. If it already sounds natural, leave it almost unchanged. Output only the final dialogue.`
-  const characterNote = gender === 'female' ? (isKorean ? '화자: 아라. 다정하고 섬세하지만 자기 생각이 분명해.' : 'Speaker: Ara, warm and emotionally perceptive but independent-minded.') : (isKorean ? '화자: 아루. 관찰력이 있고 솔직하며 현실적이야.' : 'Speaker: Aru, observant, candid, and practical.')
-
-  const result = await env.AI.run(model, {
-    messages: [
-      { role: 'system', content: `${editorPrompt}\n${characterNote}` },
-      { role: 'user', content: draft }
-    ],
-    max_completion_tokens: 220,
-    temperature: 0.22,
-    top_p: 0.82,
-    reasoning_effort: 'low'
-  })
-  const polished = cleanModelText(extractResponse(result))
-  if (!polished || !responseLooksLikeLocale(polished, locale)) return draft
-  return polished
-}
 
 function chooseVisual(userText: string): { emotion: Emotion; expression: Expression; gesture: Gesture } {
   const source = userText.toLocaleLowerCase()
@@ -224,25 +239,32 @@ async function generateText(
   env: Env,
   model: string,
   systemPrompt: string,
-  messages: ChatMessage[],
-  correction?: string
+  messages: ChatMessage[]
 ): Promise<string> {
   const result = await env.AI.run(model, {
     messages: [
       { role: 'system', content: systemPrompt },
-      ...messages.map(({ role, content }) => ({ role, content })),
-      ...(correction ? [{ role: 'user', content: correction }] : [])
+      ...messages.map(({ role, content }) => ({ role, content }))
     ],
-    max_completion_tokens: 260,
-    temperature: 0.58,
-    top_p: 0.86,
-    frequency_penalty: 0.18,
-    presence_penalty: 0.12,
-    reasoning_effort: 'low'
+    max_completion_tokens: 360,
+    temperature: 0.7,
+    top_p: 0.8,
+    top_k: 20,
+    presence_penalty: 0.6,
+    // Qwen 3.8 defaults to thinking mode. Disable it for direct dialogue output.
+    chat_template_kwargs: {
+      enable_thinking: false,
+      preserve_thinking: false
+    }
   })
-  const raw = extractResponse(result)
-  const text = cleanModelText(raw)
-  if (!text) throw new Error('AI 응답이 비어 있습니다.')
+  const text = cleanModelText(extractResponse(result))
+  if (!text) {
+    console.error('[chat] Workers AI returned no dialogue', {
+      model,
+      output: describeOutputShape(result)
+    })
+    throw new Error(`모델이 대화문을 반환하지 않았습니다. ${describeOutputShape(result)} Qwen의 thinking 설정과 AI_MODEL 환경변수를 확인해 주세요.`)
+  }
   return text
 }
 
@@ -272,33 +294,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   try {
     const systemPrompt = createSystemPrompt(gender, locale)
-    let replyText = await generateText(env, model, systemPrompt, messages)
-
-    // If the model ignores the requested language, spend one corrective call rather than
-    // returning a reply that would also select the wrong Azure voice.
-    if (!responseLooksLikeLocale(replyText, locale)) {
-      replyText = await generateText(
-        env,
-        model,
-        systemPrompt,
-        messages,
-        locale === 'ko-KR'
-          ? `아래 초안을 자연스러운 현대 한국어 대화체로 다시 써 줘. 뜻과 대화 의도는 유지하고, 어색한 조사·어미·어순·문법을 바로잡아. 답변만 출력해.
-
-초안: “${replyText}”`
-          : `Rewrite this draft in natural, contemporary spoken English. Preserve its meaning and conversational intent. Correct awkward grammar and phrasing. Output only the dialogue.
-
-Draft: “${replyText}”`
-      )
-    }
-
-    // A separate low-temperature editing pass is much better at correcting grammar
-    // than asking the dialogue model to juggle style, history, and self-editing at once.
-    try {
-      replyText = await polishDialogue(env, model, gender, locale, replyText)
-    } catch {
-      // Do not discard a usable reply if the optional copy-edit pass fails.
-    }
+    const replyText = await generateText(env, model, systemPrompt, messages)
 
     const visual = chooseVisual(latestUserText)
     return json({ text: replyText, ...visual, language: locale, model })

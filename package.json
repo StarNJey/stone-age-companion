@@ -1,0 +1,33 @@
+{
+  "name": "stone-age-companion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && npm run check:function && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "preview:cf": "npm run build && wrangler pages dev dist --ai AI",
+    "deploy": "npm run build && wrangler pages deploy dist",
+    "check:function": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck functions/api/chat.ts functions/api/speech-token.ts",
+    "check:assets": "python tools/validate_2d_assets.py"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@vitejs/plugin-react": "^5.0.2",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.4",
+    "vite-plugin-pwa": "^1.0.3",
+    "wrangler": "^4.68.0"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

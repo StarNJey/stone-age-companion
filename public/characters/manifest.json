@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "style": "cinematic photorealistic 2D portrait / visual novel",
+  "male": "aru",
+  "female": "ara",
+  "approved_master_image": "design/references/pair_style_reference.jpg",
+  "approved_character_portraits": {
+    "aru": "design/references/aru_male_upper_body_reference.jpg",
+    "ara": "design/references/ara_female_upper_body_reference.jpg"
+  },
+  "male_states": [
+    "neutral",
+    "soft-smile",
+    "speaking-open",
+    "concerned",
+    "thinking",
+    "sincere",
+    "surprised",
+    "laugh",
+    "serious"
+  ],
+  "female_states_expected": [
+    "neutral",
+    "soft-smile",
+    "speaking-open",
+    "concerned",
+    "thinking",
+    "sincere",
+    "surprised",
+    "laugh",
+    "serious"
+  ],
+  "note": "Aru: 9 prepared expression assets. Ara: 8 expression images cropped from the previously generated couple emotion sheet. Both use the same emotion mapping and switch to speaking-open while Azure TTS plays. This is timed 2D mouth-open/closed animation, not phoneme-level lip sync.",
+  "female_states": [
+    "neutral",
+    "soft-smile",
+    "speaking-open",
+    "concerned",
+    "thinking",
+    "sincere",
+    "surprised",
+    "serious"
+  ]
+}

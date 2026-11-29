@@ -13,8 +13,7 @@ const resourceMeta: Record<ResourceKind, { label: string; icon: string }> = {
   tree: { label: '나무', icon: '🪵' }, berry: { label: '열매', icon: '🫐' }, deer: { label: '사슴 친구', icon: '🦌' }, stone: { label: '돌', icon: '🪨' }, fish: { label: '물고기', icon: '🐟' }, clay: { label: '점토', icon: '🟤' }, copper: { label: '구리', icon: '🟠' }, tin: { label: '주석', icon: '⚪' }, iron: { label: '철광석', icon: '⛓️' }
 }
 const roleLabel = (role: WorkerRole) => WORKER_ROLES.find((item) => item.value === role)?.label ?? '만능 일꾼'
-const orderLabel = (unit: Unit) => unit.companionTask === 'garden_care' ? '정원 돌보는 중' : unit.companionTask === 'nature_walk' ? '숲길 산책 중' : unit.companionTask === 'festival_prep' ? '축제 준비 중' : unit.order === 'idle' ? '대기 중' : unit.order === 'move' ? '이동 중' : unit.order === 'hunt' ? '동물 친구 구경 중' : unit.order === 'build' ? '건설 중' : unit.order === 'social' ? '모닥불에서 교류 중' : unit.order === 'sleep' ? '휴식 중' : '작업 중'
-const phaseIcon: Record<string, string> = { 새벽: '🌅', 아침: '🌤️', 낮: '☀️', 저녁: '🌇', 밤: '🌙' }
+const orderLabel = (unit: Unit) => unit.companionTask === 'garden_care' ? '정원 돌보는 중' : unit.companionTask === 'nature_walk' ? '숲길 산책 중' : unit.companionTask === 'festival_prep' ? '축제 준비 중' : unit.companionTask === 'hearth_chat' ? '모닥불에서 이야기 중' : unit.order === 'idle' ? '대기 중' : unit.order === 'move' ? '이동 중' : unit.order === 'hunt' ? '동물 친구 구경 중' : unit.order === 'build' ? '건설 중' : unit.order === 'social' ? '모닥불에서 교류 중' : unit.order === 'sleep' ? '휴식 중' : '작업 중'
 const buildingNames: Record<BuildingKind, string> = { campfire: '모닥불', hut: '움집', storage: '저장 시설', farm: '밭', kiln: '토기 가마', bronze_workshop: '청동 공방', trade_post: '이웃 만남터', iron_furnace: '철 도구 공방', palisade: '꽃밭 울타리', watchtower: '강가 쉼터', training_yard: '놀이마당', dolmen: '고인돌' }
 
 function iso(x: number, y: number) { return { x: (x - y) * TILE_W / 2, y: (x + y) * TILE_H / 2 } }
@@ -44,8 +43,10 @@ export default function GameView() {
   const [paused, setPaused] = useState(false)
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1)
   const [buildMode, setBuildMode] = useState<BuildingKind | null>(null)
+  const [kidTab, setKidTab] = useState<'friends' | 'decorate' | 'discover'>('friends')
+  const [showParentPanel, setShowParentPanel] = useState(false)
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
-  const [toast, setToast] = useState('주민을 선택하고 자연을 살펴보거나 마을을 예쁘게 꾸며 보세요.')
+  const [toast, setToast] = useState('숲과 나무, 열매를 톡톡 누르면 친구가 움직여요!')
   const [saveState, setSaveState] = useState<'saved' | 'error'>('saved')
   const [hasBackup, setHasBackup] = useState(() => { try { return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`${SAVE_KEY}:backup`)) } catch { return false } })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -103,17 +104,18 @@ export default function GameView() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const desktop = width > 760
-    const availableWidth = desktop ? width - 300 : width - 16
+    // The child-friendly view uses the whole screen; the adult panel is an optional overlay.
+    const availableWidth = width - 20
     const mapWidth = (MAP_W + MAP_H - 2) * TILE_W / 2
     const mapHeight = (MAP_W + MAP_H - 2) * TILE_H / 2
-    const scale = Math.min((availableWidth - 28) / mapWidth, (height - 120) / mapHeight, desktop ? 1.14 : .95)
+    const scale = Math.min((availableWidth - 8) / mapWidth, (height - 170) / mapHeight, desktop ? 1.14 : .95)
     const xMin = -(MAP_H - 1) * TILE_W / 2
     const xMax = (MAP_W - 1) * TILE_W / 2
     const yMin = 0
     const yMax = mapHeight
-    const regionWidth = desktop ? availableWidth : width
+    const regionWidth = width
     const offsetX = regionWidth / 2 - ((xMin + xMax) / 2) * scale
-    const offsetY = Math.max(72, (height - (yMax - yMin) * scale) / 2 + 25)
+    const offsetY = Math.max(72, (height - (yMax - yMin) * scale) / 2 - 8)
     const layout = { scale, offsetX, offsetY, width, height }
     layoutRef.current = layout
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -626,10 +628,19 @@ export default function GameView() {
     // Nameplate sits above the portrait; the bigger frame keeps both approved faces legible.
     ctx.fillStyle = 'rgba(12,20,16,.88)'; ctx.beginPath(); ctx.roundRect(-21, -67, 42, 13, 5); ctx.fill()
     ctx.fillStyle = '#fff0d3'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(unit.name, 0, -58)
+    if (unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
+      const bubbleText = unit.ambientText.length > 19 ? `${unit.ambientText.slice(0, 18)}…` : unit.ambientText
+      ctx.font = '7px sans-serif'
+      const bubbleWidth = Math.min(112, Math.max(54, ctx.measureText(bubbleText).width + 14))
+      ctx.fillStyle = 'rgba(255,250,235,.96)'; ctx.strokeStyle = 'rgba(103,83,59,.55)'; ctx.lineWidth = .8
+      ctx.beginPath(); ctx.roundRect(-bubbleWidth / 2, -88, bubbleWidth, 16, 5); ctx.fill(); ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(-3, -72); ctx.lineTo(1, -68); ctx.lineTo(4, -72); ctx.closePath(); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = '#514534'; ctx.textAlign = 'center'; ctx.fillText(bubbleText, 0, -77)
+    }
     if (unit.order !== 'idle' || unit.companionTask) {
       ctx.fillStyle = unit.order === 'hunt' ? '#e2a96d' : unit.order === 'build' ? '#d6be85' : '#b9d08d'
       ctx.beginPath(); ctx.arc(20, -47, 4.3, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#263328'; ctx.font = 'bold 6px sans-serif'; ctx.fillText(unit.companionTask === 'garden_care' ? '✿' : unit.companionTask === 'nature_walk' ? '⌁' : unit.companionTask === 'festival_prep' ? '♫' : unit.order === 'hunt' ? '♡' : unit.order === 'build' ? '⌂' : unit.order === 'social' ? '♡' : unit.order === 'sleep' ? 'z' : '·', 20, -45)
+      ctx.fillStyle = '#263328'; ctx.font = 'bold 6px sans-serif'; ctx.fillText(unit.companionTask === 'garden_care' ? '✿' : unit.companionTask === 'nature_walk' ? '⌁' : unit.companionTask === 'festival_prep' ? '♫' : unit.companionTask === 'hearth_chat' ? '♡' : unit.order === 'hunt' ? '♡' : unit.order === 'build' ? '⌂' : unit.order === 'social' ? '♡' : unit.order === 'sleep' ? 'z' : '·', 20, -45)
     }
     ctx.restore()
   }
@@ -687,6 +698,58 @@ export default function GameView() {
     setBuildMode(kind); setToast(`${buildingNames[kind]}을(를) 지을 빈 땅을 선택하세요.`)
   }
 
+  function runSimpleBuild(kind: BuildingKind) {
+    // In the children's playground, decorating never consumes materials.
+    const relaxed = { ...game, creativeMode: true, selectedUnit: 'player' }
+    if (!canBuild(relaxed, kind)) { setToast('이 장식은 조금 더 자란 마을에서 만날 수 있어요.'); return }
+    const point = recommendBuildingSite(relaxed, kind)
+    if (!point) { setToast('마을에 새로 꾸밀 자리가 없어요.'); return }
+    const next = placeBuilding(relaxed, kind, point)
+    setGame({ ...next, creativeMode: true, selectedUnit: game.selectedUnit })
+    setToast(`${BUILDINGS.find((item) => item.kind === kind)?.name ?? '새 건물'}을(를) 예쁜 자리에 놓았어요!`)
+  }
+
+  function plantSimpleGarden(kind: 'wildflower' | 'berry' | 'herb' | 'waterlily') {
+    const relaxed = game.creativeMode ? game : { ...game, creativeMode: true }
+    if (!canPlantGarden(relaxed, kind)) { setToast('정원을 만들 자리가 조금 더 필요해요.'); return }
+    const next = plantGarden(relaxed, kind)
+    setGame({ ...next, creativeMode: true })
+    setToast(next.log[0] ?? '작은 정원을 만들었어요!')
+  }
+
+  function findNatureFriend() {
+    const relaxed = game.creativeMode ? game : { ...game, creativeMode: true }
+    const nextEntry = NATURE_GUIDE.find((entry) => !game.natureDiscoveries.some((item) => item.species === entry.species) && canObserveNature(game, entry.species))
+    if (!nextEntry) { setToast('아직 새로운 친구가 보이지 않아요. 조금 뒤에 다시 찾아봐요!'); return }
+    const next = observeNature(relaxed, nextEntry.species)
+    setGame(next)
+    setToast(`${nextEntry.icon} ${nextEntry.label}! 새로운 자연 친구를 만났어요.`)
+  }
+
+  function openSeasonFestival() {
+    const relaxed = game.creativeMode ? game : { ...game, creativeMode: true }
+    if (!canHoldSeasonalFestival(relaxed)) { setToast('다음 작은 축제는 며칠 뒤에 열 수 있어요.'); return }
+    const next = holdSeasonalFestival(relaxed)
+    setGame(next)
+    setToast(next.log[0] ?? '마을에 축제가 시작됐어요!')
+  }
+
+  function sendFriendsForWalk() {
+    if (!canStartCompanionNatureWalk(game)) { setToast('아루와 아라가 잠깐 쉬고 있어요. 조금 뒤에 다시 불러 주세요.'); return }
+    const next = startCompanionNatureWalk(game)
+    setGame(next)
+    setToast('아루와 아라가 함께 숲길 산책을 떠났어요!')
+  }
+
+  function askFriendToCareGarden() {
+    if (!game.gardens.length) { setKidTab('decorate'); setToast('먼저 작은 꽃밭을 만들어 주세요!'); return }
+    const friend = (['ara', 'aru'] as const).find((id) => canCompanionCareGarden(game, id))
+    if (!friend) { setToast('아루와 아라가 다른 일을 마치면 정원을 돌볼게요.'); return }
+    const next = assignCompanionGardenCare(game, friend)
+    setGame(next)
+    setToast(`${friend === 'ara' ? '아라' : '아루'}가 꽃과 풀을 살피러 갔어요.`)
+  }
+
   function startFreshGame() {
     if (!window.confirm('새로운 마을을 만들어 볼까요? 지금 마을은 브라우저에 백업되어 언제든 돌아올 수 있어요.')) return
     try {
@@ -711,10 +774,10 @@ export default function GameView() {
 
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
-      <canvas ref={canvasRef} className="game-canvas" onClick={handleCanvasClick} aria-label="등각 시점 정착지 지도. 캐릭터를 선택하거나 자원을 눌러 작업을 지시하세요." />
+      <canvas ref={canvasRef} className="game-canvas" onClick={handleCanvasClick} aria-label="마을 지도. 친구를 누르면 선택되고 나무와 열매를 누르면 친구가 다가가요." />
       <div className="game-topline">
-        <div className="game-title-block"><span className="game-eyebrow"><Compass size={12}/> 한반도 중부 · 강가의 숲</span><strong>{settlementTier}</strong><span>제{game.day}일 · {game.season} · {game.era}</span><span className="game-subtitle">천천히 둘러보고, 모으고, 꾸미며 우리 마을을 키워요</span><span className="day-phase-pill">{phaseIcon[getDayPhase(game.tick)]} {getDayPhase(game.tick)} · 공동체 분위기 {getCommunityMood(game.units)}%</span></div>
-        <div className="game-controls"><span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '저장됨' : '저장 공간을 확인해 주세요'}</span><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속' : '일시정지'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button type="button" onClick={() => setSpeed((v) => v === 0.5 ? 1 : v === 1 ? 2 : 0.5)} title="게임 속도: 느리게 · 보통 · 빠르게">{speed}×</button>{hasBackup && <button type="button" onClick={restorePreviousGame} title="이전 마을 복원">↶</button>}<button type="button" onClick={startFreshGame} title="새 마을"><RotateCcw size={15}/></button></div>
+        <div className="game-title-block"><span className="game-eyebrow">🌿 강가의 작은 마을</span><strong>{settlementTier}</strong><span>제{game.day}일 · {game.season}</span></div>
+        <div className="game-controls"><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => setShowParentPanel((value) => !value)} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
       <div className="resource-bar">
         <ResourceChip icon="🍎" label="식량" value={Math.floor(game.stock.food)}/>
@@ -730,7 +793,7 @@ export default function GameView() {
         {game.era !== '신석기 정착기' && <><ResourceChip icon="🟠" label="구리" value={game.stock.copper}/><ResourceChip icon="⚪" label="주석" value={game.stock.tin}/></>} 
         {game.era === '초기 철기' && <ResourceChip icon="⛓️" label="철" value={game.stock.iron}/>} 
       </div>
-      <aside className="game-sidebar">
+      <aside className={`game-sidebar ${showParentPanel ? 'parent-panel-open' : 'parent-panel-hidden'}`}>
         <div className="game-side-heading"><div><span>우리의 작은 마을</span><strong><Users size={14}/> 주민 {game.units.length}/{populationCapacity(game)}명</strong></div><span className="health-pill">모두의 기분 {getCommunityMood(game.units)}%</span></div>
         <div className="settlement-card">
           <div className="settlement-card-heading"><strong>마을 발전</strong><span>{settlementProgress.population}/{settlementProgress.capacity}명 수용</span></div>
@@ -910,6 +973,8 @@ export default function GameView() {
           {!game.regionalNetwork.leagueEstablished && <small>가까운 이웃 마을 두 곳과 친해지면 작은 모임을 열 수 있습니다.</small>}
         </div>
         <div className="auto-work-row"><span><Sparkles size={13}/> 마을 친구들이 알아서 돕기</span><button type="button" className={game.autoWork ? 'switch on' : 'switch'} onClick={() => setGame((prev) => ({ ...prev, autoWork: !prev.autoWork }))}>{game.autoWork ? '켜짐' : '꺼짐'}</button></div>
+        <div className="auto-work-row"><span><Heart size={13}/> 아루·아라의 자율 일상</span><button type="button" className={game.companionAutonomy !== false ? 'switch on' : 'switch'} aria-pressed={game.companionAutonomy !== false} onClick={() => setGame((prev) => ({ ...prev, companionAutonomy: prev.companionAutonomy === false }))}>{game.companionAutonomy !== false ? '켜짐' : '꺼짐'}</button></div>
+        <small className="companion-autonomy-note">켜 두면 아루와 아라가 아침에는 정원과 숲을 살피고, 저녁에는 모닥불 곁에서 이야기를 나눕니다. 플레이어의 직접 명령이 항상 우선합니다.</small>
         <div className="build-heading"><strong><Hammer size={14}/> 마을 꾸미기</strong><span>집과 정자, 꽃밭을 지어 보세요</span></div>
         <button type="button" className={`creative-mode-toggle ${game.creativeMode ? 'active' : ''}`} aria-pressed={Boolean(game.creativeMode)} onClick={() => setGame((prev) => setCreativeMode(prev, !prev.creativeMode))}><span>{game.creativeMode ? '🌼 편안한 꾸미기 모드 켜짐' : '🧺 편안한 꾸미기 모드'}</span><small>{game.creativeMode ? '건축 재료 없이 자유롭게 지어요 · 시대 조건은 유지' : '켜면 건축 재료를 사용하지 않고 자유롭게 꾸밀 수 있어요'}</small></button>
         <div className="build-list">
@@ -931,6 +996,53 @@ export default function GameView() {
         </div>
         <div className="game-log"><strong>최근 소식</strong>{game.log.slice(0,3).map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}</div>
       </aside>
+      {!showParentPanel && <section className="kid-hub" aria-label="어린이 놀이 메뉴">
+        <div className="kid-panel">
+          {kidTab === 'friends' && <>
+            <div className="kid-panel-heading"><strong>오늘은 누구와 놀까요?</strong><span>친구들은 마을에서 잘 지내고 있어요</span></div>
+            <div className="kid-friends">
+              {(['aru', 'ara'] as const).map((id) => {
+                const friend = game.units.find((unit) => unit.id === id)
+                if (!friend) return null
+                const status = friend.companionTask === 'nature_walk' ? '🌿 산책 중' : friend.companionTask === 'garden_care' ? '🌼 정원 돌보는 중' : friend.companionTask === 'festival_prep' ? '🎈 축제 준비 중' : friend.companionTask === 'hearth_chat' ? '💬 이야기 중' : '😊 함께 놀 수 있어요'
+                return <button type="button" key={id} className={`kid-friend-card ${game.selectedUnit === id ? 'selected' : ''}`} onClick={() => { setGame((prev) => ({ ...prev, selectedUnit: id })); setToast(`${friend.name}와 함께 마을을 둘러봐요!`) }}>
+                  <img src={`/characters/${id}/expressions/soft-smile.webp`} alt={friend.name}/>
+                  <span><strong>{friend.name}</strong><small>{status}</small></span>
+                </button>
+              })}
+            </div>
+            <div className="kid-action-row">
+              <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}>🌳 함께 산책하기</button>
+              <button type="button" className="kid-action" onClick={askFriendToCareGarden}>🌼 꽃 돌보기</button>
+            </div>
+          </>}
+          {kidTab === 'decorate' && <>
+            <div className="kid-panel-heading"><strong>우리 마을을 꾸며요</strong><span>마음에 드는 것을 톡 눌러 보세요</span></div>
+            <div className="kid-decor-grid">
+              <button type="button" onClick={() => runSimpleBuild('hut')}><span>🏡</span><strong>작은 움집</strong></button>
+              <button type="button" onClick={() => runSimpleBuild('training_yard')}><span>🛝</span><strong>놀이마당</strong></button>
+              <button type="button" onClick={() => plantSimpleGarden('wildflower')}><span>🌼</span><strong>들꽃 심기</strong></button>
+              <button type="button" onClick={() => plantSimpleGarden('berry')}><span>🫐</span><strong>열매 덤불</strong></button>
+            </div>
+          </>}
+          {kidTab === 'discover' && <>
+            <div className="kid-panel-heading"><strong>숲속에는 누가 살까요?</strong><span>새로운 자연 친구를 찾아봐요</span></div>
+            <div className="kid-discovery-summary"><span>📖</span><strong>자연 친구 {game.natureDiscoveries.length}종을 만났어요</strong></div>
+            <div className="kid-action-row">
+              <button type="button" className="kid-action primary" onClick={findNatureFriend}>🔎 자연 친구 찾기</button>
+              <button type="button" className="kid-action" onClick={openSeasonFestival}>🎉 작은 축제 열기</button>
+            </div>
+            {game.natureDiscoveries.length > 0 && <div className="kid-discovery-list">{game.natureDiscoveries.slice(-4).map((item) => { const entry = NATURE_GUIDE.find((guide) => guide.species === item.species); return <span key={item.species}>{entry?.icon} {entry?.label}</span> })}</div>}
+          </>}
+        </div>
+        <nav className="kid-tabs" aria-label="놀이 메뉴">
+          <button type="button" className={kidTab === 'friends' ? 'active' : ''} onClick={() => setKidTab('friends')}><span>🧑‍🤝‍🧑</span><strong>친구</strong></button>
+          <button type="button" className={kidTab === 'decorate' ? 'active' : ''} onClick={() => setKidTab('decorate')}><span>🏡</span><strong>꾸미기</strong></button>
+          <button type="button" className={kidTab === 'discover' ? 'active' : ''} onClick={() => setKidTab('discover')}><span>🦋</span><strong>구경하기</strong></button>
+        </nav>
+        <div className="kid-toast" role="status">{toast}</div>
+      </section>}
+      {showParentPanel && <div className="parent-panel-hint"><button type="button" onClick={() => setShowParentPanel(false)}>아이 놀이 화면으로 돌아가기</button><button type="button" onClick={() => setSpeed((value) => value === 0.5 ? 1 : value === 1 ? 2 : 0.5)}>속도 {speed}×</button><button type="button" onClick={startFreshGame}><RotateCcw size={13}/> 새 마을</button>{hasBackup && <button type="button" onClick={restorePreviousGame}>이전 마을 복원</button>}<span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '자동 저장됨' : '저장 공간 확인 필요'}</span></div>}
       <div className="game-hint"><MapPin size={12}/>{toast}<span> · 친구를 선택하고 나무·열매를 눌러 함께 마을을 가꿔요</span></div>
       {buildMode && <button className="cancel-build" type="button" onClick={() => { setBuildMode(null); setToast('건설을 취소했습니다.') }}>건설 취소</button>}
       {selectedTarget && <div className="target-card"><strong>{resourceMeta[selectedTarget.kind].icon} {resourceMeta[selectedTarget.kind].label}</strong><span>남은 양 {selectedTarget.amount}</span><button type="button" onClick={() => setSelectedNode(null)}>×</button></div>}

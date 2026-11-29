@@ -17,7 +17,8 @@ const assert = (condition, message) => {
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
-assert(game.version === 15, '동료 생활 기록과 정원 돌봄 저장 버전')
+assert(game.version === 16, '아루·아라 자율 일상 저장 버전')
+assert(game.companionAutonomy === true, '아루·아라 자율 일상은 기본적으로 켜짐')
 assert(game.creativeMode === false, '새 마을은 자원 모으기 모드로 시작')
 assert(game.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '모든 이웃은 우호 관계')
 assert(world.WORKER_ROLES.find((item) => item.value === 'hunter')?.label === '숲길 안내자', '사냥 역할 대신 숲길 안내자')
@@ -128,7 +129,7 @@ legacy.military = { ...legacy.military, threat: { id: 'old-threat', settlementId
 legacy.territories = legacy.territories.map((item) => ({ ...item, access: 'contested', tension: 80 }))
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacy), setItem: () => {} } }
 const migrated = world.loadGame()
-assert(migrated.version === 15, '이전 저장은 동료 생활 기록 버전 15로 이전')
+assert(migrated.version === 16, '이전 저장은 자율 일상 버전 16으로 이전')
 assert(migrated.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '이전 적대 관계 우호화')
 assert(migrated.military.threat === null && migrated.military.defensePrepared === false && migrated.military.battleHistory.length === 0, '이전 전투 상태 제거')
 assert(migrated.territories.every((item) => item.access !== 'contested' && item.tension === 0), '이전 분쟁 지역은 공동 자연 공간으로 이전')
@@ -192,7 +193,7 @@ delete v13Save.natureDiscoveries
 delete v13Save.festivals
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(v13Save), setItem: () => {} } }
 const v15Migrated = world.loadGame()
-assert(v15Migrated.version === 15 && Array.isArray(v15Migrated.gardens) && Array.isArray(v15Migrated.natureDiscoveries) && Array.isArray(v15Migrated.festivals) && Array.isArray(v15Migrated.companionActivities), 'v13 세이브에 동료 활동·정원·도감·축제 필드 자동 추가')
+assert(v15Migrated.version === 16 && v15Migrated.companionAutonomy === true && Array.isArray(v15Migrated.gardens) && Array.isArray(v15Migrated.natureDiscoveries) && Array.isArray(v15Migrated.festivals) && Array.isArray(v15Migrated.companionActivities), 'v13 세이브에 동료 활동·정원·도감·축제·자율 일상 필드 자동 추가')
 
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = world.newGame(2190)
@@ -229,4 +230,38 @@ globalThis.window = { localStorage: { getItem: () => JSON.stringify(activeGarden
 assert(world.getCompanionGameContext('male').includes('현재 활동: 정원 돌보기'), '아루는 대화 중 자신이 진행 중인 활동도 기억')
 assert(aruContext.includes('나비') || aruContext.includes('들꽃') || aruContext.includes('자연 도감'), '발견한 자연 친구의 이름이 대화 문맥에 포함')
 
-console.log('자연 생활 검사 통과: 정원 돌봄, 캐릭터별 숲길 산책, 축제 준비, 브라우저 장기 활동 일지, 대화 문맥 연결, v15 세이브 이전')
+console.log('자연 생활 검사 통과: 정원 돌봄, 캐릭터별 숲길 산책, 축제 준비, 브라우저 장기 활동 일지, 대화 문맥 연결, v16 세이브 이전')
+
+
+// Autonomous companion routines are local simulation only, respect manual orders, and can be disabled.
+let autonomousVillage = world.newGame(616)
+autonomousVillage = {
+  ...autonomousVillage,
+  gardens: [{ id: 'test-wildflower', x: 10, y: 10, kind: 'wildflower', plantedDay: 1, growth: 30, care: 30, lastTendedDay: -1 }],
+  tick: 7,
+}
+autonomousVillage = world.tickGame(autonomousVillage, 1)
+assert(autonomousVillage.units.find((unit) => unit.id === 'ara')?.companionTask === 'garden_care', '아라는 돌봄이 필요한 정원이 있으면 아침에 먼저 살핌')
+assert(autonomousVillage.units.find((unit) => unit.id === 'aru')?.companionTask === 'nature_walk', '아루는 아침에 숲길 산책을 선택')
+assert(autonomousVillage.units.find((unit) => unit.id === 'ara')?.ambientText, '자율 활동 중 짧은 말풍선 문구 표시')
+let autonomyOff = { ...world.newGame(617), companionAutonomy: false, tick: 7 }
+autonomyOff = world.tickGame(autonomyOff, 1)
+assert(autonomyOff.units.find((unit) => unit.id === 'aru')?.companionTask == null, '자율 일상을 끄면 아루에게 자동 명령을 내리지 않음')
+assert(autonomyOff.units.find((unit) => unit.id === 'ara')?.companionTask == null, '자율 일상을 끄면 아라에게 자동 명령을 내리지 않음')
+let eveningVillage = { ...world.newGame(618), tick: 27 }
+eveningVillage = world.tickGame(eveningVillage, 1)
+assert(eveningVillage.units.find((unit) => unit.id === 'aru')?.companionTask === 'hearth_chat', '저녁에 아루가 모닥불 대화 장소로 이동')
+assert(eveningVillage.units.find((unit) => unit.id === 'ara')?.companionTask === 'hearth_chat', '저녁에 아라도 모닥불 대화 장소로 이동')
+eveningVillage = world.tickGame(eveningVillage, 18)
+assert(eveningVillage.companionActivities.some((item) => item.kind === 'hearth_chat'), '모닥불 대화가 하루 활동 기록에 저장')
+assert(eveningVillage.relationships.find((bond) => bond.a === 'aru' && bond.b === 'ara')?.affinity > 82, '모닥불 대화로 두 동료 친밀도 상승')
+assert(eveningVillage.units.find((unit) => unit.id === 'aru')?.ambientText, '모닥불 대화 후 말풍선 표시')
+let manualPriority = { ...world.newGame(619), tick: 8 }
+manualPriority = world.orderMove(manualPriority, 'aru', { x: 9, y: 10 })
+manualPriority = world.tickGame(manualPriority, 1)
+assert(manualPriority.units.find((unit) => unit.id === 'aru')?.companionTask == null, '플레이어가 직접 이동을 지시하면 자율 일상이 덮어쓰지 않음')
+let oldAutonomySave = { ...world.newGame(620), version: 15, companionAutonomy: undefined }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(oldAutonomySave), setItem: () => {} } }
+assert(world.loadGame().companionAutonomy === true && world.loadGame().version === 16, 'v15 저장은 자율 일상 기본 켜짐으로 이전')
+
+console.log('아루·아라 자율 일상 검사 통과: 아침 정원·산책, 자율 기능 끄기, 저녁 모닥불 대화, 친밀도, 수동 명령 우선, v15 세이브 이전')

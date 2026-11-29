@@ -9,7 +9,7 @@ export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: num
 export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
-export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep'
+export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
 export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival'; title: string; detail: string }
 export type ResourceNode = Point & { id: string; kind: ResourceKind; amount: number; max: number; territoryId?: string }
 export type Building = Point & { id: string; kind: BuildingKind; progress: number; householdId?: string; milestoneRecorded?: boolean }
@@ -62,11 +62,13 @@ export type Unit = Point & {
   homeBuildingId?: string
   companionTask?: CompanionTask | null
   companionTaskTarget?: Point
+  ambientText?: string
+  ambientUntilTick?: number
 }
 export type Stock = { food: number; wood: number; stone: number; fiber: number; hide: number; grain: number; clay: number; pottery: number; copper: number; tin: number; bronze: number; iron: number; ironTools: number }
 export type Era = '신석기 정착기' | '청동기' | '초기 철기'
 export type GameState = {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
   seed: number
   day: number
   season: '봄' | '여름' | '가을' | '겨울'
@@ -97,6 +99,8 @@ export type GameState = {
   autoWork: boolean
   /** Optional relaxed sandbox: building materials are not consumed. */
   creativeMode?: boolean
+  /** Enables autonomous, peaceful daily activities for Aru and Ara. */
+  companionAutonomy?: boolean
 }
 
 export const MAP_W = 26
@@ -214,7 +218,7 @@ function addMilestone(state: GameState, title: string, description: string, cate
 
 export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameState {
   return {
-    version: 15,
+    version: 16,
     seed,
     day: 1,
     season: '봄',
@@ -251,7 +255,8 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     log: ['강가의 작은 야영지에서 새로운 삶이 시작됐습니다.', '아루와 아라에게 일을 맡기고 첫 움집을 지어 보세요.'],
     selectedUnit: 'player',
     autoWork: true,
-    creativeMode: false
+    creativeMode: false,
+    companionAutonomy: true
   }
 }
 
@@ -261,7 +266,7 @@ export function loadGame(): GameState {
     const raw = window.localStorage.getItem(SAVE_KEY)
     if (!raw) return newGame()
     const parsed = JSON.parse(raw) as GameState
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].includes(parsed.version) || !Array.isArray(parsed.units) || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.buildings) || !parsed.stock) return newGame()
+    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(parsed.version) || !Array.isArray(parsed.units) || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.buildings) || !parsed.stock) return newGame()
     // Migrate prior saves without discarding any village, resource, or resident.
     const roleFor = (id: string): WorkerRole => id === 'aru' ? 'hunter' : id === 'ara' ? 'forager' : 'general'
     const units = parsed.units.map((unit) => {
@@ -300,7 +305,7 @@ export function loadGame(): GameState {
       expeditions: Array.isArray(savedPeninsula?.expeditions) ? savedPeninsula.expeditions : [],
     }
     const nodes = parsed.nodes.map((item) => ({ ...item, territoryId: item.territoryId ?? territoryForPoint(item.x, item.y) }))
-    return assignHouseholdHomes({ ...parsed, version: 15, gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, companionAutonomy: parsed.companionAutonomy ?? true, gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -1479,6 +1484,24 @@ function processCompanionTasks(source: GameState): GameState {
       next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress: 0, order: 'idle' as const, targetId: null, companionTask: null, companionTaskTarget: undefined, mood: Math.min(100, (item.mood ?? 70) + 2) } : item)
       next.companionActivities = addCompanionActivity(next, unit.id, 'festival_prep', '축제 준비', `${unit.name}이(가) 모닥불 주변을 정리하고 꽃과 자리를 준비했습니다.`)
       next = addLog(next, `${unit.name}이(가) 축제를 위해 모닥불 주변을 정돈했습니다.`)
+      continue
+    }
+    if (unit.companionTask === 'hearth_chat') {
+      if (progress < 5) {
+        next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress } : item)
+        continue
+      }
+      const lines = unit.id === 'aru'
+        ? ['오늘 강물이 참 잔잔했어.', '숲에서 작은 새 노랫소리를 들었어.', '내일은 함께 새 길을 걸어 볼까?']
+        : ['꽃향기가 모닥불까지 날아오는 것 같아.', '오늘 마을이 참 포근해 보여.', '내일은 정원에 물을 조금 더 주자.']
+      const line = lines[(next.day + Math.floor(next.tick / 5)) % lines.length]
+      next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress: 0, order: 'idle' as const, targetId: null, companionTask: null, companionTaskTarget: undefined, ambientText: line, ambientUntilTick: next.tick + 12, mood: Math.min(100, (item.mood ?? 70) + 2) } : item)
+      const alreadyRecorded = next.companionActivities.some((item) => item.day === next.day && item.kind === 'hearth_chat')
+      if (!alreadyRecorded) {
+        next.companionActivities = addCompanionActivity(next, 'both', 'hearth_chat', '모닥불 곁의 이야기', `아루와 아라가 하루를 마무리하며 강물과 숲, 내일 할 일을 이야기했습니다.`)
+        next.relationships = next.relationships.map((bond) => bond.a === 'aru' && bond.b === 'ara' ? { ...bond, affinity: Math.min(100, bond.affinity + 1), lastInteractionDay: next.day } : bond)
+        next = addLog(next, '저녁이 되자 아루와 아라가 모닥불 곁에서 오늘의 작은 발견을 나누었습니다.')
+      }
     }
   }
   return next
@@ -1495,6 +1518,88 @@ function scenicWalkTarget(unit: Unit, state: GameState, reserved: Set<string>): 
     if (!best || score < best.score) best = { point: { x, y }, score }
   }
   return best?.point ?? null
+}
+
+function companionIsFree(state: GameState, unitId: 'aru' | 'ara'): boolean {
+  const unit = state.units.find((item) => item.id === unitId)
+  return Boolean(unit && unit.autonomous && unit.order === 'idle' && unit.path.length === 0 && !unit.companionTask)
+}
+
+function assignAutonomousTask(state: GameState, unitId: 'aru' | 'ara', task: CompanionTask, target: Point, text: string): GameState {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit) return state
+  const path = findPath(unit, target, state)
+  if (!path.length && distance(unit, target) > 1) return state
+  const units = state.units.map((item) => item.id === unitId ? {
+    ...item,
+    path,
+    targetId: null,
+    order: path.length ? 'move' as const : 'idle' as const,
+    progress: 0,
+    companionTask: task,
+    companionTaskTarget: { ...target },
+    ambientText: text,
+    ambientUntilTick: state.tick + 18,
+  } : item)
+  return { ...state, units }
+}
+
+/**
+ * Called once each in-game morning. It only assigns an activity to Aru/Ara when
+ * they are truly idle, so player orders always win. It performs no AI request.
+ */
+function scheduleCompanionMorning(state: GameState): GameState {
+  if (state.companionAutonomy === false) return state
+  let next = state
+  const recentKinds = (id: string) => next.companionActivities.filter((item) => item.characterId === id).slice(-2).map((item) => item.kind)
+  for (const id of ['ara', 'aru'] as const) {
+    if (!companionIsFree(next, id)) continue
+    const unit = next.units.find((item) => item.id === id)!
+    const recent = recentKinds(id)
+    const underCare = next.gardens.filter((garden) => (garden.care ?? 45) < 82).sort((a, b) => (a.care ?? 45) - (b.care ?? 45) || distance(unit, a) - distance(unit, b))[0]
+    const preferGarden = id === 'ara' && underCare && !recent.slice(-1).includes('garden_care')
+    if (preferGarden && underCare) {
+      const path = routeAdjacent(unit, underCare, next)
+      if (path.length || distance(unit, underCare) <= 1) {
+        next = { ...next, units: next.units.map((item) => item.id === id ? { ...item, path, order: path.length ? 'move' as const : 'idle' as const, progress: 0, targetId: null, companionTask: 'garden_care' as const, companionTaskTarget: { x: underCare.x, y: underCare.y }, ambientText: id === 'ara' ? '꽃이 목마르지 않게 살펴볼게.' : '정원에 새싹이 돋았네!', ambientUntilTick: next.tick + 18 } : item) }
+        continue
+      }
+    }
+    // Aru often pauses near wildlife; Ara takes a quiet nature walk when the garden is tended.
+    const deer = next.nodes.filter((node) => node.kind === 'deer' && node.amount > 0).sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    const deerNotYetRecorded = !next.natureDiscoveries.some((item) => item.species === 'deer')
+    const useDeer = id === 'aru' && Boolean(deer) && deerNotYetRecorded && next.day % 2 === 0
+    if (useDeer && deer) {
+      const route = routeAdjacent(unit, deer, next)
+      const target = route.length ? route[route.length - 1] : { x: unit.x, y: unit.y }
+      next = assignAutonomousTask(next, id, 'nature_walk', target, '저기 사슴이 조용히 풀을 뜯고 있어. 조금 떨어져서 바라보자.')
+      continue
+    }
+    const target = scenicWalkTarget(unit, next, new Set())
+    if (!target) continue
+    const activityText = id === 'ara' ? '강가에 어떤 꽃이 피었는지 보러 가자.' : '숲길에 새 발자국이 있는지 살펴볼까?'
+    next = assignAutonomousTask(next, id, 'nature_walk', target, activityText)
+  }
+  return next
+}
+
+/** The pair meet near the hearth at dusk for a short, non-repetitive chat. */
+function scheduleCompanionEveningChat(state: GameState): GameState {
+  if (state.companionAutonomy === false) return state
+  if (!companionIsFree(state, 'aru') || !companionIsFree(state, 'ara')) return state
+  if (state.companionActivities.some((item) => item.day === state.day && item.kind === 'hearth_chat')) return state
+  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100)
+  if (!hearth) return state
+  let next = state
+  const offsets = [{ x: hearth.x - 1, y: hearth.y + 1 }, { x: hearth.x + 1, y: hearth.y + 1 }]
+  for (const [index, id] of (['aru', 'ara'] as const).entries()) {
+    const unit = next.units.find((item) => item.id === id)!
+    const target = offsets[index]
+    const path = findPath(unit, target, next)
+    if (!path.length && distance(unit, target) > 1) return state
+    next = { ...next, units: next.units.map((item) => item.id === id ? { ...item, path, order: path.length ? 'move' as const : 'idle' as const, targetId: null, progress: 0, companionTask: 'hearth_chat' as const, companionTaskTarget: target, ambientText: id === 'aru' ? '오늘 하루도 참 평화로웠어.' : '내일은 어떤 꽃이 필까?', ambientUntilTick: next.tick + 24 } : item) }
+  }
+  return next
 }
 
 export function canCompanionCareGarden(state: GameState, unitId: 'aru' | 'ara'): boolean {
@@ -1576,7 +1681,7 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
       : ''
     const latestFestival = Array.isArray(state.festivals) ? state.festivals[state.festivals.length - 1] : undefined
     const currentUnit = Array.isArray(state.units) ? state.units.find((unit) => unit.id === id) : undefined
-    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비' }
+    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기' }
     const lines = [`현재 마을: 제${state.day}일 ${state.season ?? ''}, ${state.era ?? ''}. 정원 ${gardens}곳.`]
     if (currentUnit?.companionTask) lines.push(`${name}의 현재 활동: ${taskLabels[currentUnit.companionTask]}.`)
     if (discoveries) lines.push(`최근 자연 도감 발견: ${discoveries}`)
@@ -1660,7 +1765,9 @@ export function tickGame(state: GameState, speed = 1): GameState {
     }
     const ticksPerDay = TICKS_PER_DAY
     const tickInDay = next.tick % ticksPerDay
+    if (tickInDay === 8) next = scheduleCompanionMorning(next)
     if (tickInDay === 28) {
+      next = scheduleCompanionEveningChat(next)
       next = sendResidentsToBuilding(next, 'social')
       next = addLog(next, '해가 기울자 주민들이 모닥불 곁에 모여 하루의 일을 나눕니다.')
     }

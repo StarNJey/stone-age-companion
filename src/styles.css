@@ -194,3 +194,41 @@ button { color: inherit; }
   }
   .conversation-footer { flex-wrap: wrap; row-gap: 3px; }
 }
+
+/* Browser-local long-term memory manager. */
+.memory-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(7, 9, 7, .72); backdrop-filter: blur(8px); }
+.memory-panel { width: min(560px, 100%); max-height: min(84dvh, 760px); display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: hidden; border: 1px solid rgba(231, 201, 161, .22); border-radius: 18px; background: rgba(28, 31, 25, .98); box-shadow: 0 24px 70px rgba(0,0,0,.45); color: #f5eddf; }
+.memory-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.memory-panel-heading > div { display: flex; flex-direction: column; gap: 3px; }
+.memory-panel-heading strong { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.memory-panel-heading span, .memory-panel-footer span { color: #bcb6a9; font-size: 11px; }
+.memory-panel-heading > button { border: 0; background: transparent; color: #f5eddf; font-size: 25px; cursor: pointer; }
+.memory-intro { margin: 0; color: #c9c1b4; font-size: 11px; line-height: 1.6; }
+.memory-add-form { display: flex; flex-direction: column; gap: 7px; padding: 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.035); }
+.memory-add-controls { display: flex; gap: 8px; }
+.memory-add-controls select, .memory-add-form textarea, .memory-item textarea { min-width: 0; border: 1px solid rgba(255,255,255,.13); border-radius: 8px; background: rgba(8,10,8,.58); color: #f5eddf; padding: 9px 10px; font: inherit; font-size: 12px; }
+.memory-add-controls select { flex: 1; }
+.memory-add-form textarea, .memory-item textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.memory-add-controls button, .memory-item-actions button, .memory-panel-footer button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 11px; border: 1px solid rgba(223,174,123,.35); border-radius: 8px; background: rgba(208,154,100,.17); color: #f2d2ad; font-size: 11px; cursor: pointer; }
+.memory-add-controls button:disabled, .memory-item-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.memory-status, .memory-error { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 8px; font-size: 11px; }
+.memory-status { background: rgba(110,135,91,.15); color: #d8e6c7; }
+.memory-error { background: rgba(143,73,57,.2); color: #f0c1ae; }
+.memory-list { min-height: 60px; flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
+.memory-empty { padding: 16px 10px; color: #bcb6a9; font-size: 11px; line-height: 1.6; text-align: center; }
+.memory-item { padding: 10px 11px; border: 1px solid rgba(255,255,255,.09); border-radius: 10px; background: rgba(255,255,255,.035); }
+.memory-item-meta { display: flex; justify-content: space-between; gap: 8px; color: #e6bd8e; font-size: 10px; }
+.memory-item-meta small { color: #9f9a8f; font-size: 9px; }
+.memory-item p { margin: 7px 0 8px; color: #f0eadf; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.memory-item-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.memory-item-actions button { min-height: 27px; padding: 0 8px; font-size: 10px; }
+.memory-panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.1); }
+.memory-panel-footer button { min-height: 30px; }
+.memory-pin-button { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 3px 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: transparent; color: #aaa79d; font-size: 9px; cursor: pointer; }
+.memory-pin-button.pinned { color: #e6bd8e; border-color: rgba(230,189,142,.3); }
+.memory-pin-button:disabled { opacity: .8; cursor: default; }
+@media (max-width: 600px) {
+  .memory-backdrop { align-items: flex-end; padding: 8px; }
+  .memory-panel { max-height: 88dvh; padding: 14px; border-radius: 16px; }
+  .memory-add-controls select { font-size: 11px; }
+}

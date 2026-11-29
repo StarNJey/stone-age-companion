@@ -1,4 +1,5 @@
 import type { CharacterReply, ChatMessage, Gender } from '../types'
+import type { MemoryKind } from './memory-store'
 
 
 type LocalSafety = { level: 0 | 1 | 2 | 3; type: 'none' | 'self_harm' | 'other_harm' }
@@ -62,14 +63,15 @@ export function makeLocalReply(message: string): CharacterReply {
 
 export async function sendMessage(
   messages: ChatMessage[],
-  gender: Gender
+  gender: Gender,
+  memories: Array<{ kind: MemoryKind; content: string }> = []
 ): Promise<{ reply: CharacterReply; demo: boolean; error?: string }> {
-  const payload = messages.slice(-20).map(({ role, content }) => ({ role, content }))
+  const payload = messages.slice(-8).map(({ role, content }) => ({ role, content }))
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: payload, gender })
+      body: JSON.stringify({ messages: payload, memories, gender })
     })
     const data = await response.json().catch(() => ({})) as CharacterReply & { error?: string }
     if (!response.ok) throw new Error(data.error || `API 오류 (${response.status})`)

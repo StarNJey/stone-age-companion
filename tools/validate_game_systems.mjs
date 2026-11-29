@@ -1,0 +1,232 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const source = fs.readFileSync(path.join(root, 'src/game/world.ts'), 'utf8')
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText
+const sandboxModule = { exports: {} }
+new Function('exports', 'module', compiled)(sandboxModule.exports, sandboxModule)
+const world = sandboxModule.exports
+const assert = (condition, message) => {
+  if (!condition) throw new Error(`평화로운 마을 검사 실패: ${message}`)
+}
+
+// New games are explicitly family-friendly and begin with welcoming neighbors.
+let game = world.newGame(12345)
+assert(game.version === 15, '동료 생활 기록과 정원 돌봄 저장 버전')
+assert(game.creativeMode === false, '새 마을은 자원 모으기 모드로 시작')
+assert(game.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '모든 이웃은 우호 관계')
+assert(world.WORKER_ROLES.find((item) => item.value === 'hunter')?.label === '숲길 안내자', '사냥 역할 대신 숲길 안내자')
+assert(world.BUILDINGS.find((item) => item.kind === 'trade_post')?.name === '이웃 만남터', '이웃 만남터 건물 이름')
+assert(world.BUILDINGS.find((item) => item.kind === 'palisade')?.name === '꽃밭 울타리', '방어용 구조물이 아닌 꽃밭 울타리')
+assert(world.BUILDINGS.find((item) => item.kind === 'watchtower')?.name === '강가 쉼터', '감시 초소가 아닌 강가 쉼터')
+let sandbox = { ...game, creativeMode: true, stock: { ...game.stock, wood: 0, fiber: 0 } }
+assert(world.canBuild(sandbox, 'hut') === true, '편안한 꾸미기 모드는 재료 없이 건설 가능')
+assert(world.canBuild({ ...sandbox, era: '신석기 정착기' }, 'bronze_workshop') === false, '꾸미기 모드도 시대별 건물 해금은 유지')
+const sandboxSite = world.recommendBuildingSite(sandbox, 'hut')
+const sandboxBuilt = sandboxSite ? world.placeBuilding(sandbox, 'hut', sandboxSite) : sandbox
+assert(sandboxBuilt.buildings.some((item) => item.kind === 'hut'), '편안한 꾸미기 모드에서 움집 배치')
+assert(sandboxBuilt.stock.wood === 0 && sandboxBuilt.stock.fiber === 0, '자유 건설은 보유 자원을 소비하지 않음')
+const savedCreative = world.setCreativeMode(game, true)
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(savedCreative), setItem: () => {} } }
+assert(world.loadGame().creativeMode === true, '편안한 꾸미기 모드 설정은 다시 접속해도 저장')
+
+// Deer watching is an observation interaction; the animal and resources remain untouched.
+let wildlife = world.newGame(123)
+wildlife = {
+  ...wildlife,
+  nodes: [...wildlife.nodes, { id: 'friendly-deer', kind: 'deer', x: 9, y: 11, amount: 1, max: 1 }],
+  selectedUnit: 'player',
+}
+const foodBeforeObservation = wildlife.stock.food
+const deerAmountBefore = wildlife.nodes.find((item) => item.id === 'friendly-deer').amount
+wildlife = world.orderGather(wildlife, 'player', 'friendly-deer')
+wildlife = world.tickGame(wildlife, 3)
+assert(wildlife.nodes.find((item) => item.id === 'friendly-deer').amount === deerAmountBefore, '사슴은 사라지거나 소모되지 않음')
+assert(wildlife.stock.food === foodBeforeObservation, '사슴 관찰로 식량·동물 자원을 얻지 않음')
+assert(wildlife.units.find((item) => item.id === 'player').mood > 76, '동물 관찰은 즐거운 경험')
+assert(wildlife.log.some((line) => line.includes('사슴') && line.includes('관찰')), '사슴 관찰 기록')
+
+// Combat is disabled even for old callers or injected legacy threat values.
+assert(world.canCraftMilitaryWeapon(game, 'stone') === false, '무기 제작 비활성')
+assert(world.defenseStrength(game) === 0, '방어력 계산 비활성')
+let noCombat = world.raiseRaidThreat(game, 'mountainfolk')
+assert(noCombat.military.threat === null, '습격 위협 생성 불가')
+noCombat = world.prepareVillageDefense(noCombat)
+assert(noCombat.military.threat === null && noCombat.military.defensePrepared === false, '방어 태세·전투 상태 비활성')
+noCombat = { ...noCombat, military: { ...noCombat.military, threat: { id: 'legacy', settlementId: 'mountainfolk', attackers: 5, strength: 20, arrivalTick: 1, stage: 'warning' } } }
+noCombat = world.tickGame(noCombat, 1)
+assert(noCombat.military.threat === null, '이전 저장의 습격 상태 제거')
+
+// Natural gathering spots slowly recover; this keeps exploration relaxing and sustainable.
+let regrowth = world.newGame(314)
+const berryNode = regrowth.nodes.find((item) => item.kind === 'berry')
+const fishNode = regrowth.nodes.find((item) => item.kind === 'fish')
+regrowth = { ...regrowth, day: 1, tick: world.TICKS_PER_DAY - 1, nodes: regrowth.nodes.map((item) => item.id === berryNode?.id || item.id === fishNode?.id ? { ...item, amount: 0 } : item) }
+regrowth = world.tickGame(regrowth, 1)
+assert(regrowth.day === 2, '하루 경과')
+assert(regrowth.nodes.find((item) => item.id === berryNode?.id)?.amount === 1, '열매 자원은 이틀 주기로 천천히 회복')
+assert(regrowth.nodes.find((item) => item.id === fishNode?.id)?.amount === 1, '물고기 자원은 이틀 주기로 천천히 회복')
+
+// Food shortage is not a fail state: no one is harmed, lost, or removed.
+let gentleShortage = world.newGame(987)
+gentleShortage = { ...gentleShortage, day: 2, tick: world.TICKS_PER_DAY - 1, stock: { ...gentleShortage.stock, food: 0 } }
+const residentCount = gentleShortage.units.length
+const moodBeforeShortage = gentleShortage.units.map((unit) => unit.mood ?? 70)
+const healthBefore = gentleShortage.units.map((unit) => unit.health)
+gentleShortage = world.tickGame(gentleShortage, 1)
+assert(gentleShortage.units.length === residentCount, '식량이 없어도 주민이 떠나지 않음')
+assert(gentleShortage.units.every((unit, index) => unit.health >= healthBefore[index]), '식량이 없어도 주민 건강 불이익 없음')
+assert(gentleShortage.stock.food === 0, '식량은 음수가 되지 않음')
+assert(gentleShortage.units.every((unit, index) => (unit.mood ?? 70) >= moodBeforeShortage[index]), '식량이 부족하고 휴식을 놓쳐도 기분이 벌점으로 하락하지 않음')
+
+// Neighbors never become hostile; old hostile / tense relationships are normalized.
+let friendly = world.newGame(88)
+friendly = { ...friendly, neighbors: friendly.neighbors.map((neighbor) => neighbor.id === 'mountainfolk' ? { ...neighbor, affinity: 2, relation: 'hostile', incidentCount: 9 } : neighbor) }
+friendly = world.processDiplomaticEvents(friendly)
+assert(friendly.neighbors.find((item) => item.id === 'mountainfolk').relation === 'friendly', '이웃 관계는 항상 평화롭게 유지')
+assert(friendly.neighbors.find((item) => item.id === 'mountainfolk').incidentCount === 0, '과거 갈등 기록은 진행에 사용하지 않음')
+
+// An invited visiting family stays for several game days, with no immediate rush.
+let visitors = world.newGame(12345)
+visitors = {
+  ...visitors,
+  era: '청동기',
+  buildings: [...visitors.buildings, { id: 'friendly-meeting-place', kind: 'trade_post', x: 9, y: 12, progress: 100 }],
+  stock: { ...visitors.stock, food: 90, pottery: 5, grain: 30, clay: 10, stone: 20 },
+}
+assert(world.canInviteCaravan(visitors, 'riverfolk'), '이웃 방문 초대 가능')
+visitors = world.inviteTradeCaravan(visitors, 'riverfolk')
+visitors = world.tickGame(visitors, world.TICKS_PER_DAY)
+assert(visitors.caravans[0].status === 'arrived', '이웃 방문단 도착')
+const stayDays = (visitors.caravans[0].returnTick - visitors.tick) / world.TICKS_PER_DAY
+assert(stayDays >= 3.9, '방문 친구들이 넉넉히 머무름')
+visitors = world.tickGame(visitors, world.TICKS_PER_DAY * 3)
+assert(visitors.caravans[0].status === 'arrived', '체류 중 거래를 재촉하지 않음')
+const stockBeforeTrade = { ...visitors.stock }
+visitors = world.completeCaravanTrade(visitors, visitors.caravans[0].id, 'pottery-grain')
+assert(visitors.stock.pottery === stockBeforeTrade.pottery - 2 && visitors.stock.grain > stockBeforeTrade.grain, '도착한 이웃과 현장 물건 나눔')
+
+// Gentle activities remain available and never decrease well-being.
+let rest = world.newGame(991)
+const moodBefore = rest.units.map((unit) => unit.mood ?? 70)
+rest = world.takeNatureWalk(rest)
+assert(rest.units.every((unit, index) => (unit.mood ?? 70) >= moodBefore[index]), '숲길 산책은 기분을 해치지 않음')
+assert(rest.log[0].includes('산책'), '산책 기록 저장')
+
+// Previous save formats retain the settlement but are converted to peaceful version 15.
+let legacy = world.newGame(99)
+legacy.version = 11
+legacy.caravans = undefined
+legacy.jointProjects = undefined
+legacy.neighbors = legacy.neighbors.map((neighbor) => ({ ...neighbor, relation: 'hostile', incidentCount: 7 }))
+legacy.military = { ...legacy.military, threat: { id: 'old-threat', settlementId: 'riverfolk', attackers: 4, strength: 20, arrivalTick: 1, stage: 'warning' }, defensePrepared: true, battleHistory: [{ id: 'old-battle', day: 3, settlementName: 'test', outcome: 'raided', attackStrength: 10, defenseStrength: 0, losses: 2 }] }
+legacy.territories = legacy.territories.map((item) => ({ ...item, access: 'contested', tension: 80 }))
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacy), setItem: () => {} } }
+const migrated = world.loadGame()
+assert(migrated.version === 15, '이전 저장은 동료 생활 기록 버전 15로 이전')
+assert(migrated.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '이전 적대 관계 우호화')
+assert(migrated.military.threat === null && migrated.military.defensePrepared === false && migrated.military.battleHistory.length === 0, '이전 전투 상태 제거')
+assert(migrated.territories.every((item) => item.access !== 'contested' && item.tension === 0), '이전 분쟁 지역은 공동 자연 공간으로 이전')
+assert(Array.isArray(migrated.caravans) && Array.isArray(migrated.jointProjects), '기존 교류 기록 호환')
+
+console.log('평화로운 가족 모드 검사 통과: 새 게임 우호 관계, 사슴 관찰, 전투 비활성, 식량 부족 무벌칙, 이웃 방문, 즐거운 활동, 구버전 세이브 이전')
+
+
+// Gardens, nature journal and seasonal festivals are safe, persistent activities.
+let natureVillage = world.newGame(2026)
+assert(Array.isArray(natureVillage.gardens) && natureVillage.gardens.length === 0, '새 마을은 빈 정원으로 시작')
+assert(Array.isArray(natureVillage.natureDiscoveries) && natureVillage.natureDiscoveries.length === 0, '새 자연 도감은 비어 있음')
+assert(Array.isArray(natureVillage.festivals) && natureVillage.festivals.length === 0, '새 축제 기록은 비어 있음')
+assert(world.canPlantGarden(natureVillage, 'wildflower'), '초원에 들꽃 정원을 만들 수 있음')
+natureVillage = world.plantGarden(natureVillage, 'wildflower')
+assert(natureVillage.gardens.length === 1 && natureVillage.gardens[0].kind === 'wildflower', '들꽃 정원이 지도 좌표와 함께 저장')
+const oldGrowth = natureVillage.gardens[0].growth
+natureVillage = { ...natureVillage, tick: world.TICKS_PER_DAY - 1 }
+natureVillage = world.tickGame(natureVillage, 1)
+assert(natureVillage.gardens[0].growth > oldGrowth, '봄철 들꽃 정원이 자람')
+assert(world.canObserveNature(natureVillage, 'butterfly') === true, '봄 낮에는 나비 관찰 가능')
+natureVillage = world.observeNature(natureVillage, 'butterfly')
+assert(natureVillage.natureDiscoveries.some((item) => item.species === 'butterfly'), '나비 관찰이 도감에 기록')
+const discoveryCount = natureVillage.natureDiscoveries.length
+natureVillage = world.observeNature(natureVillage, 'butterfly')
+assert(natureVillage.natureDiscoveries.length === discoveryCount, '같은 동식물은 도감에 중복 기록되지 않음')
+let fireflyVillage = { ...world.newGame(2030), season: '여름', tick: Math.floor(world.TICKS_PER_DAY * 21 / 24) }
+assert(world.canObserveNature(fireflyVillage, 'firefly'), '여름 밤에는 반딧불이 관찰 가능')
+fireflyVillage = world.observeNature(fireflyVillage, 'firefly')
+assert(fireflyVillage.natureDiscoveries.some((item) => item.species === 'firefly'), '반딧불이 발견 기록')
+let festivalVillage = world.newGame(2040)
+const initialMood = festivalVillage.units.map((unit) => unit.mood ?? 70)
+festivalVillage = world.holdSeasonalFestival(festivalVillage)
+assert(festivalVillage.festivals.length === 1 && festivalVillage.culture.festivalCount === 1, '계절 축제가 기억으로 저장')
+assert(festivalVillage.units.every((unit, index) => (unit.mood ?? 70) >= initialMood[index]), '축제는 주민 기분을 높이거나 유지')
+assert(festivalVillage.culture.festivalUntilTick > festivalVillage.tick, '축제 조명이 하루 동안 유지')
+assert(!world.canHoldSeasonalFestival(festivalVillage), '축제는 4일 간격으로 열려 서두르지 않음')
+let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: 9, y: 10, plantedDay: 1, growth: 100 }] }
+const foodBeforeBerry = berryVillage.stock.food
+const berryControl = world.tickGame({ ...berryVillage, gardens: [] }, 1)
+berryVillage = world.tickGame(berryVillage, 1)
+assert(berryVillage.stock.food === berryControl.stock.food + 1 && berryVillage.stock.food > foodBeforeBerry - berryVillage.units.length, '완전히 자란 열매 덤불은 나흘마다 열매 수확')
+let allGardens = world.newGame(2070)
+for (const kind of ['wildflower', 'herb', 'berry', 'waterlily']) {
+  assert(world.canPlantGarden(allGardens, kind), `${kind} 정원 배치 가능`)
+  allGardens = world.plantGarden(allGardens, kind)
+}
+assert(new Set(allGardens.gardens.map((item) => `${item.x},${item.y}`)).size === 4, '네 정원은 서로 다른 빈 타일에 배치')
+let fullGarden = { ...allGardens, gardens: Array.from({ length: 12 }, (_, index) => ({ id: `g${index}`, kind: 'wildflower', x: index + 1, y: 1, plantedDay: 1, growth: 50 })) }
+assert(!world.canPlantGarden(fullGarden, 'herb'), '정원은 최대 12곳')
+let creativeFestival = { ...world.newGame(2080), creativeMode: true, stock: { ...world.newGame(2080).stock, food: 0 } }
+assert(world.canHoldSeasonalFestival(creativeFestival), '꾸미기 모드에서는 식량 없이 축제 가능')
+creativeFestival = world.holdSeasonalFestival(creativeFestival)
+assert(creativeFestival.stock.food === 0 && creativeFestival.festivals.length === 1, '꾸미기 모드 축제는 식량을 소비하지 않음')
+
+// v13 saves migrate without losing the settlement and gain empty activity collections.
+let v13Save = world.newGame(2060)
+v13Save.version = 13
+delete v13Save.gardens
+delete v13Save.natureDiscoveries
+delete v13Save.festivals
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(v13Save), setItem: () => {} } }
+const v15Migrated = world.loadGame()
+assert(v15Migrated.version === 15 && Array.isArray(v15Migrated.gardens) && Array.isArray(v15Migrated.natureDiscoveries) && Array.isArray(v15Migrated.festivals) && Array.isArray(v15Migrated.companionActivities), 'v13 세이브에 동료 활동·정원·도감·축제 필드 자동 추가')
+
+// Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
+let livedVillage = world.newGame(2190)
+livedVillage = world.plantGarden(livedVillage, 'wildflower')
+const beforeCare = livedVillage.gardens[0].growth
+assert(world.canCompanionCareGarden(livedVillage, 'aru'), '정원이 있으면 아루에게 돌봄을 맡길 수 있음')
+livedVillage = world.assignCompanionGardenCare(livedVillage, 'aru')
+for (let i = 0; i < 60 && livedVillage.units.find((unit) => unit.id === 'aru')?.companionTask; i++) livedVillage = world.tickGame(livedVillage, 1)
+assert(livedVillage.gardens[0].growth > beforeCare, '아루의 돌봄으로 정원 성장')
+assert(livedVillage.companionActivities.some((item) => item.characterId === 'aru' && item.kind === 'garden_care'), '아루의 정원 돌봄이 일지에 기록')
+assert(!livedVillage.units.find((unit) => unit.id === 'aru')?.companionTask, '정원 돌봄 완료 후 아루가 일반 생활로 복귀')
+assert(world.canStartCompanionNatureWalk(livedVillage), '두 동료가 산책을 시작할 수 있음')
+livedVillage = world.startCompanionNatureWalk(livedVillage)
+for (let i = 0; i < 80 && livedVillage.units.some((unit) => unit.companionTask === 'nature_walk'); i++) livedVillage = world.tickGame(livedVillage, 1)
+assert(livedVillage.companionActivities.some((item) => item.kind === 'nature_walk'), '두 동료의 산책 경험이 기록')
+assert(livedVillage.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask), '산책 후 두 동료가 일상으로 복귀')
+assert(world.canPrepareFestival(livedVillage), '축제 준비 가능')
+livedVillage = world.prepareFestival(livedVillage)
+for (let i = 0; i < 80 && livedVillage.units.some((unit) => unit.companionTask === 'festival_prep'); i++) livedVillage = world.tickGame(livedVillage, 1)
+assert((livedVillage.culture.festivalPrep ?? 0) >= 50, '아루와 아라의 준비로 축제 준비도가 50 이상')
+assert(livedVillage.companionActivities.some((item) => item.kind === 'festival_prep'), '축제 준비 경험이 기록')
+assert(world.canHoldSeasonalFestival(livedVillage), '준비를 마치면 계절 축제를 열 수 있음')
+livedVillage = world.holdSeasonalFestival(livedVillage)
+assert(livedVillage.culture.festivalPrep === 0 && livedVillage.companionActivities.some((item) => item.kind === 'festival'), '축제 후 준비도 초기화 및 축제 경험 기록')
+// The small, selected game-life context is available for a later companion conversation.
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(livedVillage), setItem: () => {} } }
+const aruContext = world.getCompanionGameContext('male')
+const araContext = world.getCompanionGameContext('female')
+assert(aruContext.includes('아루') && aruContext.includes('정원 돌보기'), '아루가 자신의 최근 활동을 대화에 참고할 수 있음')
+assert(araContext.includes('아라') && araContext.includes('숲길 산책'), '아라가 산책 경험을 대화에 참고할 수 있음')
+assert(aruContext.length <= 850 && araContext.length <= 850, '게임 대화 문맥은 850자 이하로 제한')
+const activeGardenState = { ...livedVillage, units: livedVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, companionTask: 'garden_care' } : unit) }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(activeGardenState), setItem: () => {} } }
+assert(world.getCompanionGameContext('male').includes('현재 활동: 정원 돌보기'), '아루는 대화 중 자신이 진행 중인 활동도 기억')
+assert(aruContext.includes('나비') || aruContext.includes('들꽃') || aruContext.includes('자연 도감'), '발견한 자연 친구의 이름이 대화 문맥에 포함')
+
+console.log('자연 생활 검사 통과: 정원 돌봄, 캐릭터별 숲길 산책, 축제 준비, 브라우저 장기 활동 일지, 대화 문맥 연결, v15 세이브 이전')

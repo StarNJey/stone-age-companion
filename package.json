@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && npm run check:function && vite build",
+    "build": "tsc -b && npm run check:function && npm run check:game && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "preview:cf": "npm run build && wrangler pages dev dist --ai AI",
     "deploy": "npm run build && wrangler pages deploy dist",
     "check:function": "tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --strict --skipLibCheck functions/api/chat.ts functions/api/speech-token.ts functions/api/speech.ts functions/api/safety.ts functions/api/memory.ts",
-    "check:assets": "python tools/validate_2d_assets.py"
+    "check:assets": "python tools/validate_2d_assets.py",
+    "check:game": "node tools/validate_game_systems.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

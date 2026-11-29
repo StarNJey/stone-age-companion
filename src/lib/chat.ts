@@ -64,14 +64,15 @@ export function makeLocalReply(message: string): CharacterReply {
 export async function sendMessage(
   messages: ChatMessage[],
   gender: Gender,
-  memories: Array<{ kind: MemoryKind; content: string }> = []
+  memories: Array<{ kind: MemoryKind; content: string }> = [],
+  gameContext = ''
 ): Promise<{ reply: CharacterReply; demo: boolean; error?: string }> {
   const payload = messages.slice(-8).map(({ role, content }) => ({ role, content }))
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: payload, memories, gender })
+      body: JSON.stringify({ messages: payload, memories, gender, gameContext })
     })
     const data = await response.json().catch(() => ({})) as CharacterReply & { error?: string }
     if (!response.ok) throw new Error(data.error || `API 오류 (${response.status})`)

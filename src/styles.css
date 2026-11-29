@@ -232,3 +232,13 @@ button { color: inherit; }
   .memory-panel { max-height: 88dvh; padding: 14px; border-radius: 16px; }
   .memory-add-controls select { font-size: 11px; }
 }
+
+/* Game mode keeps the conversation UI intact while exposing a separate local RTS scene. */
+.game-mode-shell .topbar { z-index: 8; }
+.game-mode-shell .top-actions { gap: 8px; }
+.game-mode-shell .game-mode-toggle { min-width: 72px; }
+@media (max-width: 760px) {
+  .game-mode-shell .topbar { padding: 10px 12px; }
+  .game-mode-shell .brand-mark { width: 31px; height: 31px; }
+  .game-mode-shell .game-mode-toggle { min-height: 33px; padding: 0 9px; font-size: 10px; }
+}

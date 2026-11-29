@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: '먼 옛날의 친구',
         short_name: '먼 옛날의 친구',
-        description: '선사시대의 친구와 오늘의 이야기를 나누는 공간',
+        description: '선사시대의 동료와 대화하고 한반도에 정착지를 건설하는 게임',
         theme_color: '#171b16',
         background_color: '#171b16',
         display: 'standalone',

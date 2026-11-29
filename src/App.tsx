@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Bookmark, Brain, Flame, Globe2, LoaderCircle, MessageCircle, Mic, MicOff, Pencil, RotateCcw, Send, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, WifiOff, Volume2, VolumeX, Square } from 'lucide-react'
+import { Bookmark, Brain, Flame, Globe2, LoaderCircle, MessageCircle, Mic, MicOff, Pencil, RotateCcw, Send, ShieldCheck, Sparkles, Trash2, UserRound, Users, Wifi, WifiOff, Volume2, VolumeX, Square, Gamepad2 } from 'lucide-react'
 import CharacterStage from './components/CharacterStage'
+import GameView from './game/GameView'
+import { getCompanionGameContext } from './game/world'
 import { sendMessage } from './lib/chat'
 import { speakCharacterLine, stopSpeech, unlockSpeechAudio, warmSpeechToken } from './lib/speech'
 import { startAutoLanguageVoiceInput, type VoiceInputHandle } from './lib/voice-input'
@@ -20,6 +22,7 @@ const initialState: Omit<CharacterReply, 'text'> = {
 export default function App() {
   const [initialSession] = useState(() => loadInitialConversationSession(welcome))
   const [gender, setGender] = useState<Gender>(initialSession.gender)
+  const [gameMode, setGameMode] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>(initialSession.messages)
   const [storageAvailable, setStorageAvailable] = useState(true)
   const [input, setInput] = useState('')
@@ -328,7 +331,8 @@ export default function App() {
     // Keep the current portrait while waiting. The expression changes only after a new reply.
     try {
       const memories = getMemoryContext(content, gender)
-      const { reply, demo, error } = await sendMessage(nextMessages, gender, memories)
+      const gameContext = getCompanionGameContext(gender)
+      const { reply, demo, error } = await sendMessage(nextMessages, gender, memories, gameContext)
       const assistantMessage: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: reply.text, language: reply.language }
       const completedMessages = [...nextMessages, assistantMessage]
       setMessages(completedMessages)
@@ -363,15 +367,15 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
-      <CharacterStage
+    <main className={`app-shell${gameMode ? ' game-mode-shell' : ''}`}>
+      {!gameMode && <CharacterStage
         gender={gender}
         emotion={replyState.emotion as Emotion}
         expression={replyState.expression as Expression}
         gesture={replyState.gesture as Gesture}
         speaking={speaking}
-      />
-      <div className="global-vignette" />
+      />}
+      {!gameMode && <div className="global-vignette" />}
 
       <header className="topbar">
         <a className="brand" href="#home" aria-label="먼 옛날의 친구 홈">
@@ -379,7 +383,8 @@ export default function App() {
           <span><strong>먼 옛날의 친구</strong><small>STONE AGE COMPANION</small></span>
         </a>
         <div className="top-actions">
-          <button className={`icon-button ${autoSpeak ? 'voice-enabled' : ''}`} type="button" onClick={() => { unlockSpeechAudio(); setAutoSpeak((value) => !value) }} aria-label={autoSpeak ? '자동 음성 끄기' : '자동 음성 켜기'} title={autoSpeak ? '자동 음성 켜짐' : '자동 음성 꺼짐'}>
+          <button className="game-mode-toggle" type="button" onClick={() => { setGameMode((value) => !value); setShowPrivacy(false); setShowMemories(false) }} aria-label={gameMode ? '대화 화면으로 돌아가기' : '게임 시작하기'}>{gameMode ? <MessageCircle size={15} /> : <Gamepad2 size={15} />}<span>{gameMode ? '대화' : '게임'}</span></button>
+          {!gameMode && <><button className={`icon-button ${autoSpeak ? 'voice-enabled' : ''}`} type="button" onClick={() => { unlockSpeechAudio(); setAutoSpeak((value) => !value) }} aria-label={autoSpeak ? '자동 음성 끄기' : '자동 음성 켜기'} title={autoSpeak ? '자동 음성 켜짐' : '자동 음성 꺼짐'}>
             {autoSpeak ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
           <span className="language-note"><Globe2 size={14} /> 언어 자동 인식</span>
@@ -389,9 +394,11 @@ export default function App() {
           </button>
           <button className="icon-button" type="button" onClick={() => void resetConversation()} disabled={isSending || memoryBusy || isResetting} aria-label="현재 캐릭터 대화 초기화" title="현재 캐릭터 대화 초기화">
             <RotateCcw size={16} />
-          </button>
+          </button></>}
         </div>
       </header>
+
+      {gameMode && <GameView />}
 
       {showPrivacy && (
         <div className="privacy-popover" role="dialog" aria-label="대화와 개인정보 안내">
@@ -407,6 +414,10 @@ export default function App() {
           <div className="privacy-section">
             <b>3. 음성 기능</b>
             <p>Azure 음성 합성을 사용할 때는 읽어 줄 NPC 답변 문장만 Microsoft Azure Speech로 전송됩니다. 마이크 입력을 사용할 때는 음성 데이터가 Azure Speech로 전송되어 텍스트로 변환됩니다. Azure 연결 실패로 기기·브라우저 기본 음성 기능으로 대체되면 해당 기능 제공자의 처리 방식이 적용됩니다. 음성 기능을 사용하지 않으면 이 음성 데이터 전송은 발생하지 않습니다.</p>
+          </div>
+          <div className="privacy-section">
+            <b>4. 게임 저장</b>
+            <p>정착지 지도, 주민, 자원, 건물, 날짜와 시대 진행은 이 브라우저에 저장됩니다. 게임의 전체 저장 데이터와 시뮬레이션은 이 브라우저에만 보관되고 서버로 전송되지 않습니다. 다만 아루·아라가 게임 속 최근 경험을 대화에 자연스럽게 이어가기 위해, 최근 활동 몇 건·현재 계절과 시대·정원 및 도감 요약(최대 약 850자)이 채팅 요청에 함께 포함되어 Cloudflare Workers AI로 전송될 수 있습니다. 게임 전체 지도·주민 명단·자원 수량은 전송하지 않습니다. 사이트 데이터나 브라우저 저장공간을 삭제하면 게임 저장도 사라질 수 있습니다.</p>
           </div>
           <p className="privacy-note">이 앱은 대화 본문을 자체 서버 데이터베이스나 애플리케이션 로그에 저장하지 않습니다. 다만 Cloudflare와 Microsoft는 각 서비스 제공자로서 데이터를 처리하며, 각 사업자의 개인정보 처리 정책이 적용됩니다.</p>
           <div className="privacy-links">
@@ -460,6 +471,7 @@ export default function App() {
         </div>
       )}
 
+      {!gameMode && <>
       <section className="character-ui" aria-label="대화 상대 설정">
         <div className="character-caption">
           <span className="eyebrow"><span className="live-dot" /> 불가의 대화</span>
@@ -544,6 +556,7 @@ export default function App() {
       </section>
 
       <div className="bottom-note"><span>REAL TALK, ANCIENT WORLD</span><span>당신의 이야기를 듣고 있습니다</span></div>
+      </>}
     </main>
   )
 }

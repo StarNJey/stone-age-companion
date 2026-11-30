@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "style": "cinematic photorealistic 2D portrait / visual novel",
   "male": "aru",
   "female": "ara",
@@ -30,7 +30,7 @@
     "laugh",
     "serious"
   ],
-  "note": "Aru: 9 prepared expression assets. Ara: 8 expression images cropped from the previously generated couple emotion sheet. Both use the same emotion mapping and switch to speaking-open while Azure TTS plays. This is timed 2D mouth-open/closed animation, not phoneme-level lip sync.",
+  "note": "Aru: 9 prepared expression assets. Ara: 8 expression images cropped from the previously generated couple emotion sheet. Both use the same emotion mapping and switch to speaking-open while Azure TTS plays. This is timed 2D mouth-open/closed animation, not phoneme-level lip sync. Aru also has nine transparent full-body motion poses under public/characters/aru/sprites; these are used by the peaceful village game view. Ara continues to use the approved portrait pending a style-matched full-body sheet.",
   "female_states": [
     "neutral",
     "soft-smile",
@@ -40,5 +40,16 @@
     "sincere",
     "surprised",
     "serious"
+  ],
+  "aru_full_body_sprites": [
+    "sprites/idle.webp",
+    "sprites/walk-a.webp",
+    "sprites/walk-b.webp",
+    "sprites/look-left.webp",
+    "sprites/look-right.webp",
+    "sprites/wave.webp",
+    "sprites/sit.webp",
+    "sprites/inspect.webp",
+    "sprites/confident.webp"
   ]
 }

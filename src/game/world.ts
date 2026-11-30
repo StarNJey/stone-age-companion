@@ -6,7 +6,7 @@ export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer'
 export type Point = { x: number; y: number }
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
-export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish'
+export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
 export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
@@ -253,7 +253,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     buildings: [{ id: 'b0', kind: 'campfire', x: 7, y: 12, progress: 100 }],
     tick: 0,
     log: ['강가의 작은 야영지에서 새로운 삶이 시작됐습니다.', '아루와 아라에게 일을 맡기고 첫 움집을 지어 보세요.'],
-    selectedUnit: 'player',
+    selectedUnit: 'aru',
     autoWork: true,
     creativeMode: false,
     companionAutonomy: true
@@ -478,6 +478,8 @@ export const GARDEN_OPTIONS: Array<{ kind: GardenKind; label: string; icon: stri
 
 export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: string; description: string }> = [
   { species: 'deer', label: '사슴', icon: '🦌', description: '풀밭에서 조용히 풀을 뜯는 숲의 친구' },
+  { species: 'rabbit', label: '숲토끼', icon: '🐇', description: '풀숲 사이를 조심스럽게 오가는 작은 토끼' },
+  { species: 'squirrel', label: '다람쥐', icon: '🐿️', description: '도토리를 모으며 나무와 바위 사이를 바쁘게 다니는 친구' },
   { species: 'bird', label: '강가의 새', icon: '🐦', description: '아침 강물 위를 날아가는 작은 새' },
   { species: 'butterfly', label: '나비', icon: '🦋', description: '따뜻한 날 꽃 주변을 오가는 나비' },
   { species: 'firefly', label: '반딧불이', icon: '✨', description: '여름 저녁 풀숲을 밝히는 작은 빛' },
@@ -1001,6 +1003,32 @@ export function orderMove(state: GameState, unitId: UnitId, point: Point): GameS
   if (movingUnit && (movingUnit.ageDays ?? 420) < 48) return addLog(state, `${movingUnit.name}은(는) 아직 어려서 혼자 이동할 수 없습니다.`)
   const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, companionTask: null, companionTaskTarget: undefined }))
   return addLog({ ...state, units }, `${state.units.find((unit) => unit.id === unitId)?.name ?? '주민'}에게 이동을 지시했습니다.`)
+}
+
+/**
+ * Quiet steering used by the mobile movement pad and the companion-follow behavior.
+ * Unlike orderMove, it does not write a log entry for every small direction change.
+ */
+export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameState {
+  const movingUnit = state.units.find((unit) => unit.id === unitId)
+  if (!movingUnit || (movingUnit.ageDays ?? 420) < 48) return state
+  const target = { x: Math.max(1, Math.min(MAP_W - 2, Math.round(point.x))), y: Math.max(1, Math.min(MAP_H - 2, Math.round(point.y))) }
+  if (movingUnit.x === target.x && movingUnit.y === target.y) return state
+  if (movingUnit.path[0]?.x === target.x && movingUnit.path[0]?.y === target.y) return state
+  const path = findPath(movingUnit, target, state)
+  if (!path.length) return state
+  return {
+    ...state,
+    units: state.units.map((unit) => unit.id !== unitId ? unit : ({
+      ...unit,
+      path,
+      targetId: null,
+      order: 'move' as const,
+      progress: 0,
+      companionTask: null,
+      companionTaskTarget: undefined,
+    })),
+  }
 }
 
 export function orderGather(state: GameState, unitId: UnitId, nodeId: string): GameState {
@@ -1700,6 +1728,8 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = updatePeninsulaNetwork(next)
     next = advanceJointProjects(next)
     next = processMilitaryEvents(next)
+    const selectedBeforeStep = next.units.find((unit) => unit.id === next.selectedUnit)
+    const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
     next.units = next.units.map((unit) => {
       if (unit.path.length) {
         const [point, ...rest] = unit.path
@@ -1707,6 +1737,16 @@ export function tickGame(state: GameState, speed = 1): GameState {
       }
       return unit
     })
+    // When the selected sibling is exploring, the other one gently follows into
+    // the tile just left behind. Explicit tasks always take priority.
+    if (selectedPreviousPoint && (next.selectedUnit === 'aru' || next.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
+      const buddyId = next.selectedUnit === 'aru' ? 'ara' : 'aru'
+      const buddy = next.units.find((unit) => unit.id === buddyId)
+      if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
+        const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
+        if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
+      }
+    }
     next = processCompanionTasks(next)
     for (const unit of next.units) {
       if (!unit.targetId || !['gather', 'hunt', 'build'].includes(unit.order)) continue

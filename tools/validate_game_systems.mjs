@@ -160,6 +160,20 @@ let fireflyVillage = { ...world.newGame(2030), season: '여름', tick: Math.floo
 assert(world.canObserveNature(fireflyVillage, 'firefly'), '여름 밤에는 반딧불이 관찰 가능')
 fireflyVillage = world.observeNature(fireflyVillage, 'firefly')
 assert(fireflyVillage.natureDiscoveries.some((item) => item.species === 'firefly'), '반딧불이 발견 기록')
+assert(!world.canObserveNature({ ...fireflyVillage, tick: 0 }, 'firefly'), '반딧불이는 낮에는 관찰할 수 없음')
+let birdVillage = { ...world.newGame(2035), tick: Math.floor(world.TICKS_PER_DAY * 8 / 24) }
+assert(world.canObserveNature(birdVillage, 'bird'), '아침에는 강가의 새 관찰 가능')
+birdVillage = world.observeNature(birdVillage, 'bird')
+assert(birdVillage.natureDiscoveries.some((item) => item.species === 'bird'), '새 관찰이 자연 도감에 기록')
+assert(!world.canObserveNature({ ...birdVillage, tick: Math.floor(world.TICKS_PER_DAY * 21 / 24) }, 'bird'), '밤에는 강가의 새 관찰이 제한됨')
+let deerAndFishGuide = world.newGame(2038)
+deerAndFishGuide = world.observeNature(deerAndFishGuide, 'deer')
+deerAndFishGuide = world.observeNature(deerAndFishGuide, 'fish')
+assert(deerAndFishGuide.natureDiscoveries.some((item) => item.species === 'deer'), '사슴을 가까이에서 관찰하면 자연 도감에 기록')
+assert(deerAndFishGuide.natureDiscoveries.some((item) => item.species === 'fish'), '물고기를 가까이에서 관찰하면 자연 도감에 기록')
+assert(!deerAndFishGuide.log[0].includes('식량'), '사슴과 물고기 관찰은 자원 채집으로 처리되지 않음')
+assert(world.canObserveNature({ ...world.newGame(2036), season: '여름' }, 'wildflower'), '여름에는 들꽃 정원 관찰 가능')
+assert(!world.canObserveNature({ ...world.newGame(2037), season: '겨울' }, 'herb'), '겨울에는 향기 풀 관찰 제한')
 let festivalVillage = world.newGame(2040)
 const initialMood = festivalVillage.units.map((unit) => unit.mood ?? 70)
 festivalVillage = world.holdSeasonalFestival(festivalVillage)
@@ -265,3 +279,22 @@ globalThis.window = { localStorage: { getItem: () => JSON.stringify(oldAutonomyS
 assert(world.loadGame().companionAutonomy === true && world.loadGame().version === 16, 'v15 저장은 자율 일상 기본 켜짐으로 이전')
 
 console.log('아루·아라 자율 일상 검사 통과: 아침 정원·산책, 자율 기능 끄기, 저녁 모닥불 대화, 친밀도, 수동 명령 우선, v15 세이브 이전')
+
+
+// Close-up exploration controls: gentle steering is quiet, companions follow, and small animals are catalogued.
+let exploration = world.newGame(3321)
+exploration = { ...exploration, selectedUnit: 'aru' }
+const oldLogLength = exploration.log.length
+const guided = world.steerUnit(exploration, 'aru', { x: 9, y: 11 })
+assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '방향 패드는 아루에게 실제 이동 경로를 지정')
+assert(guided.log.length === oldLogLength, '방향 패드의 연속 조작은 활동 기록을 과도하게 쌓지 않음')
+const walking = world.tickGame(guided, 1)
+assert(walking.units.find((unit) => unit.id === 'aru').x !== exploration.units.find((unit) => unit.id === 'aru').x || walking.units.find((unit) => unit.id === 'aru').y !== exploration.units.find((unit) => unit.id === 'aru').y, '이동 중인 아루는 실제 타일을 이동')
+assert(walking.units.find((unit) => unit.id === 'ara').path.length > 0 || walking.units.find((unit) => unit.id === 'ara').order === 'move', '선택하지 않은 아라는 아루가 지나온 길을 따라오기 시작')
+assert(world.NATURE_GUIDE.some((entry) => entry.species === 'rabbit') && world.NATURE_GUIDE.some((entry) => entry.species === 'squirrel'), '숲토끼와 다람쥐는 자연 도감에 등록')
+assert(world.canObserveNature(exploration, 'rabbit') && world.canObserveNature(exploration, 'squirrel'), '숲토끼와 다람쥐는 시기 제한 없이 관찰 가능')
+const rabbitObserved = world.observeNature(exploration, 'rabbit')
+assert(rabbitObserved.natureDiscoveries.some((entry) => entry.species === 'rabbit'), '숲토끼 발견이 도감에 저장')
+const squirrelObserved = world.observeNature(rabbitObserved, 'squirrel')
+assert(squirrelObserved.natureDiscoveries.some((entry) => entry.species === 'squirrel'), '다람쥐 발견이 도감에 저장')
+console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 따라오기, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')

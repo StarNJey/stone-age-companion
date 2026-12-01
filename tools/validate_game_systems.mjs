@@ -18,6 +18,7 @@ const assert = (condition, message) => {
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
 assert(game.version === 16, '아루·아라 자율 일상 저장 버전')
+assert(game.seasonStartDay === game.day, '새 마을은 현재 계절 시작일을 저장')
 assert(game.companionAutonomy === true, '아루·아라 자율 일상은 기본적으로 켜짐')
 assert(game.creativeMode === false, '새 마을은 자원 모으기 모드로 시작')
 assert(game.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '모든 이웃은 우호 관계')
@@ -119,9 +120,22 @@ rest = world.takeNatureWalk(rest)
 assert(rest.units.every((unit, index) => (unit.mood ?? 70) >= moodBefore[index]), '숲길 산책은 기분을 해치지 않음')
 assert(rest.log[0].includes('산책'), '산책 기록 저장')
 
+// Hearth rest should never interrupt a player-ordered walk, and is free when idle.
+let hearthRest = world.newGame(992)
+assert(world.canStartCompanionHearthRest(hearthRest), '아루와 아라가 쉬고 있을 때 모닥불 휴식 가능')
+const hearthFoodBefore = hearthRest.stock.food
+hearthRest = world.startCompanionHearthRest(hearthRest)
+assert(hearthRest.units.filter((unit) => ['aru', 'ara'].includes(unit.id)).every((unit) => unit.companionTask === 'hearth_chat'), '두 친구가 함께 모닥불 휴식 시작')
+assert(hearthRest.stock.food === hearthFoodBefore, '모닥불 휴식은 식량을 소비하지 않음')
+const movingBuddy = { ...world.newGame(993), units: world.newGame(993).units.map((unit) => unit.id === 'aru' ? { ...unit, order: 'move', path: [{ x: 8, y: 11 }] } : unit) }
+assert(!world.canStartCompanionHearthRest(movingBuddy), '모닥불 휴식은 직접 명령한 이동을 중단하지 않음')
+
 // Previous save formats retain the settlement but are converted to peaceful version 15.
 let legacy = world.newGame(99)
 legacy.version = 11
+legacy.season = '가을'
+legacy.day = 20
+delete legacy.seasonStartDay
 legacy.caravans = undefined
 legacy.jointProjects = undefined
 legacy.neighbors = legacy.neighbors.map((neighbor) => ({ ...neighbor, relation: 'hostile', incidentCount: 7 }))
@@ -130,6 +144,7 @@ legacy.territories = legacy.territories.map((item) => ({ ...item, access: 'conte
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacy), setItem: () => {} } }
 const migrated = world.loadGame()
 assert(migrated.version === 16, '이전 저장은 자율 일상 버전 16으로 이전')
+assert(migrated.season === '가을' && migrated.seasonStartDay === 20, '기존 저장은 계절을 유지하고 현재 날짜부터 계절 주기를 시작')
 assert(migrated.neighbors.every((item) => ['friendly', 'allied'].includes(item.relation)), '이전 적대 관계 우호화')
 assert(migrated.military.threat === null && migrated.military.defensePrepared === false && migrated.military.battleHistory.length === 0, '이전 전투 상태 제거')
 assert(migrated.territories.every((item) => item.access !== 'contested' && item.tension === 0), '이전 분쟁 지역은 공동 자연 공간으로 이전')
@@ -181,6 +196,12 @@ assert(festivalVillage.festivals.length === 1 && festivalVillage.culture.festiva
 assert(festivalVillage.units.every((unit, index) => (unit.mood ?? 70) >= initialMood[index]), '축제는 주민 기분을 높이거나 유지')
 assert(festivalVillage.culture.festivalUntilTick > festivalVillage.tick, '축제 조명이 하루 동안 유지')
 assert(!world.canHoldSeasonalFestival(festivalVillage), '축제는 4일 간격으로 열려 서두르지 않음')
+// A season lasts seven complete in-game days and advances from the current saved season.
+let seasonVillage = world.newGame(2045)
+seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY * 6)
+assert(seasonVillage.day === 7 && seasonVillage.season === '봄', '봄은 7일 동안 유지')
+seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY)
+assert(seasonVillage.day === 8 && seasonVillage.season === '여름' && seasonVillage.seasonStartDay === 8, '8일째 여름으로 천천히 전환')
 let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: 9, y: 10, plantedDay: 1, growth: 100 }] }
 const foodBeforeBerry = berryVillage.stock.food
 const berryControl = world.tickGame({ ...berryVillage, gardens: [] }, 1)
@@ -192,8 +213,8 @@ for (const kind of ['wildflower', 'herb', 'berry', 'waterlily']) {
   allGardens = world.plantGarden(allGardens, kind)
 }
 assert(new Set(allGardens.gardens.map((item) => `${item.x},${item.y}`)).size === 4, '네 정원은 서로 다른 빈 타일에 배치')
-let fullGarden = { ...allGardens, gardens: Array.from({ length: 12 }, (_, index) => ({ id: `g${index}`, kind: 'wildflower', x: index + 1, y: 1, plantedDay: 1, growth: 50 })) }
-assert(!world.canPlantGarden(fullGarden, 'herb'), '정원은 최대 12곳')
+let fullGarden = { ...allGardens, gardens: Array.from({ length: 36 }, (_, index) => ({ id: `g${index}`, kind: 'wildflower', x: index + 1, y: 1, plantedDay: 1, growth: 50 })) }
+assert(!world.canPlantGarden(fullGarden, 'herb'), '정원은 최대 36곳')
 let creativeFestival = { ...world.newGame(2080), creativeMode: true, stock: { ...world.newGame(2080).stock, food: 0 } }
 assert(world.canHoldSeasonalFestival(creativeFestival), '꾸미기 모드에서는 식량 없이 축제 가능')
 creativeFestival = world.holdSeasonalFestival(creativeFestival)

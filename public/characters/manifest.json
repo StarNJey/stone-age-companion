@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "style": "cinematic photorealistic 2D portrait / visual novel",
   "male": "aru",
   "female": "ara",
@@ -30,7 +30,7 @@
     "laugh",
     "serious"
   ],
-  "note": "Aru: 9 prepared expression assets. Ara: 8 expression images cropped from the previously generated couple emotion sheet. Both use the same emotion mapping and switch to speaking-open while Azure TTS plays. This is timed 2D mouth-open/closed animation, not phoneme-level lip sync. Aru also has nine transparent full-body motion poses under public/characters/aru/sprites; these are used by the peaceful village game view. Ara continues to use the approved portrait pending a style-matched full-body sheet.",
+  "note": "Aru: 9 transparent full-body motion poses under public/characters/aru/sprites. Ara: 9 transparent full-body motion poses under public/characters/ara/sprites, sliced from design/references/ara_full_body_sprite_sheet_source.png. Both siblings use the same pose loader; dialogue expressions remain on the approved portrait assets. The 2.5D village view auto-loads optional transparent creatures and environment objects from public/art/.",
   "female_states": [
     "neutral",
     "soft-smile",
@@ -51,5 +51,33 @@
     "sprites/sit.webp",
     "sprites/inspect.webp",
     "sprites/confident.webp"
-  ]
+  ],
+  "ara_full_body_sprites": [
+    "sprites/idle.webp",
+    "sprites/walk-a.webp",
+    "sprites/walk-b.webp",
+    "sprites/look-left.webp",
+    "sprites/look-right.webp",
+    "sprites/wave.webp",
+    "sprites/sit.webp",
+    "sprites/inspect.webp",
+    "sprites/confident.webp"
+  ],
+  "world_art": {
+    "creatures": [
+      "art/creatures/rabbit.webp",
+      "art/creatures/squirrel.webp",
+      "art/creatures/deer.webp",
+      "art/creatures/bird.webp",
+      "art/creatures/butterfly.webp",
+      "art/creatures/firefly.webp"
+    ],
+    "environment": [
+      "art/environment/tree.webp",
+      "art/environment/rock.webp",
+      "art/environment/hut.webp",
+      "art/environment/campfire.webp",
+      "art/environment/flower.webp"
+    ]
+  }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Sparkles, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
 import {
   BUILDINGS, MAP_H, MAP_W, TILE_H, TILE_W, TRADE_OFFERS, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
-  getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canPrepareFestival, prepareFestival, steerUnit,
+  getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
   type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, SAVE_KEY
 } from './world'
 import './game.css'
@@ -16,25 +16,29 @@ const roleLabel = (role: WorkerRole) => WORKER_ROLES.find((item) => item.value =
 const orderLabel = (unit: Unit) => unit.companionTask === 'garden_care' ? '정원 돌보는 중' : unit.companionTask === 'nature_walk' ? '숲길 산책 중' : unit.companionTask === 'festival_prep' ? '축제 준비 중' : unit.companionTask === 'hearth_chat' ? '모닥불에서 이야기 중' : unit.order === 'idle' ? '대기 중' : unit.order === 'move' ? '이동 중' : unit.order === 'hunt' ? '동물 친구 구경 중' : unit.order === 'build' ? '건설 중' : unit.order === 'social' ? '모닥불에서 교류 중' : unit.order === 'sleep' ? '휴식 중' : '작업 중'
 const buildingNames: Record<BuildingKind, string> = { campfire: '모닥불', hut: '움집', storage: '저장 시설', farm: '밭', kiln: '토기 가마', bronze_workshop: '청동 공방', trade_post: '이웃 만남터', iron_furnace: '철 도구 공방', palisade: '꽃밭 울타리', watchtower: '강가 쉼터', training_yard: '놀이마당', dolmen: '고인돌' }
 
-function iso(x: number, y: number) { return { x: (x - y) * TILE_W / 2, y: (x + y) * TILE_H / 2 } }
+// The world keeps its simple tile coordinates, but the display uses a 3/4 top-down
+// projection rather than diamond-shaped strategy-game isometric tiles. This gives
+// the scene a cozy 2.5D life-sim feel while keeping movement and pathfinding 2D.
+const DEPTH_STEP = TILE_H * 1.16
+function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
-  if (terrain === 'water') return variation > .5 ? '#688f8b' : '#5c817f'
+  if (terrain === 'water') return variation > .5 ? '#7eb4b4' : '#6da4a9'
   if (season === '겨울') {
-    if (terrain === 'shore') return variation > .5 ? '#c9c5b2' : '#bdbda9'
-    if (terrain === 'forest') return variation > .5 ? '#74836a' : '#687961'
-    if (terrain === 'hill') return variation > .5 ? '#a8a696' : '#999887'
-    return variation > .5 ? '#bbc2a8' : '#aeb99d'
+    if (terrain === 'shore') return variation > .5 ? '#d1c6aa' : '#c5b99d'
+    if (terrain === 'forest') return variation > .5 ? '#84977a' : '#758a70'
+    if (terrain === 'hill') return variation > .5 ? '#b5b09a' : '#a8a38d'
+    return variation > .5 ? '#c6d1b2' : '#b8c6a5'
   }
   if (season === '가을') {
-    if (terrain === 'forest') return variation > .5 ? '#8f8057' : '#81734f'
-    if (terrain === 'meadow') return variation > .5 ? '#b5a36e' : '#a79561'
+    if (terrain === 'forest') return variation > .5 ? '#a18a58' : '#92794e'
+    if (terrain === 'meadow') return variation > .5 ? '#c8b978' : '#b9a96a'
   }
-  if (terrain === 'shore') return variation > .5 ? '#b7a47a' : '#a9946d'
-  if (terrain === 'forest') return variation > .5 ? '#60784f' : '#536d48'
-  if (terrain === 'hill') return variation > .5 ? '#948d6d' : '#858163'
-  if (terrain === 'meadow') return variation > .5 ? '#aab078' : '#9da56e'
-  return variation > .5 ? '#8fa06a' : '#82955f'
+  if (terrain === 'shore') return variation > .5 ? '#d1b883' : '#c3a875'
+  if (terrain === 'forest') return variation > .5 ? '#71945b' : '#64864f'
+  if (terrain === 'hill') return variation > .5 ? '#aaa47a' : '#9b966e'
+  if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
+  return variation > .5 ? '#a3c47d' : '#94b66f'
 }
 function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
@@ -286,11 +290,16 @@ export default function GameView() {
     }
   }, [])
   useEffect(() => {
-    if (paused) return
-    const interval = speed === 0.5 ? 1600 : speed === 1 ? 850 : 500
-    const timer = window.setInterval(() => setGame((current) => tickGame(current, speed === 2 ? 2 : 1)), interval)
+    // Opening a menu, journal, or overview pauses the simulation: children can
+    // explore the controls without the world advancing while they decide.
+    if (paused || kidPanelOpen || mapOverview || showParentPanel) return
+    const interval = speed === 0.5 ? 2400 : speed === 1 ? 1750 : 1100
+    const timer = window.setInterval(() => {
+      // A cozy world waits while the child is away; no days or seasons pass in the background.
+      if (document.visibilityState === 'visible') setGame((current) => tickGame(current, speed === 2 ? 2 : 1))
+    }, interval)
     return () => window.clearInterval(timer)
-  }, [paused, speed])
+  }, [paused, speed, kidPanelOpen, mapOverview, showParentPanel])
 
   const selectedUnit = game.units.find((unit) => unit.id === game.selectedUnit) ?? game.units[0]
   const ageCheck = canAdvanceEra(game)
@@ -329,10 +338,10 @@ export default function GameView() {
     if (!ctx) return
     const desktop = width > 760
     const current = stateRef.current
-    const mapWidth = (MAP_W + MAP_H - 2) * TILE_W / 2
-    const mapHeight = (MAP_W + MAP_H - 2) * TILE_H / 2
-    const xMin = -(MAP_H - 1) * TILE_W / 2
-    const xMax = (MAP_W - 1) * TILE_W / 2
+    const mapWidth = MAP_W * TILE_W
+    const mapHeight = MAP_H * DEPTH_STEP
+    const xMin = 0
+    const xMax = mapWidth
     let scale: number
     let offsetX: number
     let offsetY: number
@@ -348,23 +357,28 @@ export default function GameView() {
       const focusUnit = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
       const focusVisual = focusUnit ? (visualUnitsRef.current[focusUnit.id] ?? focusUnit) : { x: 8, y: 11 }
       const focusPoint = iso(focusVisual.x, focusVisual.y)
-      const mobileScale = Math.max(1.08, Math.min(1.38, width / 390 * 1.26))
-      scale = (desktop ? 1.18 : mobileScale) * cameraZoom
+      const mobileScale = Math.max(1.22, Math.min(1.48, width / 390 * 1.38))
+      scale = (desktop ? 1.36 : mobileScale) * cameraZoom
       offsetX = width * .5 - focusPoint.x * scale
       // Leave clear air below the title and above the play controls.
-      offsetY = height * (desktop ? .48 : .43) - focusPoint.y * scale
+      offsetY = height * (desktop ? .50 : .46) - focusPoint.y * scale
     }
 
     const layout = { scale, offsetX, offsetY, width, height }
     layoutRef.current = layout
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const bg = ctx.createLinearGradient(0, 0, width, height)
-    bg.addColorStop(0, '#263a35'); bg.addColorStop(.55, '#35483b'); bg.addColorStop(1, '#1d302d')
+    bg.addColorStop(0, '#789c72'); bg.addColorStop(.48, '#688d68'); bg.addColorStop(1, '#456a56')
     ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height)
     ctx.save(); ctx.translate(offsetX, offsetY); ctx.scale(scale, scale)
-    const poly = (x: number, y: number) => { const p = iso(x, y); ctx.beginPath(); ctx.moveTo(p.x, p.y - TILE_H / 2); ctx.lineTo(p.x + TILE_W / 2, p.y); ctx.lineTo(p.x, p.y + TILE_H / 2); ctx.lineTo(p.x - TILE_W / 2, p.y); ctx.closePath() }
+    const poly = (x: number, y: number) => {
+      const p = iso(x, y)
+      ctx.beginPath()
+      ctx.roundRect(p.x - TILE_W / 2 - .35, p.y - DEPTH_STEP / 2 - .35, TILE_W + .7, DEPTH_STEP + .7, 2.2)
+    }
 
-    // A gentle river valley with individually shaded isometric ground tiles.
+    // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
+    // deliberately subtle; the eye should read one continuous garden, not a board.
     for (let sum = 0; sum < MAP_W + MAP_H - 1; sum += 1) {
       for (let y = 0; y < MAP_H; y += 1) {
         const x = sum - y
@@ -372,8 +386,17 @@ export default function GameView() {
         const terrain = terrainAt(x, y, current.seed)
         const p = iso(x, y)
         poly(x, y)
-        ctx.fillStyle = tileColor(terrain, seeded(current.seed, x, y), current.season); ctx.fill()
-        ctx.strokeStyle = terrain === 'water' ? 'rgba(166,207,194,.13)' : 'rgba(28,43,31,.13)'; ctx.lineWidth = .7; ctx.stroke()
+        const baseColor = tileColor(terrain, seeded(current.seed, x, y), current.season)
+        const ground = ctx.createLinearGradient(p.x, p.y - DEPTH_STEP / 2, p.x, p.y + DEPTH_STEP / 2)
+        ground.addColorStop(0, terrain === 'water' ? '#91c4c0' : 'rgba(255,255,255,.085)')
+        ground.addColorStop(.16, baseColor)
+        ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
+        ctx.fillStyle = ground; ctx.fill()
+        ctx.strokeStyle = terrain === 'water' ? 'rgba(224,245,226,.11)' : 'rgba(55,76,42,.055)'; ctx.lineWidth = .55; ctx.stroke()
+        if (terrain !== 'water') {
+          ctx.strokeStyle = 'rgba(255,255,236,.085)'; ctx.lineWidth = .7
+          ctx.beginPath(); ctx.moveTo(p.x - TILE_W / 2 + 2, p.y - DEPTH_STEP / 2 + 1); ctx.lineTo(p.x + TILE_W / 2 - 2, p.y - DEPTH_STEP / 2 + 1); ctx.stroke()
+        }
         if (terrain !== 'water' && seeded(current.seed, x, y, 2) > .57) {
           ctx.fillStyle = terrain === 'hill' ? 'rgba(230,218,166,.13)' : 'rgba(220,225,166,.14)'
           ctx.beginPath(); ctx.ellipse(p.x - 5, p.y - 2, 1.3, .8, 0, 0, Math.PI * 2); ctx.fill()
@@ -389,8 +412,8 @@ export default function GameView() {
             ctx.strokeStyle = terrain === 'meadow' ? 'rgba(222,211,139,.42)' : 'rgba(198,211,143,.25)'
             ctx.lineWidth = .8
             for (let blade = 0; blade < 3; blade += 1) {
-              const bx = p.x - 8 + blade * 7 + (speck - .5) * 3
-              ctx.beginPath(); ctx.moveTo(bx, p.y + 3); ctx.quadraticCurveTo(bx - 1, p.y - 1, bx + 1, p.y - 4 - blade % 2); ctx.stroke()
+              const bx = p.x - 13 + blade * 10 + (speck - .5) * 3
+              ctx.beginPath(); ctx.moveTo(bx, p.y + 5); ctx.quadraticCurveTo(bx - 1, p.y + 1, bx + 1, p.y - 3 - blade % 2); ctx.stroke()
             }
           }
           if (terrain === 'meadow' && speck > .91) {
@@ -524,21 +547,32 @@ export default function GameView() {
           ctx.translate(sway, 0)
           ctx.drawImage(treeArt, -32, -70, 64, 78)
         } else {
-          ctx.fillStyle = '#523d2e'; ctx.fillRect(-3, -4, 6, 16)
-          ctx.fillStyle = '#846044'; ctx.fillRect(-1.3, -2, 2, 12)
+          // Rounded trunk with a lit left edge and darker right edge.
+          const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
+          trunk.addColorStop(0, '#785238'); trunk.addColorStop(.34, '#bd8750'); trunk.addColorStop(.72, '#98633d'); trunk.addColorStop(1, '#63452f')
+          ctx.fillStyle = trunk
+          ctx.beginPath(); ctx.moveTo(-5, 1); ctx.quadraticCurveTo(-4, -10, -3, -20); ctx.lineTo(4, -20); ctx.quadraticCurveTo(5, -8, 6, 2); ctx.closePath(); ctx.fill()
+          ctx.fillStyle = 'rgba(232,185,119,.42)'; ctx.fillRect(-3.2, -15, 1.6, 13)
           const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
           ctx.translate(sway, 0)
-          ctx.scale(1.16, 1.16)
+          ctx.scale(1.22, 1.08)
           const canopy = current.season === '가을'
-            ? ['#6e5639', '#8a7048', '#806644', '#987b4d', '#67543a', '#92764c']
-            : current.season === '겨울' ? ['#34473a', '#4b5d45', '#40523f', '#536149', '#3b4c3a', '#526047']
-            : ['#294532', '#49653f', '#3a5b39', '#4b6942', '#5b7448', '#3f6140']
-          ctx.strokeStyle = '#584733'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'
-          ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(0, -16); ctx.moveTo(0, -8); ctx.lineTo(-7, -16); ctx.moveTo(0, -11); ctx.lineTo(7, -19); ctx.stroke()
-          const leafParts: Array<[number,number,number]> = [[0,-17,12],[-9,-10,9],[9,-9,10],[-3,-3,8],[10,-18,7],[-10,-2,6]]
-          leafParts.forEach(([ox, oy, r], index) => { ctx.fillStyle = canopy[index]; ctx.beginPath(); ctx.arc(ox, oy, r, 0, Math.PI * 2); ctx.fill() })
-          ctx.fillStyle = 'rgba(205,211,154,.16)'; ctx.beginPath(); ctx.arc(-4, -20, 3.6, 0, Math.PI * 2); ctx.fill()
-          ctx.fillStyle = 'rgba(18,34,24,.2)'; ctx.beginPath(); ctx.arc(7, -5, 4.2, 0, Math.PI * 2); ctx.fill()
+            ? ['#657d43', '#9d8148', '#816b3f', '#ae8e50', '#596f3d', '#947947']
+            : current.season === '겨울' ? ['#52674b', '#71805b', '#607451', '#82906a', '#52674b', '#72815d']
+            : ['#477b3e', '#6f984c', '#588a42', '#7ba451', '#3f7139', '#699348']
+          const lobes: Array<[number,number,number]> = [[0,-25,15],[-12,-18,12],[12,-17,13],[-5,-8,12],[10,-7,11],[-18,-8,8],[18,-8,8]]
+          // A soft canopy shadow gives the foliage volume, even before the final tree art arrives.
+          ctx.fillStyle = 'rgba(29,54,31,.18)'; ctx.beginPath(); ctx.ellipse(1, -8, 25, 15, 0, 0, Math.PI * 2); ctx.fill()
+          lobes.forEach(([ox, oy, radius], index) => {
+            const shade = ctx.createRadialGradient(ox - radius * .32, oy - radius * .38, 1, ox, oy, radius * 1.1)
+            shade.addColorStop(0, index % 2 ? '#a5c875' : '#add17c')
+            shade.addColorStop(.32, canopy[index % canopy.length])
+            shade.addColorStop(1, '#315c35')
+            ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(ox, oy, radius, 0, Math.PI * 2); ctx.fill()
+            ctx.strokeStyle = 'rgba(224,239,178,.13)'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.arc(ox - 1, oy - 1.5, radius * .72, 3.55, 5.18); ctx.stroke()
+          })
+          ctx.fillStyle = 'rgba(244,235,185,.14)'; ctx.beginPath(); ctx.ellipse(-8, -29, 7, 3.1, -.45, 0, Math.PI * 2); ctx.fill()
         }
       } else if (node.kind === 'berry') {
         ctx.fillStyle = '#476a3b'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
@@ -572,9 +606,11 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(206,228,205,.7)'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(-10,-3); ctx.lineTo(-10,3); ctx.closePath(); ctx.fill()
       }
       ctx.restore()
-      if (selectedNode === node.id) { ctx.strokeStyle = '#f3d29c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.stroke() }
-      ctx.fillStyle = 'rgba(16,25,21,.72)'; ctx.beginPath(); ctx.roundRect(p.x - 9, p.y + 8, 18, 9, 4); ctx.fill()
-      ctx.fillStyle = '#f5ead4'; ctx.font = '7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(node.amount), p.x, p.y + 15)
+      if (selectedNode === node.id) { ctx.strokeStyle = 'rgba(255,236,190,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 16, 8, 0, 0, Math.PI * 2); ctx.stroke() }
+      if (showParentPanel) {
+        ctx.fillStyle = 'rgba(16,25,21,.72)'; ctx.beginPath(); ctx.roundRect(p.x - 9, p.y + 8, 18, 9, 4); ctx.fill()
+        ctx.fillStyle = '#f5ead4'; ctx.font = '7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(node.amount), p.x, p.y + 15)
+      }
     }
 
     // Buildings. Family huts carry a small hearth mark so assigned homes are visible.
@@ -708,11 +744,52 @@ export default function GameView() {
         ctx.beginPath(); ctx.arc(sx, sy, .65 + seeded(current.seed, i, 11, 514) * .7, 0, Math.PI * 2); ctx.fill()
       }
     }
+
+    // A restrained seasonal atmosphere adds life without turning the screen
+    // into a busy particle effect. Honor the device's reduced-motion setting.
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (!mapOverview && !reduceMotion) {
+      const time = animationTimeRef.current
+      const isWinter = current.season === '겨울'
+      const particleCount = isWinter ? 13 : 9
+      ctx.save()
+      for (let i = 0; i < particleCount; i += 1) {
+        const seedX = seeded(current.seed, i, 91, 701) * width
+        const seedY = seeded(current.seed, i, 37, 702) * height
+        const drift = (time * (isWinter ? .010 : .016) + seedY) % (height + 36) - 18
+        const sway = Math.sin(time / (isWinter ? 1350 : 1750) + i * 1.7) * (isWinter ? 9 : 15)
+        const x = (seedX + sway + width) % width
+        const y = drift
+        const alpha = .12 + seeded(current.seed, i, 19, 703) * .16
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(time / (isWinter ? 15000 : 9000) + i * 1.9)
+        if (isWinter) {
+          ctx.fillStyle = `rgba(248,249,239,${alpha + .08})`
+          ctx.beginPath(); ctx.arc(0, 0, 1.1 + seeded(current.seed, i, 22, 704) * 1.5, 0, Math.PI * 2); ctx.fill()
+        } else if (current.season === '봄') {
+          ctx.fillStyle = `rgba(246,211,207,${alpha})`
+          ctx.beginPath(); ctx.ellipse(0, 0, 2.2, 1.15, 0, 0, Math.PI * 2); ctx.fill()
+        } else if (current.season === '여름') {
+          ctx.fillStyle = `rgba(244,224,157,${alpha})`
+          ctx.shadowColor = '#f4df9d'; ctx.shadowBlur = 4
+          ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, Math.PI * 2); ctx.fill()
+        } else {
+          ctx.fillStyle = `rgba(213,155,91,${alpha + .05})`
+          ctx.beginPath(); ctx.ellipse(0, 0, 2.5, 1.25, .2, 0, Math.PI * 2); ctx.fill()
+          ctx.strokeStyle = `rgba(129,88,49,${alpha})`; ctx.lineWidth = .55
+          ctx.beginPath(); ctx.moveTo(-1.5, 0); ctx.lineTo(1.7, 0); ctx.stroke()
+        }
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+
     const vignette = ctx.createRadialGradient(width * .5, height * .43, Math.min(width, height) * .18, width * .5, height * .43, Math.max(width, height) * .72)
     vignette.addColorStop(0, 'rgba(8,16,11,0)')
     vignette.addColorStop(1, phase === '밤' ? 'rgba(7,13,20,.34)' : 'rgba(11,20,13,.24)')
     ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height)
-  }, [ambientAnimals, cameraZoom, mapOverview, selectedNode, villageRoads])
+  }, [ambientAnimals, cameraZoom, mapOverview, selectedNode, showParentPanel, villageRoads])
 
   useEffect(() => {
     drawWorld()
@@ -746,10 +823,10 @@ export default function GameView() {
         const nx = stick.dx / magnitude
         const ny = stick.dy / magnitude
         const directions = [
-          { x: 1, y: 0, sx: TILE_W / 2, sy: TILE_H / 2 },
-          { x: 0, y: 1, sx: -TILE_W / 2, sy: TILE_H / 2 },
-          { x: -1, y: 0, sx: -TILE_W / 2, sy: -TILE_H / 2 },
-          { x: 0, y: -1, sx: TILE_W / 2, sy: -TILE_H / 2 },
+          { x: 1, y: 0, sx: 1, sy: 0 },
+          { x: 0, y: 1, sx: 0, sy: 1 },
+          { x: -1, y: 0, sx: -1, sy: 0 },
+          { x: 0, y: -1, sx: 0, sy: -1 },
         ]
         const direction = directions.map((item) => ({ ...item, score: item.sx * nx + item.sy * ny })).sort((a, b) => b.score - a.score)[0]
         if (direction && direction.score > 0) {
@@ -810,24 +887,41 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(220,216,196,.25)'; ctx.beginPath(); ctx.arc(-3,-22-flicker,2.2,0,Math.PI*2); ctx.fill()
       }
     } else if (building.kind === 'farm') {
-      ctx.fillStyle = '#5c4932'; ctx.beginPath(); ctx.moveTo(-23,1); ctx.lineTo(0,-12); ctx.lineTo(23,1); ctx.lineTo(0,13); ctx.closePath(); ctx.fill()
-      ctx.fillStyle = '#876644'; ctx.beginPath(); ctx.moveTo(-20,0); ctx.lineTo(0,-10); ctx.lineTo(20,0); ctx.lineTo(0,10); ctx.closePath(); ctx.fill()
-      const cropStage = current.season === '봄' ? .28 : current.season === '여름' ? .82 : current.season === '가을' ? 1 : .08
-      const cropColor = current.season === '가을' ? '#c5a34f' : current.season === '겨울' ? '#887b4c' : '#789650'
-      for (let row=0;row<4;row++) {
-        const yy = -5 + row * 3
-        ctx.strokeStyle = 'rgba(58,42,29,.68)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-16 + row*1.4, yy); ctx.lineTo(12 + row*1.4, yy+8); ctx.stroke()
-        for (let col=0;col<5;col++) {
-          const gx = -12 + col*6 + row*1.4
-          const height = (1 + seeded(current.seed, building.x + col, building.y + row, 97) * 2.2) * cropStage
-          ctx.strokeStyle = cropColor
-          ctx.lineWidth = current.season === '겨울' ? 1 : 1.35
-          ctx.beginPath(); ctx.moveTo(gx, yy+1); ctx.lineTo(gx-1.3, yy-1-height*2.8); ctx.moveTo(gx, yy+1); ctx.lineTo(gx+2.1, yy-height*2.2); ctx.stroke()
-          if (current.season === '가을' && col % 2 === 0) { ctx.fillStyle = 'rgba(226,199,111,.78)'; ctx.beginPath(); ctx.arc(gx, yy-2-height*2.4, 1.1, 0, Math.PI*2); ctx.fill() }
+      // A compact, raised vegetable bed. The rounded rows and fruit highlights
+      // intentionally read like small 3D props in a 2D world view.
+      ctx.save()
+      ctx.shadowColor = 'rgba(39,31,20,.30)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 3
+      const soil = ctx.createLinearGradient(0, -18, 0, 18)
+      soil.addColorStop(0, '#9a7048'); soil.addColorStop(.45, '#795238'); soil.addColorStop(1, '#5d402f')
+      ctx.fillStyle = soil; ctx.beginPath(); ctx.roundRect(-29, -17, 58, 37, 7); ctx.fill()
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
+      ctx.fillStyle = 'rgba(222,177,111,.36)'; ctx.beginPath(); ctx.roundRect(-25, -14, 50, 30, 5); ctx.fill()
+      ctx.strokeStyle = 'rgba(70,47,30,.48)'; ctx.lineWidth = 1.2
+      for (let row = 0; row < 4; row++) {
+        const yy = -9 + row * 8
+        ctx.beginPath(); ctx.moveTo(-22, yy + 3); ctx.quadraticCurveTo(0, yy + 1, 22, yy + 3); ctx.stroke()
+        for (let col = 0; col < 5; col++) {
+          const gx = -19 + col * 9 + (row % 2 ? 2 : 0)
+          const plantY = yy + 1 + (col % 2) * 1.2
+          const grow = current.season === '겨울' ? .38 : current.season === '봄' ? .74 : current.season === '가을' ? 1 : .92
+          const leaf = ctx.createRadialGradient(gx - 2, plantY - 4, 1, gx, plantY, 8)
+          leaf.addColorStop(0, '#a8c86a'); leaf.addColorStop(.55, '#6f9e48'); leaf.addColorStop(1, '#416d38')
+          ctx.fillStyle = leaf
+          ctx.beginPath(); ctx.ellipse(gx - 3, plantY, 4.8 * grow, 2.8 * grow, -.46, 0, Math.PI * 2); ctx.ellipse(gx + 3, plantY - 1, 5.1 * grow, 3 * grow, .48, 0, Math.PI * 2); ctx.fill()
+          ctx.strokeStyle = 'rgba(211,231,153,.35)'; ctx.lineWidth = .7
+          ctx.beginPath(); ctx.moveTo(gx - 5, plantY); ctx.quadraticCurveTo(gx - 2, plantY - 3, gx, plantY - 1); ctx.stroke()
+          if ((current.season === '여름' || current.season === '가을') && (col + row) % 3 === 0) {
+            const fruit = ctx.createRadialGradient(gx - 1.8, plantY - 4.4, .5, gx, plantY - 1.5, 4.3)
+            fruit.addColorStop(0, current.season === '가을' ? '#ffe29a' : '#efc57b')
+            fruit.addColorStop(.5, current.season === '가을' ? '#d78a43' : '#b8a75b')
+            fruit.addColorStop(1, '#815238')
+            ctx.fillStyle = fruit; ctx.beginPath(); ctx.ellipse(gx, plantY - 2.2, 3.2, 3.8, -.2, 0, Math.PI * 2); ctx.fill()
+          }
         }
       }
+      ctx.restore()
       if (current.season === '겨울') {
-        ctx.fillStyle = 'rgba(224,225,205,.38)'; ctx.fillRect(-18,-2,36,2)
+        ctx.fillStyle = 'rgba(235,239,222,.42)'; ctx.beginPath(); ctx.roundRect(-24,-13,48,5,2); ctx.fill()
       }
     } else if (building.kind === 'storage') {
       // Raised granary on short stilts with a woven grain container.
@@ -986,9 +1080,12 @@ export default function GameView() {
         ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f0d7a7'; ctx.fillText(tool, 12, -9)
       }
     }
-    // Nameplate sits above the portrait; the bigger frame keeps both approved faces legible.
-    ctx.fillStyle = 'rgba(12,20,16,.88)'; ctx.beginPath(); ctx.roundRect(-23, labelY, 46, 13, 5); ctx.fill()
-    ctx.fillStyle = '#fff0d3'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(unit.name, 0, labelY + 9)
+    // Keep the play view visually quiet: nameplates appear on the selected friend;
+    // parents can still see every name while using the management panel.
+    if (selected || showParentPanel) {
+      ctx.fillStyle = 'rgba(49,56,38,.82)'; ctx.beginPath(); ctx.roundRect(-23, labelY, 46, 13, 5); ctx.fill()
+      ctx.fillStyle = '#fff2d8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(unit.name, 0, labelY + 9)
+    }
     if (unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
       const bubbleText = unit.ambientText.length > 19 ? `${unit.ambientText.slice(0, 18)}…` : unit.ambientText
       ctx.font = '7px sans-serif'
@@ -1081,8 +1178,10 @@ export default function GameView() {
     const sy = event.clientY - rect.top
     const wx = (sx - layout.offsetX) / layout.scale
     const wy = (sy - layout.offsetY) / layout.scale
-    const a = wx / (TILE_W / 2); const b = wy / (TILE_H / 2)
-    const point = { x: Math.round((a + b) / 2), y: Math.round((b - a) / 2) }
+    const point = {
+      x: Math.round(wx / TILE_W - .5),
+      y: Math.round(wy / DEPTH_STEP - .5),
+    }
     if (point.x < 0 || point.y < 0 || point.x >= MAP_W || point.y >= MAP_H) return
     const current = stateRef.current
     setKidPanelOpen(false)
@@ -1199,15 +1298,26 @@ export default function GameView() {
   }
 
   function runSimpleBuild(kind: BuildingKind) {
-    // In the children's playground, decorating never consumes materials.
-    const relaxed = { ...game, creativeMode: true, selectedUnit: 'player' }
-    if (!canBuild(relaxed, kind)) { setToast('이 장식은 조금 더 자란 마을에서 만날 수 있어요.'); return }
+    // Child-facing decorating is an immediate, no-cost creative action. Era and
+    // construction requirements remain available in the parent management panel.
+    const relaxed = { ...game, creativeMode: true, era: '초기 철기' as GameState['era'], selectedUnit: game.selectedUnit }
+    if (!canBuild(relaxed, kind)) { setToast('이 장식은 지금 마을에 놓기 어려워요. 다른 자리를 살펴봐요.'); return }
     const point = recommendBuildingSite(relaxed, kind)
-    if (!point) { setToast('마을에 새로 꾸밀 자리가 없어요.'); return }
+    if (!point) { setToast('마을에 새로 꾸밀 자리가 없어요. 주변을 조금 정리해 볼까요?'); return }
     const next = placeBuilding(relaxed, kind, point)
-    setGame({ ...next, creativeMode: game.creativeMode, selectedUnit: game.selectedUnit })
+    const originalIds = new Set(game.buildings.map((building) => building.id))
+    const createdIds = new Set(next.buildings.filter((building) => !originalIds.has(building.id)).map((building) => building.id))
+    setGame({
+      ...next,
+      era: game.era,
+      creativeMode: game.creativeMode,
+      selectedUnit: game.selectedUnit,
+      stock: game.stock,
+      units: game.units,
+      buildings: next.buildings.map((building) => createdIds.has(building.id) ? { ...building, progress: 100 } : building),
+    })
     setKidPanelOpen(false)
-    setToast(`${BUILDINGS.find((item) => item.kind === kind)?.name ?? '새 건물'}을(를) 예쁜 자리에 놓았어요!`)
+    setToast(`${BUILDINGS.find((item) => item.kind === kind)?.name ?? '새 장식'}을(를) 마을에 놓았어요.`)
   }
 
   function plantSimpleGarden(kind: 'wildflower' | 'berry' | 'herb' | 'waterlily') {
@@ -1298,7 +1408,7 @@ export default function GameView() {
         <small>이동</small>
       </div>}
       <div className="game-topline">
-        <div className="game-title-block"><span className="game-eyebrow">강가의 숲 · 오래된 계절</span><strong>{settlementTier}</strong><span>제{game.day}일 · {game.season}</span></div>
+        <div className="game-title-block"><span className="game-eyebrow">서두르지 않아도 되는 곳</span><strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong><span>{game.season} · {getDayPhase(game.tick)}</span></div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
       <div className="resource-bar">
@@ -1444,7 +1554,7 @@ export default function GameView() {
               <span>{option.icon}</span><b>{option.label}</b><small>{game.creativeMode ? '재료 없이 심기' : costText(option.cost)}</small>
             </button>)}
           </div>
-          <div className="garden-summary"><span>🌱 정원 {game.gardens.length}/12</span><span>🌸 꽃과 풀의 성장 {game.gardens.length ? Math.round(game.gardens.reduce((sum, item) => sum + item.growth, 0) / game.gardens.length) : 0}%</span><span>🫐 열매 덤불 {game.gardens.filter((item) => item.kind === 'berry').length}곳</span></div>
+          <div className="garden-summary"><span>🌱 정원 {game.gardens.length}/36</span><span>🌸 꽃과 풀의 성장 {game.gardens.length ? Math.round(game.gardens.reduce((sum, item) => sum + item.growth, 0) / game.gardens.length) : 0}%</span><span>🫐 열매 덤불 {game.gardens.filter((item) => item.kind === 'berry').length}곳</span></div>
           <div className="nature-observe-list">
             {NATURE_GUIDE.map((entry) => {
               const found = game.natureDiscoveries.some((item) => item.species === entry.species)
@@ -1458,7 +1568,7 @@ export default function GameView() {
           </div>
           <div className="season-festival-card">
             <span className="season-festival-icon">{game.season === '봄' ? '🌷' : game.season === '여름' ? '✨' : game.season === '가을' ? '🍎' : '🔥'}</span>
-            <div><b>{game.season === '봄' ? '들꽃 맞이 축제' : game.season === '여름' ? '강가 반딧불 축제' : game.season === '가을' ? '풍성한 열매 나눔' : '모닥불 옛이야기 밤'}</b><small>주민과 이웃이 함께하는 작은 계절 모임 · {game.creativeMode ? '재료 없이' : '식량 3'}</small></div>
+            <div><b>{game.season === '봄' ? '들꽃 맞이 축제' : game.season === '여름' ? '강가 반딧불 축제' : game.season === '가을' ? '풍성한 열매 나눔' : '모닥불 옛이야기 밤'}</b><small>주민과 이웃이 함께하는 작은 계절 모임 · {game.creativeMode ? '재료 없이' : '식량 3 · 4일 간격'}</small></div>
             <button type="button" disabled={!canHoldSeasonalFestival(game)} onClick={() => { const next = holdSeasonalFestival(game); setGame(next); setToast(next.log[0]) }}>함께 즐기기</button>
           </div>
           <div className="festival-history">{game.festivals.slice(-2).reverse().map((festival) => <span key={festival.id}>제{festival.day}일 · {festival.title}</span>)}{game.festivals.length === 0 && <span>첫 축제를 열면 이곳에 마을의 추억이 남아요.</span>}</div>
@@ -1533,8 +1643,9 @@ export default function GameView() {
                 </button>
               })}
             </div>
-            <div className="kid-action-row">
-              <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}><Compass size={16}/> 함께 산책하기</button>
+            <div className="kid-action-row kid-action-trio">
+              <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}><Compass size={16}/> 함께 산책</button>
+              <button type="button" className="kid-action" disabled={!canStartCompanionHearthRest(game)} onClick={() => { const next = startCompanionHearthRest(game); setGame(next); setKidPanelOpen(false); setToast('모닥불 곁에서 잠시 쉬어요.') }}><Heart size={16}/> 모닥불 휴식</button>
               <button type="button" className="kid-action" onClick={askFriendToCareGarden}><Flower2 size={16}/> 정원 돌보기</button>
             </div>
           </>}
@@ -1543,18 +1654,21 @@ export default function GameView() {
             <div className="kid-decor-grid">
               <button type="button" onClick={() => runSimpleBuild('hut')}><span><Home size={21}/></span><strong>움집</strong></button>
               <button type="button" onClick={() => runSimpleBuild('training_yard')}><span><Users size={21}/></span><strong>놀이마당</strong></button>
+              <button type="button" onClick={() => runSimpleBuild('watchtower')}><span>🌿</span><strong>강가 쉼터</strong></button>
+              <button type="button" onClick={() => runSimpleBuild('farm')}><span>🌱</span><strong>작은 텃밭</strong></button>
               <button type="button" onClick={() => plantSimpleGarden('wildflower')}><span><Flower2 size={21}/></span><strong>들꽃 정원</strong></button>
-              <button type="button" onClick={() => plantSimpleGarden('berry')}><span><Heart size={21}/></span><strong>열매 덤불</strong></button>
+              <button type="button" onClick={() => plantSimpleGarden('berry')}><span>🫐</span><strong>열매 덤불</strong></button>
             </div>
           </>}
           {kidTab === 'discover' && <>
-            <div className="kid-panel-heading"><strong>숲과 강을 천천히 살펴봐요</strong><span>주변에서 발견한 생물을 기록해 보세요</span></div>
-            <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>자연 도감 · {game.natureDiscoveries.length}종 발견</strong></div>
+            <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>기록을 채우지 않아도 괜찮아요. 천천히 구경해요.</span></div>
+            <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>우리 주변에서 만난 자연 친구들</strong></div>
             <div className="kid-action-row">
               <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}><Compass size={16}/> 숲길 산책하기</button>
               <button type="button" className="kid-action" onClick={openSeasonFestival}><Sparkles size={16}/> 계절 모임</button>
             </div>
             {game.natureDiscoveries.length > 0 && <div className="kid-discovery-list">{game.natureDiscoveries.slice(-4).map((item) => { const entry = NATURE_GUIDE.find((guide) => guide.species === item.species); return <span key={item.species}>{entry?.icon} {entry?.label}</span> })}</div>}
+            {(game.companionActivities ?? []).length > 0 && <div className="kid-memory-list"><strong>함께한 작은 순간</strong>{game.companionActivities.slice(-2).reverse().map((item) => <p key={item.id}>{item.title} <span>· {item.characterName}</span></p>)}</div>}
           </>}
         </div>}
         <nav className="kid-tabs" aria-label="놀이 메뉴">

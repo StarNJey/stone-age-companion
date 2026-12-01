@@ -906,3 +906,91 @@
 @media (max-height: 680px) and (max-width: 760px) {
   .move-stick { bottom: calc(72px + env(safe-area-inset-bottom)); transform: scale(.88); transform-origin: bottom left; }
 }
+
+/* Prototype 22 visual direction: a softly lit 2.5D garden, not a dark strategy map. */
+.game-view {
+  background: linear-gradient(180deg, #8fb6a0 0%, #729b7b 48%, #557c65 100%);
+}
+.game-canvas {
+  image-rendering: auto;
+  touch-action: none;
+}
+.game-title-block {
+  border-color: rgba(244, 231, 198, .38);
+  background: rgba(49, 69, 47, .70);
+  box-shadow: 0 5px 18px rgba(34, 52, 33, .17), inset 0 1px rgba(255,255,255,.12);
+}
+.game-controls button {
+  border-color: rgba(244, 226, 190, .38);
+  background: rgba(60, 75, 51, .72);
+  box-shadow: 0 4px 14px rgba(34, 46, 31, .16), inset 0 1px rgba(255,255,255,.12);
+}
+.kid-tabs {
+  border: 1px solid rgba(230, 209, 166, .34);
+  border-radius: 15px;
+  background: rgba(71, 56, 39, .82);
+  box-shadow: 0 8px 24px rgba(31, 39, 27, .28), inset 0 1px rgba(255,255,255,.12);
+  backdrop-filter: blur(12px) saturate(.9);
+}
+.kid-tabs button {
+  color: rgba(244, 229, 201, .72);
+  border-radius: 10px;
+}
+.kid-tabs button.active {
+  color: #fff0cf;
+  background: rgba(139, 153, 97, .38);
+  box-shadow: inset 0 0 0 1px rgba(233, 216, 176, .16);
+}
+.kid-tabs button strong { font-weight: 650; letter-spacing: -.02em; }
+.kid-panel {
+  border: 1px solid rgba(230, 209, 166, .26);
+  border-radius: 13px;
+  background: rgba(42, 57, 43, .94);
+  box-shadow: 0 12px 30px rgba(22, 35, 24, .34), inset 0 1px rgba(255,255,255,.08);
+}
+.kid-friend-card,
+.kid-decor-grid button,
+.kid-action {
+  border-color: rgba(218, 202, 165, .20);
+  border-radius: 10px;
+  color: #ece1c9;
+  background: rgba(221, 207, 170, .09);
+}
+.kid-friend-card.selected,
+.kid-action.primary {
+  border-color: rgba(193, 202, 145, .54);
+  background: rgba(123, 148, 91, .43);
+  color: #fff4d9;
+}
+.kid-friend-card small,
+.kid-panel-heading > span { color: rgba(230, 221, 195, .62); }
+.kid-panel-heading strong { color: #f4e8d1; }
+.kid-discovery-summary,
+.kid-discovery-list span {
+  color: #e8dfc8;
+  background: rgba(211, 202, 166, .12);
+}
+.kid-toast {
+  border-color: rgba(232, 213, 177, .22);
+  background: rgba(55, 70, 47, .82);
+}
+@media (max-width: 760px) {
+  .game-canvas { height: 100%; }
+  .kid-hub { width: calc(100% - 18px); }
+  .kid-tabs { border-radius: 13px; }
+}
+
+
+/* Prototype 23 — gentle, uncluttered life-sim interactions. */
+.kid-action-row.kid-action-trio { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kid-action-trio .kid-action { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.kid-decor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kid-memory-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.kid-memory-list p { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: #c9c4b1; font-size: 9px; line-height: 1.45; }
+.kid-memory-list p span { flex: 0 0 auto; color: #c8b58b; }
+@media (max-width: 760px) {
+  .kid-action-trio .kid-action { gap: 4px; min-height: 40px; padding: 6px 3px; font-size: 9px; }
+  .kid-action-trio .kid-action svg { width: 14px; height: 14px; }
+  .kid-decor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kid-decor-grid button { min-height: 59px; }
+}

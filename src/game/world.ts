@@ -72,6 +72,8 @@ export type GameState = {
   seed: number
   day: number
   season: '봄' | '여름' | '가을' | '겨울'
+  /** Day on which the current season began; optional for older save compatibility. */
+  seasonStartDay?: number
   era: Era
   knowledge: number
   stock: Stock
@@ -109,6 +111,7 @@ export const TILE_W = 46
 export const TILE_H = 26
 export const SAVE_KEY = 'stone-age-companion:han peninsula game:v1'
 export const TICKS_PER_DAY = 42
+export const DAYS_PER_SEASON = 7
 export type DayPhase = '새벽' | '아침' | '낮' | '저녁' | '밤'
 
 export function getDayPhase(tick: number): DayPhase {
@@ -222,6 +225,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     seed,
     day: 1,
     season: '봄',
+    seasonStartDay: 1,
     era: '신석기 정착기',
     knowledge: 0,
     stock: { food: 52, wood: 34, stone: 20, fiber: 14, hide: 3, grain: 10, clay: 5, pottery: 0, copper: 0, tin: 0, bronze: 0, iron: 0, ironTools: 0 },
@@ -305,7 +309,7 @@ export function loadGame(): GameState {
       expeditions: Array.isArray(savedPeninsula?.expeditions) ? savedPeninsula.expeditions : [],
     }
     const nodes = parsed.nodes.map((item) => ({ ...item, territoryId: item.territoryId ?? territoryForPoint(item.x, item.y) }))
-    return assignHouseholdHomes({ ...parsed, version: 16, companionAutonomy: parsed.companionAutonomy ?? true, gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: parsed.companionAutonomy ?? true, gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -506,7 +510,7 @@ function gardenSite(state: GameState, kind: GardenKind): Point | null {
 
 export function canPlantGarden(state: GameState, kind: GardenKind): boolean {
   const option = GARDEN_OPTIONS.find((item) => item.kind === kind)
-  if (!option || state.gardens.length >= 12 || !gardenSite(state, kind)) return false
+  if (!option || state.gardens.length >= 36 || !gardenSite(state, kind)) return false
   return Boolean(state.creativeMode) || Object.entries(option.cost).every(([key, value]) => (state.stock[key as keyof Stock] ?? 0) >= (value ?? 0))
 }
 
@@ -544,7 +548,7 @@ export function observeNature(state: GameState, species: NatureSpecies): GameSta
 }
 
 export function canHoldSeasonalFestival(state: GameState): boolean {
-  return (state.creativeMode || state.stock.food >= 3) && state.day - (state.culture.lastFestivalDay ?? -99) >= 4
+  return Boolean(state.creativeMode) || (state.stock.food >= 3 && state.day - (state.culture.lastFestivalDay ?? -99) >= 4)
 }
 
 export function holdSeasonalFestival(state: GameState): GameState {
@@ -1668,6 +1672,48 @@ export function startCompanionNatureWalk(state: GameState): GameState {
   return addLog(next, '아루와 아라가 함께 강가와 숲길을 산책하러 나섰습니다.')
 }
 
+/** A no-cost, no-deadline rest activity that brings both companions beside the hearth. */
+export function canStartCompanionHearthRest(state: GameState): boolean {
+  return ['aru', 'ara'].every((id) => {
+    const unit = state.units.find((item) => item.id === id)
+    // Rest never interrupts a walk, garden task, or direct player command.
+    return Boolean(unit && unit.order === 'idle' && unit.path.length === 0 && !unit.companionTask)
+  })
+}
+
+export function startCompanionHearthRest(state: GameState): GameState {
+  if (!canStartCompanionHearthRest(state)) return addLog(state, '아루와 아라가 하던 일을 마치면 모닥불 곁에서 함께 쉴 수 있어요.')
+  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100) ?? { x: 8, y: 11 }
+  let next = state
+  const reserved = new Set<string>()
+  const restTiles = [
+    { x: hearth.x - 1, y: hearth.y + 1 }, { x: hearth.x + 1, y: hearth.y + 1 },
+    { x: hearth.x - 2, y: hearth.y }, { x: hearth.x + 2, y: hearth.y },
+  ]
+  for (const id of ['aru', 'ara'] as const) {
+    const unit = next.units.find((item) => item.id === id)
+    if (!unit) continue
+    const target = restTiles
+      .filter((point) => passable(point.x, point.y, next) && !reserved.has(`${point.x},${point.y}`)
+        && !next.units.some((other) => other.id !== id && other.x === point.x && other.y === point.y && other.path.length === 0))
+      .sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    if (!target) continue
+    reserved.add(`${target.x},${target.y}`)
+    const path = findPath(unit, target, next)
+    if (!path.length && distance(unit, target) > 0) continue
+    next = {
+      ...next,
+      units: next.units.map((item) => item.id === id ? {
+        ...item, path, order: path.length ? 'move' as const : 'idle' as const, targetId: null, progress: 0,
+        companionTask: 'hearth_chat' as const, companionTaskTarget: target,
+        ambientText: id === 'aru' ? '여기 앉아서 강물 소리를 들어 보자.' : '불빛이 참 따뜻하다.' ,
+        ambientUntilTick: next.tick + 24,
+      } : item),
+    }
+  }
+  return addLog(next, '아루와 아라가 모닥불 곁에 자리를 잡고 잠시 쉬어요.')
+}
+
 export function canPrepareFestival(state: GameState): boolean {
   return (state.culture.festivalPrep ?? 0) < 100 && ['aru', 'ara'].every((id) => {
     const unit = state.units.find((item) => item.id === id)
@@ -1720,7 +1766,7 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
 }
 
 export function tickGame(state: GameState, speed = 1): GameState {
-  let next: GameState = { ...state, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes.map((item) => ({ ...item })), buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
+  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes.map((item) => ({ ...item })), buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1
@@ -1838,7 +1884,14 @@ export function tickGame(state: GameState, speed = 1): GameState {
       next = wakeResidents({ ...next, units: rested })
       next.day += 1
       next = regrowNaturalResources(next)
-      next.season = (['봄', '여름', '가을', '겨울'] as const)[Math.floor(((next.day - 1) % 16) / 4)]
+      // Seasons last a full seven in-game days. Keep the saved season as the
+      // source of truth so an older village is not abruptly moved to another season.
+      if (next.day - (next.seasonStartDay ?? next.day) >= DAYS_PER_SEASON) {
+        const seasons = ['봄', '여름', '가을', '겨울'] as const
+        const currentSeasonIndex = Math.max(0, seasons.indexOf(next.season))
+        next.season = seasons[(currentSeasonIndex + 1) % seasons.length]
+        next.seasonStartDay = next.day
+      }
       next.gardens = next.gardens.map((garden) => {
         const growthRate = garden.kind === 'wildflower' ? (next.season === '봄' || next.season === '여름' ? 16 : next.season === '가을' ? 5 : 0)
           : garden.kind === 'herb' ? (next.season === '겨울' ? 1 : 12)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Sparkles, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
+import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, TILE_H, TILE_W, TRADE_OFFERS, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
+  BUILDINGS, MAP_H, MAP_W, TILE_W, TRADE_OFFERS, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
   getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
   type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, SAVE_KEY
 } from './world'
@@ -19,7 +19,11 @@ const buildingNames: Record<BuildingKind, string> = { campfire: '모닥불', hut
 // The world keeps its simple tile coordinates, but the display uses a 3/4 top-down
 // projection rather than diamond-shaped strategy-game isometric tiles. This gives
 // the scene a cozy 2.5D life-sim feel while keeping movement and pathfinding 2D.
-const DEPTH_STEP = TILE_H * 1.16
+const DEPTH_STEP = TILE_W * .78
+function worldPerspective(y: number) {
+  const depth = Math.max(0, Math.min(1, y / Math.max(1, MAP_H - 1)))
+  return .86 + depth * .28
+}
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
@@ -62,10 +66,8 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     ...buildings.map((building) => `${building.x},${building.y}`),
   ])
   const specs: Array<{ species: AmbientAnimal['species']; fur: string; accent: string }> = [
-    { species: 'rabbit', fur: '#b7a58b', accent: '#d5a49b' },
-    { species: 'squirrel', fur: '#a96f42', accent: '#e2bd87' },
     { species: 'rabbit', fur: '#ded5c3', accent: '#c58f91' },
-    { species: 'squirrel', fur: '#806044', accent: '#d6b47b' },
+    { species: 'squirrel', fur: '#a96f42', accent: '#e2bd87' },
   ]
   specs.forEach((spec, index) => {
     let chosen: Point | null = null
@@ -108,14 +110,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 3.7 : 4.8
+  const segmentDuration = animal.species === 'rabbit' ? 72 : 88
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .58 : .66))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .075 : .06))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -135,20 +137,20 @@ function ambientButterflyPosition(seed: number, index: number, time: number): Am
   const terrain = terrainAt(tx, ty, seed)
   if (terrain !== 'meadow' && terrain !== 'grass') return null
   const base = iso(tx, ty)
-  const phase = time / (850 + index * 75) + index * 2.1
+  const phase = time / (5200 + index * 360) + index * 1.2
   return {
     tile: { x: tx, y: ty },
-    screen: { x: base.x + Math.sin(phase) * 7, y: base.y - 13 + Math.cos(phase * 1.3) * 3 },
+    screen: { x: base.x + Math.sin(phase) * 3.5, y: base.y - 10 + Math.cos(phase * 1.3) * 1.4 },
     phase,
   }
 }
 
 function ambientBirdPosition(seed: number, index: number, time: number): AmbientBird {
-  const progress = ((time / 5200 + index * .26) % 1 + 1) % 1
+  const progress = ((time / 92000 + index * .38) % 1 + 1) % 1
   const tx = 5 + progress * 15
-  const ty = 5 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * 1.2
+  const ty = 5 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * .45
   const offset = seeded(seed, index * 17 + 5, index * 9 + 2, 931) * .8
-  return { tile: { x: Math.round(tx), y: Math.round(ty) }, screen: iso(tx, ty), phase: time / 160 + index + offset }
+  return { tile: { x: Math.round(tx), y: Math.round(ty) }, screen: iso(tx, ty), phase: time / 480 + index + offset }
 }
 
 function ambientFireflyPosition(seed: number, index: number, time: number): AmbientFirefly | null {
@@ -156,9 +158,9 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
   const ty = 3 + seeded(seed, index * 11 + 4, index * 7 + 2, 722) * (MAP_H - 6)
   const terrain = terrainAt(Math.floor(tx), Math.floor(ty), seed)
   if (terrain !== 'meadow' && terrain !== 'grass' && terrain !== 'shore') return null
-  const phase = time / (190 + index * 17) + index * 2
+  const phase = time / (4600 + index * 360) + index * 2
   const base = iso(tx, ty)
-  return { tile: { x: Math.floor(tx), y: Math.floor(ty) }, screen: { x: base.x, y: base.y - 7 + Math.sin(time / 500 + index) * 2 }, phase }
+  return { tile: { x: Math.floor(tx), y: Math.floor(ty) }, screen: { x: base.x, y: base.y - 7 + Math.sin(time / 2600 + index) * .65 }, phase }
 }
 
 function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement) {
@@ -166,20 +168,22 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 3.7 : 4.8
+  const segmentDuration = animal.species === 'rabbit' ? 72 : 88
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .58 : .66)
-  const hop = animal.species === 'rabbit' ? (moving ? Math.max(0, Math.sin(t * 8.2)) * 2.8 : Math.sin(t * 1.2) * .35) : Math.sin(t * (moving ? 4.2 : 1.0)) * (moving ? .9 : .35)
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .075 : .06)
+  const hop = animal.species === 'rabbit' ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08) : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
   ctx.save()
   ctx.translate(p.x, p.y + hop)
+  const perspective = worldPerspective(pos.y)
+  ctx.scale(perspective, perspective)
   if (to.x < from.x) ctx.scale(-1, 1)
   ctx.fillStyle = 'rgba(17,25,18,.27)'
   ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
   if (sprite?.complete && sprite.naturalWidth > 0) {
-    const h = animal.species === 'rabbit' ? 30 : 34
+    const h = animal.species === 'rabbit' ? 42 : 46
     const w = h * sprite.naturalWidth / sprite.naturalHeight
     ctx.drawImage(sprite, -w / 2, -h + 4, w, h)
     ctx.restore()
@@ -203,7 +207,7 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     ctx.beginPath(); ctx.arc(-2, -2.2, 2.8, 3.4, 5.3); ctx.stroke()
   } else {
     // Squirrel with a curled tail; the tail sways slightly as it looks around.
-    const sway = Math.sin(t * 1.4) * 1.1
+    const sway = Math.sin(t * .55) * .55
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     ctx.strokeStyle = '#67472f'; ctx.lineWidth = 5.4
     ctx.beginPath(); ctx.moveTo(-3, -2); ctx.bezierCurveTo(-14, -8, -13 + sway, -20, -5, -19); ctx.bezierCurveTo(2, -18, 0, -10, -5, -10); ctx.stroke()
@@ -257,10 +261,21 @@ export default function GameView() {
   const lastStickCommandAtRef = useRef(0)
   const pendingAnimalObservationRef = useRef<PendingNatureObservation | null>(null)
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
+  const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
   const animationTimeRef = useRef(0)
 
   useEffect(() => { stateRef.current = game; setSaveState(saveGame(game) ? 'saved' : 'error') }, [game])
   useEffect(() => { cameraZoomRef.current = cameraZoom }, [cameraZoom])
+  useEffect(() => {
+    if (showParentPanel || game.calmScene !== false) return
+    setGame((prev) => prev.calmScene !== false ? prev : ({
+      ...prev,
+      calmScene: true,
+      autoWork: false,
+      companionAutonomy: false,
+      units: prev.units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined })),
+    }))
+  }, [showParentPanel, game.calmScene])
   useEffect(() => {
     const aru = new Image(); aru.src = '/characters/aru/expressions/neutral.webp'
     const ara = new Image(); ara.src = '/characters/ara/expressions/neutral.webp'
@@ -357,11 +372,11 @@ export default function GameView() {
       const focusUnit = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
       const focusVisual = focusUnit ? (visualUnitsRef.current[focusUnit.id] ?? focusUnit) : { x: 8, y: 11 }
       const focusPoint = iso(focusVisual.x, focusVisual.y)
-      const mobileScale = Math.max(1.22, Math.min(1.48, width / 390 * 1.38))
-      scale = (desktop ? 1.36 : mobileScale) * cameraZoom
+      const mobileScale = Math.max(2.12, Math.min(2.30, width / 390 * 2.20))
+      scale = (desktop ? 2.02 : mobileScale) * cameraZoom
       offsetX = width * .5 - focusPoint.x * scale
-      // Leave clear air below the title and above the play controls.
-      offsetY = height * (desktop ? .50 : .46) - focusPoint.y * scale
+      // Place the protagonist slightly below center, as in a close life-sim camera.
+      offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale
     }
 
     const layout = { scale, offsetX, offsetY, width, height }
@@ -374,7 +389,7 @@ export default function GameView() {
     const poly = (x: number, y: number) => {
       const p = iso(x, y)
       ctx.beginPath()
-      ctx.roundRect(p.x - TILE_W / 2 - .35, p.y - DEPTH_STEP / 2 - .35, TILE_W + .7, DEPTH_STEP + .7, 2.2)
+      ctx.rect(p.x - TILE_W / 2 - 1.15, p.y - DEPTH_STEP / 2 - 1.15, TILE_W + 2.3, DEPTH_STEP + 2.3)
     }
 
     // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
@@ -392,20 +407,18 @@ export default function GameView() {
         ground.addColorStop(.16, baseColor)
         ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
         ctx.fillStyle = ground; ctx.fill()
-        ctx.strokeStyle = terrain === 'water' ? 'rgba(224,245,226,.11)' : 'rgba(55,76,42,.055)'; ctx.lineWidth = .55; ctx.stroke()
-        if (terrain !== 'water') {
-          ctx.strokeStyle = 'rgba(255,255,236,.085)'; ctx.lineWidth = .7
-          ctx.beginPath(); ctx.moveTo(p.x - TILE_W / 2 + 2, p.y - DEPTH_STEP / 2 + 1); ctx.lineTo(p.x + TILE_W / 2 - 2, p.y - DEPTH_STEP / 2 + 1); ctx.stroke()
-        }
+        // No tile borders or repeated top edges: the ground should read as one continuous place.
+        if (terrain === 'water') { ctx.strokeStyle = 'rgba(224,245,226,.035)'; ctx.lineWidth = .25; ctx.stroke() }
         if (terrain !== 'water' && seeded(current.seed, x, y, 2) > .57) {
           ctx.fillStyle = terrain === 'hill' ? 'rgba(230,218,166,.13)' : 'rgba(220,225,166,.14)'
           ctx.beginPath(); ctx.ellipse(p.x - 5, p.y - 2, 1.3, .8, 0, 0, Math.PI * 2); ctx.fill()
         }
         if (terrain === 'water') {
-          const ripple = Math.sin(animationTimeRef.current / 1100 + x * .7 + y * .4) * 2
-          ctx.strokeStyle = 'rgba(188,220,206,.28)'; ctx.lineWidth = 1
-          ctx.beginPath(); ctx.moveTo(p.x - 9 + ripple, p.y - 2); ctx.quadraticCurveTo(p.x, p.y - 5, p.x + 8 + ripple, p.y - 2); ctx.stroke()
-          ctx.strokeStyle = 'rgba(215,229,207,.12)'; ctx.beginPath(); ctx.moveTo(p.x - 5 - ripple, p.y + 4); ctx.lineTo(p.x + 4 - ripple, p.y + 4); ctx.stroke()
+          if (seeded(current.seed, x, y, 98) > .68) {
+            const ripple = Math.sin(animationTimeRef.current / 2800 + x * .7 + y * .4) * .8
+            ctx.strokeStyle = 'rgba(188,220,206,.18)'; ctx.lineWidth = .7
+            ctx.beginPath(); ctx.moveTo(p.x - 7 + ripple, p.y - 2); ctx.quadraticCurveTo(p.x, p.y - 3.8, p.x + 7 + ripple, p.y - 2); ctx.stroke()
+          }
         } else if (terrain === 'meadow' || terrain === 'grass') {
           const speck = seeded(current.seed, x, y, 55)
           if (speck > .62) {
@@ -435,7 +448,7 @@ export default function GameView() {
 
     // Small butterflies drift over meadows in spring and summer; they can be approached and observed.
     if (current.season === '봄' || current.season === '여름') {
-      for (let i = 0; i < 9; i += 1) {
+      for (let i = 0; i < 1; i += 1) {
         const butterfly = ambientButterflyPosition(current.seed, i, animationTimeRef.current)
         if (!butterfly) continue
         const { x: bx, y: by } = butterfly.screen
@@ -444,7 +457,7 @@ export default function GameView() {
         ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(phase) * .22)
         const butterflyArt = worldArtRef.current.butterfly
         if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
-          const h = 15; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
+          const h = 22; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
           ctx.drawImage(butterflyArt, -w / 2, -h / 2, w, h)
         } else {
           ctx.fillStyle = ['#d8bd8e', '#c99eaa', '#b9b68a', '#b6a7ce'][i % 4]
@@ -457,13 +470,13 @@ export default function GameView() {
     // Fireflies softly glow near grass and water on warm evenings; they are collectible observations.
     const dayPhase = getDayPhase(current.tick)
     if ((current.season === '여름' || current.season === '가을') && (dayPhase === '저녁' || dayPhase === '밤')) {
-      for (let i = 0; i < 16; i += 1) {
+      for (let i = 0; i < 1; i += 1) {
         const firefly = ambientFireflyPosition(current.seed, i, animationTimeRef.current)
         if (!firefly) continue
-        const pulse = .25 + (Math.sin(firefly.phase) + 1) * .34
+        const pulse = .38 + (Math.sin(firefly.phase) + 1) * .18
         ctx.save(); ctx.globalAlpha = pulse; ctx.shadowColor = '#f5ec9c'; ctx.shadowBlur = 7
         const fireflyArt = worldArtRef.current.firefly
-        if (fireflyArt?.complete && fireflyArt.naturalWidth > 0) ctx.drawImage(fireflyArt, firefly.screen.x - 4, firefly.screen.y - 5, 8, 10)
+        if (fireflyArt?.complete && fireflyArt.naturalWidth > 0) ctx.drawImage(fireflyArt, firefly.screen.x - 5, firefly.screen.y - 6, 10, 12)
         else { ctx.fillStyle = 'rgba(240,239,155,1)'; ctx.beginPath(); ctx.arc(firefly.screen.x, firefly.screen.y, 1.35, 0, Math.PI * 2); ctx.fill() }
         ctx.restore()
       }
@@ -471,13 +484,13 @@ export default function GameView() {
 
     // Small birds glide above the river during morning and daytime.
     if (dayPhase === '아침' || dayPhase === '낮') {
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < 1; i += 1) {
         const bird = ambientBirdPosition(current.seed, i, animationTimeRef.current)
         const { x, y } = bird.screen
         const wing = Math.sin(bird.phase) * 1.7
         const birdArt = worldArtRef.current.bird
         if (birdArt?.complete && birdArt.naturalWidth > 0) {
-          const h = 13; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
+          const h = 18; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
           ctx.drawImage(birdArt, x - w / 2, y - h / 2, w, h)
         } else {
           ctx.strokeStyle = 'rgba(247,241,218,.78)'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'
@@ -494,19 +507,21 @@ export default function GameView() {
       ctx.save()
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'
       ctx.beginPath(); points.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y + 2) : ctx.lineTo(point.x, point.y + 2))
-      ctx.strokeStyle = 'rgba(42,37,27,.28)'; ctx.lineWidth = 10; ctx.stroke()
-      ctx.beginPath(); points.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y + 1) : ctx.lineTo(point.x, point.y + 1))
-      ctx.strokeStyle = 'rgba(180,151,103,.42)'; ctx.lineWidth = 5.5; ctx.stroke()
-      ctx.setLineDash([2, 7]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(225,205,163,.25)'; ctx.stroke(); ctx.setLineDash([])
-      points.slice(1, -1).forEach((point, index) => {
-        if (index % 2 !== 0) return
-        ctx.fillStyle = 'rgba(205,185,143,.24)'; ctx.beginPath(); ctx.ellipse(point.x + (index % 3 - 1) * 2, point.y + 2, 1.8, .9, 0, 0, Math.PI * 2); ctx.fill()
-      })
+      if (showParentPanel) {
+        ctx.strokeStyle = 'rgba(42,37,27,.28)'; ctx.lineWidth = 10; ctx.stroke()
+        ctx.beginPath(); points.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y + 1) : ctx.lineTo(point.x, point.y + 1))
+        ctx.strokeStyle = 'rgba(180,151,103,.42)'; ctx.lineWidth = 5.5; ctx.stroke()
+        ctx.setLineDash([2, 7]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(225,205,163,.25)'; ctx.stroke(); ctx.setLineDash([])
+      } else {
+        ctx.shadowColor = 'rgba(71,53,34,.20)'; ctx.shadowBlur = 5; ctx.strokeStyle = 'rgba(113,83,52,.50)'; ctx.lineWidth = 17; ctx.stroke()
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(190,157,111,.46)'; ctx.lineWidth = 13; ctx.stroke()
+        ctx.strokeStyle = 'rgba(230,205,161,.22)'; ctx.lineWidth = 1.5; ctx.stroke()
+      }
       ctx.restore()
     }
 
     // Borderlands: subtle rings show neighboring resource regions and current access status.
-    for (const territory of (current.territories ?? [])) {
+    if (showParentPanel) for (const territory of (current.territories ?? [])) {
       const centers: Record<string, Point> = { 'west-river': { x: 23, y: 10 }, 'northeast-hills': { x: 3.5, y: 4 }, 'south-coast': { x: 4, y: 16 } }
       const center = centers[territory.id]
       if (!center) continue
@@ -522,7 +537,7 @@ export default function GameView() {
 
     // Selected villager route preview, drawn as soft stepping stones.
     const activeUnit = current.units.find((unit) => unit.id === current.selectedUnit)
-    if (activeUnit?.path.length) {
+    if (showParentPanel && activeUnit?.path.length) {
       const visual = visualUnitsRef.current[activeUnit.id] ?? activeUnit
       const route = [iso(visual.x, visual.y), ...activeUnit.path.map((point) => iso(point.x, point.y))]
       ctx.save(); ctx.strokeStyle = 'rgba(250,220,163,.58)'; ctx.lineWidth = 2; ctx.setLineDash([3, 5])
@@ -533,19 +548,21 @@ export default function GameView() {
     }
 
     // Resources.
-    for (const node of current.nodes) {
+    for (const node of current.nodes.slice().sort((a, b) => a.y - b.y)) {
       if (node.amount <= 0) continue
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') continue
       if (node.kind === 'iron' && current.era !== '초기 철기') continue
       const p = iso(node.x, node.y)
       ctx.save(); ctx.translate(p.x, p.y - 3)
+      const nodePerspective = worldPerspective(node.y)
+      ctx.scale(nodePerspective, nodePerspective)
       if (node.kind === 'tree') {
         ctx.fillStyle = 'rgba(17,29,21,.4)'; ctx.beginPath(); ctx.ellipse(0, 8, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill()
         const treeArt = worldArtRef.current.tree
         if (treeArt?.complete && treeArt.naturalWidth > 0) {
           const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
           ctx.translate(sway, 0)
-          ctx.drawImage(treeArt, -32, -70, 64, 78)
+          ctx.drawImage(treeArt, -52, -124, 104, 132)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -555,7 +572,7 @@ export default function GameView() {
           ctx.fillStyle = 'rgba(232,185,119,.42)'; ctx.fillRect(-3.2, -15, 1.6, 13)
           const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
           ctx.translate(sway, 0)
-          ctx.scale(1.22, 1.08)
+          ctx.scale(1.32, 1.14)
           const canopy = current.season === '가을'
             ? ['#657d43', '#9d8148', '#816b3f', '#ae8e50', '#596f3d', '#947947']
             : current.season === '겨울' ? ['#52674b', '#71805b', '#607451', '#82906a', '#52674b', '#72815d']
@@ -597,7 +614,7 @@ export default function GameView() {
         const c = node.kind === 'clay' ? '#a87958' : node.kind === 'copper' ? '#a66a46' : node.kind === 'tin' ? '#a9b3ad' : node.kind === 'iron' ? '#4d5555' : '#90948b'
         ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
         const rockArt = worldArtRef.current.rock
-        if (rockArt?.complete && rockArt.naturalWidth > 0) ctx.drawImage(rockArt, -16, -18, 32, 24)
+        if (rockArt?.complete && rockArt.naturalWidth > 0) ctx.drawImage(rockArt, -22, -25, 44, 33)
         else {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
           ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-1,-7); ctx.lineTo(3,-4); ctx.closePath(); ctx.fill()
@@ -613,63 +630,105 @@ export default function GameView() {
       }
     }
 
-    // Buildings. Family huts carry a small hearth mark so assigned homes are visible.
+    // Depth-sorted scene props and characters. Each object is painted according to
+    // its ground contact point, so a friend can pass behind a hut or in front of a tree.
+    const sceneUnits = showParentPanel
+      ? current.units.slice().sort((a, b) => a.y - b.y)
+      : current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
+    const depthItems: Array<{ depth: number; order: number; draw: () => void }> = []
+
     for (const building of current.buildings) {
-      drawBuilding(ctx, building, buildingNames[building.kind])
-      if (building.kind === 'hut' && building.progress >= 100 && building.householdId) {
-        const p = iso(building.x, building.y)
-        ctx.fillStyle = 'rgba(20,27,21,.78)'; ctx.beginPath(); ctx.arc(p.x + 17, p.y - 25, 6, 0, Math.PI * 2); ctx.fill()
-        ctx.fillStyle = '#efc18d'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⌂', p.x + 17, p.y - 22)
-      }
+      depthItems.push({ depth: building.y, order: 0, draw: () => {
+        drawBuilding(ctx, building, buildingNames[building.kind])
+        if (showParentPanel && building.kind === 'hut' && building.progress >= 100 && building.householdId) {
+          const p = iso(building.x, building.y)
+          ctx.fillStyle = 'rgba(20,27,21,.78)'; ctx.beginPath(); ctx.arc(p.x + 17, p.y - 25, 6, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = '#efc18d'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⌂', p.x + 17, p.y - 22)
+        }
+      } })
     }
 
-    // Small gardens are persistent world objects and grow gently with the seasons.
     for (const garden of (current.gardens ?? [])) {
-      const p = iso(garden.x, garden.y)
-      const bloom = .45 + garden.growth / 180
-      ctx.save(); ctx.translate(p.x, p.y)
-      ctx.fillStyle = 'rgba(32,42,28,.24)'; ctx.beginPath(); ctx.ellipse(0, 5, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill()
-      if (garden.kind === 'waterlily') {
-        ctx.fillStyle = 'rgba(104,157,151,.52)'; ctx.beginPath(); ctx.ellipse(0, 1, 13, 5, 0, 0, Math.PI * 2); ctx.fill()
-        for (let i = 0; i < 3; i += 1) { const x = -7 + i * 7; ctx.fillStyle = '#7caa81'; ctx.beginPath(); ctx.ellipse(x, -1, 4, 2.2, -.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = garden.growth > 55 ? '#f1c8d9' : '#c8d6a5'; ctx.beginPath(); ctx.arc(x + 1, -3, 2.2 * bloom, 0, Math.PI * 2); ctx.fill() }
-      } else {
-        const stemColor = garden.kind === 'herb' ? '#759766' : garden.kind === 'berry' ? '#688953' : '#73945e'
-        for (let i = 0; i < 5; i += 1) {
-          const x = -10 + i * 5
-          const height = (4 + seeded(current.seed, garden.x + i, garden.y, 601) * 4) * bloom
-          ctx.strokeStyle = stemColor; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, 4); ctx.quadraticCurveTo(x - 1, 0, x + (i % 2 ? 2 : -2), -height); ctx.stroke()
-          ctx.fillStyle = garden.kind === 'herb' ? '#8ba66d' : '#7d9f62'; ctx.beginPath(); ctx.ellipse(x + (i % 2 ? 3 : -3), 1 - height * .45, 3, 1.5, i % 2 ? .4 : -.4, 0, Math.PI * 2); ctx.fill()
-          if (garden.kind === 'wildflower' && garden.growth > 20) {
-            const colors = ['#f1d69a', '#e9b8c1', '#d9c4ed', '#f2e7d1']
-            ctx.fillStyle = colors[i % colors.length]; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, 2.3 * bloom, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#e6bd69'; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, .75, 0, Math.PI * 2); ctx.fill()
-          } else if (garden.kind === 'berry' && garden.growth > 65 && i % 2 === 0) {
-            ctx.fillStyle = '#a75569'; ctx.beginPath(); ctx.arc(x + 1, -height + 1, 1.7, 0, Math.PI * 2); ctx.fill()
+      depthItems.push({ depth: garden.y, order: 1, draw: () => {
+        const p = iso(garden.x, garden.y)
+        const bloom = .45 + garden.growth / 180
+        ctx.save(); ctx.translate(p.x, p.y)
+        const gardenPerspective = worldPerspective(garden.y)
+        ctx.scale(gardenPerspective, gardenPerspective)
+        ctx.fillStyle = 'rgba(32,42,28,.24)'; ctx.beginPath(); ctx.ellipse(0, 5, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill()
+        if (garden.kind === 'waterlily') {
+          ctx.fillStyle = 'rgba(104,157,151,.52)'; ctx.beginPath(); ctx.ellipse(0, 1, 13, 5, 0, 0, Math.PI * 2); ctx.fill()
+          for (let i = 0; i < 3; i += 1) { const x = -7 + i * 7; ctx.fillStyle = '#7caa81'; ctx.beginPath(); ctx.ellipse(x, -1, 4, 2.2, -.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = garden.growth > 55 ? '#f1c8d9' : '#c8d6a5'; ctx.beginPath(); ctx.arc(x + 1, -3, 2.2 * bloom, 0, Math.PI * 2); ctx.fill() }
+        } else {
+          const stemColor = garden.kind === 'herb' ? '#759766' : garden.kind === 'berry' ? '#688953' : '#73945e'
+          for (let i = 0; i < 5; i += 1) {
+            const x = -10 + i * 5
+            const height = (4 + seeded(current.seed, garden.x + i, garden.y, 601) * 4) * bloom
+            ctx.strokeStyle = stemColor; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, 4); ctx.quadraticCurveTo(x - 1, 0, x + (i % 2 ? 2 : -2), -height); ctx.stroke()
+            ctx.fillStyle = garden.kind === 'herb' ? '#8ba66d' : '#7d9f62'; ctx.beginPath(); ctx.ellipse(x + (i % 2 ? 3 : -3), 1 - height * .45, 3, 1.5, i % 2 ? .4 : -.4, 0, Math.PI * 2); ctx.fill()
+            if (garden.kind === 'wildflower' && garden.growth > 20) {
+              const colors = ['#f1d69a', '#e9b8c1', '#d9c4ed', '#f2e7d1']
+              ctx.fillStyle = colors[i % colors.length]; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, 2.3 * bloom, 0, Math.PI * 2); ctx.fill()
+              ctx.fillStyle = '#e6bd69'; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, .75, 0, Math.PI * 2); ctx.fill()
+            } else if (garden.kind === 'berry' && garden.growth > 65 && i % 2 === 0) {
+              ctx.fillStyle = '#a75569'; ctx.beginPath(); ctx.arc(x + 1, -height + 1, 1.7, 0, Math.PI * 2); ctx.fill()
+            }
+          }
+        }
+        const flowerArt = garden.kind === 'wildflower' ? worldArtRef.current.flower : undefined
+        if (flowerArt?.complete && flowerArt.naturalWidth > 0) {
+          const h = 34 * bloom
+          const w = h * flowerArt.naturalWidth / flowerArt.naturalHeight
+          ctx.drawImage(flowerArt, -w / 2, -h + 3, w, h)
+        }
+        ctx.restore()
+      } })
+    }
+
+    for (const animal of ambientAnimals) {
+      const animalPoint = ambientAnimalPosition(animal, animationTimeRef.current)
+      depthItems.push({ depth: animalPoint.y, order: 2, draw: () => drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species]) })
+    }
+    for (const unit of sceneUnits) {
+      const visual = visualUnitsRef.current[unit.id] ?? unit
+      depthItems.push({ depth: visual.y, order: 3, draw: () => drawUnit(ctx, unit, unit.id === current.selectedUnit) })
+    }
+    depthItems.sort((a, b) => a.depth - b.depth || a.order - b.order)
+    for (const item of depthItems) item.draw()
+
+    // Foreground canopy occlusion: near trees softly overlap the protagonists,
+    // creating a tangible 2.5D depth cue without switching to a 3D engine.
+    if (!showParentPanel) {
+      const treeArt = worldArtRef.current.tree
+      if (treeArt?.complete && treeArt.naturalWidth > 0) {
+        const drawnTreeCanopies = new Set<string>()
+        for (const unit of sceneUnits) {
+          const visual = visualUnitsRef.current[unit.id] ?? unit
+          for (const node of current.nodes) {
+            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id)) continue
+            const dx = Math.abs(node.x - visual.x)
+            const dy = node.y - visual.y
+            if (dy <= .25 || dy > 3 || dx > 1.15) continue
+            drawnTreeCanopies.add(node.id)
+            const p = iso(node.x, node.y - 0.04)
+            const sway = Math.sin(animationTimeRef.current / 1700 + node.x * .8 + node.y) * .45
+            ctx.save(); ctx.translate(p.x + sway, p.y - 3)
+            // Only the leafy crown is redrawn; the trunk remains behind the character.
+            const treeScale = worldPerspective(node.y)
+            ctx.scale(treeScale, treeScale)
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, Math.round(treeArt.naturalHeight * .72), -52, -124, 104, 95)
+            ctx.restore()
           }
         }
       }
-      const flowerArt = garden.kind === 'wildflower' ? worldArtRef.current.flower : undefined
-      if (flowerArt?.complete && flowerArt.naturalWidth > 0) {
-        const h = 26 * bloom
-        const w = h * flowerArt.naturalWidth / flowerArt.naturalHeight
-        ctx.drawImage(flowerArt, -w / 2, -h + 3, w, h)
-      }
-      ctx.restore()
     }
-
-    // Small forest animals wander around quiet clearings. Their movement is visual-only:
-    // they do not consume resources, block paths, or create a fail state.
-    for (const animal of ambientAnimals) drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species])
-
-    // Units.
-    for (const unit of current.units) drawUnit(ctx, unit, unit.id === current.selectedUnit)
 
     // No raid markers are drawn in the peaceful village mode.
 
         // Crafted bronze heritage objects are displayed around the workshop as prestige markers.
     const heritageCount = Object.values(current.artifacts ?? {}).reduce((sum, value) => sum + value, 0)
     const bronzeWorkshop = current.buildings.find((building) => building.kind === 'bronze_workshop' && building.progress >= 100)
-    if (heritageCount > 0 && bronzeWorkshop) {
+    if (showParentPanel && heritageCount > 0 && bronzeWorkshop) {
       const p = iso(bronzeWorkshop.x, bronzeWorkshop.y)
       const labels = [
         ...(current.artifacts.liaoningDagger ? ['비파형 동검'] : []),
@@ -680,13 +739,13 @@ export default function GameView() {
       ctx.save(); ctx.fillStyle = 'rgba(17,24,18,.78)'; ctx.beginPath(); ctx.roundRect(p.x - 42, p.y - 59, 84, 14, 5); ctx.fill()
       ctx.fillStyle = '#edcf91'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`유물 ${heritageCount}점 · ${labels.slice(0,2).join(' · ')}`, p.x, p.y - 49); ctx.restore()
     }
-    if (current.regionalNetwork?.leagueEstablished) {
+    if (showParentPanel && current.regionalNetwork?.leagueEstablished) {
       const hub = current.buildings.find((building) => building.kind === 'campfire')
       if (hub) { const p = iso(hub.x, hub.y); ctx.save(); ctx.fillStyle = 'rgba(19,29,22,.8)'; ctx.beginPath(); ctx.roundRect(p.x - 34, p.y - 58, 68, 13, 5); ctx.fill(); ctx.fillStyle = '#ebd49f'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('이웃 마을 모임', p.x, p.y - 49); ctx.restore() }
     }
 
     // Incoming and departing trade caravans are visible in the isometric world.
-    for (const caravan of (current.caravans ?? []).filter((item) => item.status !== 'returned')) {
+    if (showParentPanel) for (const caravan of (current.caravans ?? []).filter((item) => item.status !== 'returned')) {
       const position = caravanPosition(current, caravan)
       const p = iso(position.x, position.y)
       const pulse = Math.sin(animationTimeRef.current / 210) * .8
@@ -705,7 +764,7 @@ export default function GameView() {
       ctx.restore()
     }
     // Completed allied trade-route waymarkers appear as small standing stones near the trade post.
-    for (const project of (current.jointProjects ?? []).filter((item) => item.completed)) {
+    if (showParentPanel) for (const project of (current.jointProjects ?? []).filter((item) => item.completed)) {
       const p = iso(project.x, project.y)
       ctx.save(); ctx.translate(p.x, p.y)
       ctx.fillStyle = 'rgba(15,22,17,.36)'; ctx.beginPath(); ctx.ellipse(0, 7, 13, 4, 0, 0, Math.PI * 2); ctx.fill()
@@ -751,19 +810,19 @@ export default function GameView() {
     if (!mapOverview && !reduceMotion) {
       const time = animationTimeRef.current
       const isWinter = current.season === '겨울'
-      const particleCount = isWinter ? 13 : 9
+      const particleCount = isWinter ? 7 : 5
       ctx.save()
       for (let i = 0; i < particleCount; i += 1) {
         const seedX = seeded(current.seed, i, 91, 701) * width
         const seedY = seeded(current.seed, i, 37, 702) * height
-        const drift = (time * (isWinter ? .010 : .016) + seedY) % (height + 36) - 18
-        const sway = Math.sin(time / (isWinter ? 1350 : 1750) + i * 1.7) * (isWinter ? 9 : 15)
+        const drift = (time * (isWinter ? .006 : .009) + seedY) % (height + 36) - 18
+        const sway = Math.sin(time / (isWinter ? 2400 : 3000) + i * 1.7) * (isWinter ? 9 : 15)
         const x = (seedX + sway + width) % width
         const y = drift
         const alpha = .12 + seeded(current.seed, i, 19, 703) * .16
         ctx.save()
         ctx.translate(x, y)
-        ctx.rotate(time / (isWinter ? 15000 : 9000) + i * 1.9)
+        ctx.rotate(time / (isWinter ? 24000 : 18000) + i * 1.9)
         if (isWinter) {
           ctx.fillStyle = `rgba(248,249,239,${alpha + .08})`
           ctx.beginPath(); ctx.arc(0, 0, 1.1 + seeded(current.seed, i, 22, 704) * 1.5, 0, Math.PI * 2); ctx.fill()
@@ -803,21 +862,22 @@ export default function GameView() {
       frame = window.requestAnimationFrame(animate)
       if (now - lastPaint < 32) return
       lastPaint = now
-      animationTimeRef.current = now
+      if (!paused && !kidPanelOpen && !mapOverview && !showParentPanel) animationTimeRef.current = now
       const latest = stateRef.current
       for (const unit of latest.units) {
         const visual = visualUnitsRef.current[unit.id] ?? (visualUnitsRef.current[unit.id] = { x: unit.x, y: unit.y })
         const dx = unit.x - visual.x
         const dy = unit.y - visual.y
-        visual.x += dx * .20
-        visual.y += dy * .20
+        if ((unit.id === 'aru' || unit.id === 'ara') && Math.abs(dx) > .01) facingRef.current[unit.id] = dx < 0 ? -1 : 1
+        visual.x += dx * .075
+        visual.y += dy * .075
         if (Math.abs(dx) < .012) visual.x = unit.x
         if (Math.abs(dy) < .012) visual.y = unit.y
       }
       // While the pad is held, continuously steer one neighboring tile at a time.
       // The simulation tick controls walking speed, so this remains gentle at all game speeds.
       const stick = stickPointerRef.current
-      if (stick && Math.hypot(stick.dx, stick.dy) > 7 && now - lastStickCommandAtRef.current > 560) {
+      if (stick && Math.hypot(stick.dx, stick.dy) > 7 && now - lastStickCommandAtRef.current > 1900) {
         lastStickCommandAtRef.current = now
         const magnitude = Math.hypot(stick.dx, stick.dy) || 1
         const nx = stick.dx / magnitude
@@ -861,13 +921,14 @@ export default function GameView() {
     }
     frame = window.requestAnimationFrame(animate)
     return () => { observer.disconnect(); window.cancelAnimationFrame(frame) }
-  }, [drawWorld])
+  }, [drawWorld, paused, kidPanelOpen, mapOverview, showParentPanel])
 
   function drawBuilding(ctx: CanvasRenderingContext2D, building: Building, title: string) {
     const current = stateRef.current
     const p = iso(building.x, building.y)
+    const buildingPerspective = worldPerspective(building.y)
     const progress = Math.max(0, Math.min(100, building.progress)) / 100
-    ctx.save(); ctx.translate(p.x, p.y)
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(buildingPerspective, buildingPerspective)
     ctx.fillStyle = 'rgba(12,21,16,.34)'; ctx.beginPath(); ctx.ellipse(0, 9, 24, 10, 0, 0, Math.PI * 2); ctx.fill()
     if (building.kind === 'campfire') {
       const phase = getDayPhase(stateRef.current.tick)
@@ -877,7 +938,7 @@ export default function GameView() {
       ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, -2, phase === '밤' ? 58 : 39, 0, Math.PI * 2); ctx.fill()
       const campfireArt = worldArtRef.current.campfire
       if (campfireArt?.complete && campfireArt.naturalWidth > 0) {
-        ctx.drawImage(campfireArt, -29, -39, 58, 48)
+        ctx.drawImage(campfireArt, -39, -53, 78, 65)
       } else {
         ctx.fillStyle = '#6d6652'; ctx.beginPath(); ctx.ellipse(0, 4, 14, 7, 0, 0, Math.PI * 2); ctx.fill()
         ctx.strokeStyle = '#6c4930'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-11,4); ctx.lineTo(10,0); ctx.moveTo(-8,-1); ctx.lineTo(9,6); ctx.stroke()
@@ -971,7 +1032,7 @@ export default function GameView() {
       const isWorkshop = building.kind === 'bronze_workshop'
       const hutArt = building.kind === 'hut' ? worldArtRef.current.hut : undefined
       if (hutArt?.complete && hutArt.naturalWidth > 0) {
-        ctx.drawImage(hutArt, -35, -59, 70, 65)
+        ctx.drawImage(hutArt, -52, -93, 104, 98)
       } else {
         const roof = isWorkshop ? '#956548' : '#816044'
         ctx.fillStyle = '#8b6847'; ctx.beginPath(); ctx.moveTo(-22,2); ctx.lineTo(0,-11); ctx.lineTo(22,2); ctx.lineTo(0,14); ctx.closePath(); ctx.fill()
@@ -987,30 +1048,38 @@ export default function GameView() {
         ctx.fillStyle='#9a5545'; ctx.beginPath(); ctx.moveTo(16,-42); ctx.lineTo(29,-38); ctx.lineTo(16,-32); ctx.closePath(); ctx.fill()
       }
     }
-    if (building.progress < 100) {
-      ctx.fillStyle = 'rgba(14,20,16,.78)'; ctx.fillRect(-19, -39, 38, 5)
-      ctx.fillStyle = '#e7b66e'; ctx.fillRect(-18, -38, 36 * progress, 3)
-      ctx.fillStyle = '#f8edd8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(building.progress)}%`,0,-43)
-      // Construction stakes and scattered material make unfinished sites readable.
-      ctx.strokeStyle = '#8f7048'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-21,5); ctx.lineTo(-18,-4); ctx.moveTo(20,5); ctx.lineTo(17,-4); ctx.stroke()
-    } else {
-      ctx.fillStyle = 'rgba(16,24,18,.76)'; ctx.beginPath(); ctx.roundRect(-26,-42,52,12,5); ctx.fill()
-      ctx.fillStyle='#f1e5cc'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center'; ctx.fillText(title,0,-33)
+    if (showParentPanel) {
+      if (building.progress < 100) {
+        ctx.fillStyle = 'rgba(14,20,16,.78)'; ctx.fillRect(-19, -39, 38, 5)
+        ctx.fillStyle = '#e7b66e'; ctx.fillRect(-18, -38, 36 * progress, 3)
+        ctx.fillStyle = '#f8edd8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(building.progress)}%`,0,-43)
+        ctx.strokeStyle = '#8f7048'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-21,5); ctx.lineTo(-18,-4); ctx.moveTo(20,5); ctx.lineTo(17,-4); ctx.stroke()
+      } else {
+        ctx.fillStyle = 'rgba(16,24,18,.76)'; ctx.beginPath(); ctx.roundRect(-26,-42,52,12,5); ctx.fill()
+        ctx.fillStyle='#f1e5cc'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center'; ctx.fillText(title,0,-33)
+      }
     }
     ctx.restore()
   }
 
   function drawUnit(ctx: CanvasRenderingContext2D, unit: Unit, selected: boolean) {
     const visual = visualUnitsRef.current[unit.id] ?? unit
-    const p = iso(visual.x, visual.y)
     const moving = Math.abs(unit.x - visual.x) + Math.abs(unit.y - visual.y) > .035 || unit.path.length > 0
-    const bob = moving ? Math.sin(animationTimeRef.current / 75 + (unit.id === 'ara' ? 1 : 0)) * 1.8 : Math.sin(animationTimeRef.current / 680 + unit.x) * .55
+    // When the siblings are resting, a subtle lateral spacing keeps their large sprites
+    // from merging into one silhouette; it disappears while they walk together.
+    const pairOffset = !moving ? (unit.id === 'aru' ? -.22 : unit.id === 'ara' ? .22 : 0) : 0
+    const p = iso(visual.x + pairOffset, visual.y)
+    const bob = moving ? Math.sin(animationTimeRef.current / 520 + (unit.id === 'ara' ? 1 : 0)) * .24 : Math.sin(animationTimeRef.current / 2800 + unit.x) * .07
     ctx.save(); ctx.translate(p.x, p.y + bob)
+    const depthScale = worldPerspective(visual.y)
+    const facing = unit.id === 'aru' || unit.id === 'ara' ? (facingRef.current[unit.id] ?? 1) : 1
+    ctx.scale(facing * depthScale, depthScale)
     if (unit.id !== 'aru' && unit.id !== 'ara' && (unit.ageDays ?? 420) < 48) ctx.scale((unit.ageDays ?? 420) < 24 ? .72 : .86, (unit.ageDays ?? 420) < 24 ? .72 : .86)
-    ctx.fillStyle = 'rgba(12,22,17,.48)'; ctx.beginPath(); ctx.ellipse(0, 8, unit.id === 'player' ? 10 : 17, 5.5, 0, 0, Math.PI * 2); ctx.fill()
-    if (selected) {
-      ctx.strokeStyle = 'rgba(255,220,157,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 4, 24, 10, 0, 0, Math.PI * 2); ctx.stroke()
-      ctx.strokeStyle = 'rgba(255,220,157,.2)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(0, 4, 27, 12, 0, 0, Math.PI * 2); ctx.stroke()
+    const contactShadow = ctx.createRadialGradient(0, 6, 2, 0, 7, 28)
+    contactShadow.addColorStop(0, 'rgba(12,22,17,.30)'); contactShadow.addColorStop(1, 'rgba(12,22,17,0)')
+    ctx.fillStyle = contactShadow; ctx.beginPath(); ctx.ellipse(0, 7, unit.id === 'aru' || unit.id === 'ara' ? 25 : 20, 9, 0, 0, Math.PI * 2); ctx.fill()
+    if (selected && showParentPanel) {
+      ctx.strokeStyle = 'rgba(255,220,157,.62)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 4, 23, 8, 0, 0, Math.PI * 2); ctx.stroke()
     }
     let labelY = -67
     let bubbleY = -88
@@ -1019,9 +1088,9 @@ export default function GameView() {
       // Both siblings share one pose-selection and rendering pipeline. Ara's
       // pose files can be added later without changing the renderer.
       const idlePoses = ['idle', 'look-left', 'idle', 'look-right', 'idle']
-      const idlePose = idlePoses[Math.floor(animationTimeRef.current / 1900) % idlePoses.length]
+      const idlePose = idlePoses[Math.floor(animationTimeRef.current / 11200) % idlePoses.length]
       const spriteKey = moving
-        ? (Math.floor(animationTimeRef.current / 180) % 2 === 0 ? 'walk-a' : 'walk-b')
+        ? (Math.floor(animationTimeRef.current / 700) % 2 === 0 ? 'walk-a' : 'walk-b')
         : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
           ? 'wave'
           : unit.order === 'sleep' || unit.companionTask === 'hearth_chat'
@@ -1034,7 +1103,7 @@ export default function GameView() {
       const spriteSet = companionSpritesRef.current[unit.id]
       const sprite = spriteSet[spriteKey] ?? spriteSet.idle
       if (sprite?.complete && sprite.naturalWidth > 0) {
-        const h = spriteKey === 'sit' || spriteKey === 'inspect' ? 76 : selected ? 96 : 90
+        const h = spriteKey === 'sit' ? 150 : spriteKey === 'inspect' ? 158 : selected ? 180 : 174
         const w = h * sprite.naturalWidth / sprite.naturalHeight
         ctx.save()
         ctx.shadowColor = 'rgba(8,15,10,.42)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4
@@ -1082,11 +1151,11 @@ export default function GameView() {
     }
     // Keep the play view visually quiet: nameplates appear on the selected friend;
     // parents can still see every name while using the management panel.
-    if (selected || showParentPanel) {
+    if (showParentPanel) {
       ctx.fillStyle = 'rgba(49,56,38,.82)'; ctx.beginPath(); ctx.roundRect(-23, labelY, 46, 13, 5); ctx.fill()
       ctx.fillStyle = '#fff2d8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(unit.name, 0, labelY + 9)
     }
-    if (unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
+    if ((showParentPanel || selected) && unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
       const bubbleText = unit.ambientText.length > 19 ? `${unit.ambientText.slice(0, 18)}…` : unit.ambientText
       ctx.font = '7px sans-serif'
       const bubbleWidth = Math.min(112, Math.max(54, ctx.measureText(bubbleText).width + 14))
@@ -1095,7 +1164,7 @@ export default function GameView() {
       ctx.beginPath(); ctx.moveTo(-3, bubbleY + 16); ctx.lineTo(1, bubbleY + 20); ctx.lineTo(4, bubbleY + 16); ctx.closePath(); ctx.fill(); ctx.stroke()
       ctx.fillStyle = '#514534'; ctx.textAlign = 'center'; ctx.fillText(bubbleText, 0, bubbleY + 11)
     }
-    if (unit.order !== 'idle' || unit.companionTask) {
+    if (showParentPanel && (unit.order !== 'idle' || unit.companionTask)) {
       ctx.fillStyle = unit.order === 'hunt' ? '#e2a96d' : unit.order === 'build' ? '#d6be85' : '#b9d08d'
       ctx.beginPath(); ctx.arc(20, statusY, 4.3, 0, Math.PI * 2); ctx.fill()
       ctx.fillStyle = '#263328'; ctx.font = 'bold 6px sans-serif'; ctx.fillText(unit.companionTask === 'garden_care' ? '✿' : unit.companionTask === 'nature_walk' ? '⌁' : unit.companionTask === 'festival_prep' ? '♫' : unit.companionTask === 'hearth_chat' ? '♡' : unit.order === 'hunt' ? '♡' : unit.order === 'build' ? '⌂' : unit.order === 'social' ? '♡' : unit.order === 'sleep' ? 'z' : '·', 20, statusY + 2)
@@ -1123,7 +1192,7 @@ export default function GameView() {
     const [a, b] = [...pointers.values()]
     const start = pinchStartRef.current
     if (start.distance <= 0) return
-    const nextZoom = Math.max(.82, Math.min(1.72, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
+    const nextZoom = Math.max(.90, Math.min(1.18, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
     cameraZoomRef.current = nextZoom
     setCameraZoom(nextZoom)
     suppressCanvasTapUntilRef.current = Date.now() + 500
@@ -1170,6 +1239,20 @@ export default function GameView() {
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Ignore a lost pointer capture. */ }
   }
 
+  function selectPlayCompanion(id: 'aru' | 'ara') {
+    pendingAnimalObservationRef.current = null
+    setGame((prev) => ({
+      ...prev,
+      selectedUnit: id,
+      calmScene: true,
+      autoWork: false,
+      companionAutonomy: false,
+      units: prev.units.map((unit) => (unit.id === 'aru' || unit.id === 'ara')
+        ? { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }
+        : unit.id === 'player' ? { ...unit, path: [], targetId: null, order: 'idle' as const, companionTask: undefined, companionTaskTarget: undefined } : unit),
+    }))
+  }
+
   function handleCanvasClick(event: ReactMouseEvent<HTMLCanvasElement>) {
     if (Date.now() < suppressCanvasTapUntilRef.current) return
     const rect = event.currentTarget.getBoundingClientRect()
@@ -1186,13 +1269,14 @@ export default function GameView() {
     const current = stateRef.current
     setKidPanelOpen(false)
     if (mapOverview) setMapOverview(false)
-    const clickedUnit = [...current.units].reverse().find((unit) => {
+    const clickableUnits = showParentPanel ? current.units : current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+    const clickedUnit = [...clickableUnits].reverse().find((unit) => {
       const visual = visualUnitsRef.current[unit.id] ?? unit
       const p = iso(visual.x, visual.y)
       if (unit.id === 'aru' || unit.id === 'ara') {
         // Full-body Aru has a taller touch target than the existing Ara portrait.
-        const topReach = unit.id === 'aru' ? 104 : 54
-        return Math.abs(p.x - wx) <= (unit.id === 'aru' ? 34 : 27) && wy >= p.y - topReach && wy <= p.y + 13
+        const topReach = 164
+        return Math.abs(p.x - wx) <= 42 && wy >= p.y - topReach && wy <= p.y + 18
       }
       return Math.hypot(p.x - wx, p.y - wy) < 22
     })
@@ -1200,7 +1284,7 @@ export default function GameView() {
       pendingAnimalObservationRef.current = null
       setMapOverview(false)
       setKidPanelOpen(false)
-      setGame((prev) => ({ ...prev, selectedUnit: clickedUnit.id }))
+      showParentPanel ? setGame((prev) => ({ ...prev, selectedUnit: clickedUnit.id })) : selectPlayCompanion(clickedUnit.id as 'aru' | 'ara')
       setToast(`${clickedUnit.name} 선택됨 · ${clickedUnit.order === 'idle' ? '대기 중' : clickedUnit.order === 'hunt' ? '동물 친구 구경 중' : clickedUnit.order === 'build' ? '건설 중' : '작업 중'}`)
       return
     }
@@ -1210,14 +1294,14 @@ export default function GameView() {
       return Math.hypot(animalPoint.x - wx, animalPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')
-      ? Array.from({ length: 9 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 12)
+      ? Array.from({ length: 1 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 12)
       : undefined
     const currentPhase = getDayPhase(current.tick)
     const clickedBird = !clickedAnimal && !clickedButterfly && (currentPhase === '아침' || currentPhase === '낮')
-      ? Array.from({ length: 4 }, (_, index) => ambientBirdPosition(current.seed, index, animationTimeRef.current)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
+      ? Array.from({ length: 1 }, (_, index) => ambientBirdPosition(current.seed, index, animationTimeRef.current)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
       : undefined
     const clickedFirefly = !clickedAnimal && !clickedButterfly && !clickedBird && (current.season === '여름' || current.season === '가을') && (currentPhase === '저녁' || currentPhase === '밤')
-      ? Array.from({ length: 16 }, (_, index) => ambientFireflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientFirefly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
+      ? Array.from({ length: 1 }, (_, index) => ambientFireflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientFirefly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
       : undefined
     const clickedGarden = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
       ? [...current.gardens].reverse().find((garden) => (garden.kind === 'wildflower' || garden.kind === 'herb') && Math.hypot(iso(garden.x, garden.y).x - wx, iso(garden.x, garden.y).y - wy) < 17)
@@ -1277,8 +1361,15 @@ export default function GameView() {
       if (node.amount <= 0) return false
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') return false
       if (node.kind === 'iron' && current.era !== '초기 철기') return false
-      const p = iso(node.x, node.y); return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 18 : 14)
+      const p = iso(node.x, node.y); return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : node.kind === 'deer' ? 28 : 20)
     })
+    if (clickedNode && !showParentPanel) {
+      pendingAnimalObservationRef.current = null
+      setSelectedNode(null)
+      const objectLabel = clickedNode.kind === 'tree' ? '나무 그늘' : clickedNode.kind === 'berry' ? '열매 덤불' : clickedNode.kind === 'deer' ? '사슴' : '작은 자연물'
+      setToast(`${objectLabel}을 가까이서 살펴봐요.`)
+      return
+    }
     if (clickedNode) {
       pendingAnimalObservationRef.current = null
       setSelectedNode(clickedNode.id)
@@ -1330,32 +1421,22 @@ export default function GameView() {
   }
 
 
-  function openSeasonFestival() {
-    const relaxed = game.creativeMode ? game : { ...game, creativeMode: true }
-    if (!canHoldSeasonalFestival(relaxed)) { setToast('다음 작은 축제는 며칠 뒤에 열 수 있어요.'); return }
-    const next = holdSeasonalFestival(relaxed)
-    setGame({ ...next, creativeMode: game.creativeMode })
-    setKidPanelOpen(false)
-    setToast(next.log[0] ?? '마을에 축제가 시작됐어요!')
-  }
-
   function sendFriendsForWalk() {
-    if (!canStartCompanionNatureWalk(game)) { setToast('아루와 아라가 잠깐 쉬고 있어요. 조금 뒤에 다시 불러 주세요.'); return }
-    const next = startCompanionNatureWalk(game)
-    setGame(next)
+    setGame((prev) => ({
+      ...prev,
+      calmScene: true,
+      autoWork: false,
+      companionAutonomy: false,
+      units: prev.units.map((unit) => (unit.id === 'aru' || unit.id === 'ara')
+        ? { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }
+        : unit.id === 'player'
+          ? { ...unit, path: [], targetId: null, order: 'idle' as const, companionTask: undefined, companionTaskTarget: undefined }
+          : unit),
+    }))
     setKidPanelOpen(false)
-    setToast('아루와 아라가 함께 숲길 산책을 떠났어요!')
+    setToast('한 친구를 움직이면 다른 친구가 천천히 뒤따라와요.')
   }
 
-  function askFriendToCareGarden() {
-    if (!game.gardens.length) { setKidTab('decorate'); setKidPanelOpen(true); setToast('먼저 작은 꽃밭을 만들어 주세요!'); return }
-    const friend = (['ara', 'aru'] as const).find((id) => canCompanionCareGarden(game, id))
-    if (!friend) { setToast('아루와 아라가 다른 일을 마치면 정원을 돌볼게요.'); return }
-    const next = assignCompanionGardenCare(game, friend)
-    setGame(next)
-    setKidPanelOpen(false)
-    setToast(`${friend === 'ara' ? '아라' : '아루'}가 꽃과 풀을 살피러 갔어요.`)
-  }
 
   function openKidTab(tab: 'friends' | 'decorate' | 'discover') {
     if (kidPanelOpen && kidTab === tab) {
@@ -1411,7 +1492,7 @@ export default function GameView() {
         <div className="game-title-block"><span className="game-eyebrow">서두르지 않아도 되는 곳</span><strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong><span>{game.season} · {getDayPhase(game.tick)}</span></div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
-      <div className="resource-bar">
+      {showParentPanel && <div className="resource-bar">
         <ResourceChip icon="🍎" label="식량" value={Math.floor(game.stock.food)}/>
         <ResourceChip icon="🪵" label="나무" value={game.stock.wood}/>
         <ResourceChip icon="🪨" label="돌" value={game.stock.stone}/>
@@ -1424,7 +1505,7 @@ export default function GameView() {
         {game.stock.ironTools > 0 && <ResourceChip icon="⚒️" label="철제 도구" value={game.stock.ironTools}/>}
         {game.era !== '신석기 정착기' && <><ResourceChip icon="🟠" label="구리" value={game.stock.copper}/><ResourceChip icon="⚪" label="주석" value={game.stock.tin}/></>} 
         {game.era === '초기 철기' && <ResourceChip icon="⛓️" label="철" value={game.stock.iron}/>} 
-      </div>
+      </div>}
       <aside className={`game-sidebar ${showParentPanel ? 'parent-panel-open' : 'parent-panel-hidden'}`}>
         <div className="game-side-heading"><div><span>우리의 작은 마을</span><strong><Users size={14}/> 주민 {game.units.length}/{populationCapacity(game)}명</strong></div><span className="health-pill">모두의 기분 {getCommunityMood(game.units)}%</span></div>
         <div className="settlement-card">
@@ -1604,9 +1685,8 @@ export default function GameView() {
           {game.regionalNetwork.leagueEstablished && <small className="caravan-status">이웃 마을 모임 {game.regionalNetwork.councilCount}회 · 함께 축제와 산책길을 준비합니다.</small>}
           {!game.regionalNetwork.leagueEstablished && <small>가까운 이웃 마을 두 곳과 친해지면 작은 모임을 열 수 있습니다.</small>}
         </div>
-        <div className="auto-work-row"><span><Sparkles size={13}/> 마을 친구들이 알아서 돕기</span><button type="button" className={game.autoWork ? 'switch on' : 'switch'} onClick={() => setGame((prev) => ({ ...prev, autoWork: !prev.autoWork }))}>{game.autoWork ? '켜짐' : '꺼짐'}</button></div>
-        <div className="auto-work-row"><span><Heart size={13}/> 아루·아라의 자율 일상</span><button type="button" className={game.companionAutonomy !== false ? 'switch on' : 'switch'} aria-pressed={game.companionAutonomy !== false} onClick={() => setGame((prev) => ({ ...prev, companionAutonomy: prev.companionAutonomy === false }))}>{game.companionAutonomy !== false ? '켜짐' : '꺼짐'}</button></div>
-        <small className="companion-autonomy-note">켜 두면 아루와 아라가 아침에는 정원과 숲을 살피고, 저녁에는 모닥불 곁에서 이야기를 나눕니다. 플레이어의 직접 명령이 항상 우선합니다.</small>
+        <div className="auto-work-row"><span><Heart size={13}/> 마을 친구들의 자유로운 일상</span><button type="button" className={game.calmScene === false ? 'switch on' : 'switch'} aria-pressed={game.calmScene === false} onClick={() => setGame((prev) => { const enable = prev.calmScene !== false; return { ...prev, calmScene: !enable, autoWork: enable, companionAutonomy: enable, units: enable ? prev.units : prev.units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined })) } })}>{game.calmScene === false ? '켜짐' : '차분하게'}</button></div>
+        <small className="companion-autonomy-note">차분한 모드에서는 선택한 친구와 동료 한 명만 함께 움직입니다. 켜면 주민들의 자율 작업과 일상 이동이 다시 시작됩니다.</small>
         <div className="build-heading"><strong><Hammer size={14}/> 마을 꾸미기</strong><span>집과 정자, 꽃밭을 지어 보세요</span></div>
         <button type="button" className={`creative-mode-toggle ${game.creativeMode ? 'active' : ''}`} aria-pressed={Boolean(game.creativeMode)} onClick={() => setGame((prev) => setCreativeMode(prev, !prev.creativeMode))}><span>{game.creativeMode ? '🌼 편안한 꾸미기 모드 켜짐' : '🧺 편안한 꾸미기 모드'}</span><small>{game.creativeMode ? '건축 재료 없이 자유롭게 지어요 · 시대 조건은 유지' : '켜면 건축 재료를 사용하지 않고 자유롭게 꾸밀 수 있어요'}</small></button>
         <div className="build-list">
@@ -1637,16 +1717,15 @@ export default function GameView() {
                 const friend = game.units.find((unit) => unit.id === id)
                 if (!friend) return null
                 const status = friend.companionTask === 'nature_walk' ? '숲길을 걷는 중' : friend.companionTask === 'garden_care' ? '정원을 돌보는 중' : friend.companionTask === 'festival_prep' ? '모임을 준비하는 중' : friend.companionTask === 'hearth_chat' ? '모닥불 곁에서 쉬는 중' : '함께 둘러볼 수 있어요'
-                return <button type="button" key={id} className={`kid-friend-card ${game.selectedUnit === id ? 'selected' : ''}`} onClick={() => { setMapOverview(false); setKidPanelOpen(false); setGame((prev) => ({ ...prev, selectedUnit: id })); setToast(`${friend.name}와 함께 마을을 둘러봐요!`) }}>
+                return <button type="button" key={id} className={`kid-friend-card ${game.selectedUnit === id ? 'selected' : ''}`} onClick={() => { setMapOverview(false); setKidPanelOpen(false); selectPlayCompanion(id); setToast(`${friend.name}와 함께 마을을 둘러봐요!`) }}>
                   <img src={`/characters/${id}/expressions/soft-smile.webp`} alt={friend.name}/>
                   <span><strong>{friend.name}</strong><small>{status}</small></span>
                 </button>
               })}
             </div>
-            <div className="kid-action-row kid-action-trio">
+            <div className="kid-action-row">
               <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}><Compass size={16}/> 함께 산책</button>
               <button type="button" className="kid-action" disabled={!canStartCompanionHearthRest(game)} onClick={() => { const next = startCompanionHearthRest(game); setGame(next); setKidPanelOpen(false); setToast('모닥불 곁에서 잠시 쉬어요.') }}><Heart size={16}/> 모닥불 휴식</button>
-              <button type="button" className="kid-action" onClick={askFriendToCareGarden}><Flower2 size={16}/> 정원 돌보기</button>
             </div>
           </>}
           {kidTab === 'decorate' && <>
@@ -1663,10 +1742,7 @@ export default function GameView() {
           {kidTab === 'discover' && <>
             <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>기록을 채우지 않아도 괜찮아요. 천천히 구경해요.</span></div>
             <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>우리 주변에서 만난 자연 친구들</strong></div>
-            <div className="kid-action-row">
-              <button type="button" className="kid-action primary" onClick={sendFriendsForWalk}><Compass size={16}/> 숲길 산책하기</button>
-              <button type="button" className="kid-action" onClick={openSeasonFestival}><Sparkles size={16}/> 계절 모임</button>
-            </div>
+            <div className="kid-discovery-summary"><span><Heart size={18}/></span><strong>오늘은 천천히 둘러봐도 좋아요.</strong></div>
             {game.natureDiscoveries.length > 0 && <div className="kid-discovery-list">{game.natureDiscoveries.slice(-4).map((item) => { const entry = NATURE_GUIDE.find((guide) => guide.species === item.species); return <span key={item.species}>{entry?.icon} {entry?.label}</span> })}</div>}
             {(game.companionActivities ?? []).length > 0 && <div className="kid-memory-list"><strong>함께한 작은 순간</strong>{game.companionActivities.slice(-2).reverse().map((item) => <p key={item.id}>{item.title} <span>· {item.characterName}</span></p>)}</div>}
           </>}
@@ -1679,7 +1755,7 @@ export default function GameView() {
         {kidPanelOpen && <div className="kid-toast" role="status">{toast}</div>}
       </section>}
       {showParentPanel && <div className="parent-panel-hint"><button type="button" onClick={() => setShowParentPanel(false)}>아이 놀이 화면으로 돌아가기</button><button type="button" onClick={() => setSpeed((value) => value === 0.5 ? 1 : value === 1 ? 2 : 0.5)}>속도 {speed}×</button><button type="button" onClick={startFreshGame}><RotateCcw size={13}/> 새 마을</button>{hasBackup && <button type="button" onClick={restorePreviousGame}>이전 마을 복원</button>}<span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '자동 저장됨' : '저장 공간 확인 필요'}</span></div>}
-      <div className="game-hint"><MapPin size={12}/>{toast}<span> · 친구를 선택하고 나무·열매를 눌러 함께 마을을 가꿔요</span></div>
+      {showParentPanel && <div className="game-hint"><MapPin size={12}/>{toast}<span> · 부모 관리 화면</span></div>}
       {buildMode && <button className="cancel-build" type="button" onClick={() => { setBuildMode(null); setToast('건설을 취소했습니다.') }}>건설 취소</button>}
       {selectedTarget && <div className="target-card"><strong>{resourceMeta[selectedTarget.kind].icon} {resourceMeta[selectedTarget.kind].label}</strong><span>남은 양 {selectedTarget.amount}</span><button type="button" onClick={() => setSelectedNode(null)}>×</button></div>}
     </section>

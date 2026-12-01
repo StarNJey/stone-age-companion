@@ -994,3 +994,46 @@
   .kid-decor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kid-decor-grid button { min-height: 59px; }
 }
+
+
+/* Prototype 24 — close character-led life-sim presentation. */
+@media (max-width: 760px) {
+  .game-view { inset: 65px 0 0; }
+  .game-canvas { width: 100%; height: 100%; }
+}
+.game-topline { right: 14px; }
+.game-title-block { padding: 7px 10px; border-radius: 14px; background: rgba(46,65,46,.34); backdrop-filter: blur(8px); }
+.game-title-block strong { font-size: 17px; letter-spacing: -.025em; }
+.game-eyebrow { font-size: 8px; opacity: .82; }
+.day-phase-pill { border-color: rgba(248,232,198,.18); background: rgba(40,58,43,.34); }
+.resource-bar { display: none !important; }
+.game-hint { display: none !important; }
+.kid-tabs { background: rgba(65,58,43,.57); border-color: rgba(245,227,190,.25); box-shadow: 0 6px 20px rgba(25,35,24,.16); }
+.kid-tabs button { min-height: 38px; }
+.kid-tabs button strong { font-size: 9px; }
+.move-stick { opacity: .68; transform: scale(.88); transform-origin: bottom left; }
+@media (max-width: 760px) {
+  .move-stick { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .kid-hub { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .game-controls button { width: 32px; height: 32px; }
+}
+
+
+/* Prototype 24.1 — closer character framing, quieter 2.5D scene. */
+.game-canvas { touch-action: none; }
+@media (max-width: 760px) {
+  .game-view { inset: 65px 0 0; }
+  .game-canvas { width: 100%; height: 100%; }
+  .game-topline { top: 7px; left: 10px; right: 10px; }
+  .game-title-block { padding: 5px 8px; gap: 2px; }
+  .game-title-block strong { font-size: 15px; }
+  .game-controls button { width: 30px; height: 30px; }
+  .kid-hub { width: calc(100% - 20px); bottom: max(6px, env(safe-area-inset-bottom)); }
+  .kid-tabs { padding: 2px; background: rgba(49,61,43,.42); backdrop-filter: blur(5px); }
+  .kid-tabs button { min-height: 34px; background: transparent; }
+  .kid-tabs button strong { font-size: 8px; }
+  .kid-panel { max-height: min(25dvh, 190px); padding: 8px 9px; }
+  .move-stick { bottom: calc(55px + env(safe-area-inset-bottom)); opacity: .54; transform: scale(.78); }
+}
+.game-title-block { backdrop-filter: blur(7px); }
+.kid-toast { display: none; }

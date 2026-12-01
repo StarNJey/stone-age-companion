@@ -101,7 +101,9 @@ export type GameState = {
   autoWork: boolean
   /** Optional relaxed sandbox: building materials are not consumed. */
   creativeMode?: boolean
-  /** Enables autonomous, peaceful daily activities for Aru and Ara. */
+  /** Keeps the child-facing village calm: companions follow the selected character and residents do not roam independently. */
+  calmScene?: boolean
+  /** Enables autonomous, peaceful daily activities for Aru and Ara when calmScene is disabled. */
   companionAutonomy?: boolean
 }
 
@@ -258,9 +260,10 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     tick: 0,
     log: ['강가의 작은 야영지에서 새로운 삶이 시작됐습니다.', '아루와 아라에게 일을 맡기고 첫 움집을 지어 보세요.'],
     selectedUnit: 'aru',
-    autoWork: true,
+    autoWork: false,
     creativeMode: false,
-    companionAutonomy: true
+    companionAutonomy: false,
+    calmScene: true
   }
 }
 
@@ -309,7 +312,11 @@ export function loadGame(): GameState {
       expeditions: Array.isArray(savedPeninsula?.expeditions) ? savedPeninsula.expeditions : [],
     }
     const nodes = parsed.nodes.map((item) => ({ ...item, territoryId: item.territoryId ?? territoryForPoint(item.x, item.y) }))
-    return assignHouseholdHomes({ ...parsed, version: 16, seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: parsed.companionAutonomy ?? true, gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    const calmScene = parsed.calmScene ?? true
+    const loadedUnits = calmScene
+      ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
+      : units
+    return assignHouseholdHomes({ ...parsed, version: 16, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -1217,7 +1224,7 @@ function wakeResidents(state: GameState): GameState {
 }
 
 function assignAutonomousOrders(state: GameState): GameState {
-  if (!state.autoWork || getDayPhase(state.tick) === '저녁' || getDayPhase(state.tick) === '밤') return state
+  if (state.calmScene || !state.autoWork || getDayPhase(state.tick) === '저녁' || getDayPhase(state.tick) === '밤') return state
   let next = state
   for (const unit of next.units.filter((item) => item.autonomous && !item.companionTask && item.order === 'idle' && item.role !== 'guard' && (item.ageDays ?? 420) >= 48)) {
     // Builders seek unfinished structures before gathering. Craftsmen prioritize metal and clay resources.
@@ -1777,6 +1784,8 @@ export function tickGame(state: GameState, speed = 1): GameState {
     const selectedBeforeStep = next.units.find((unit) => unit.id === next.selectedUnit)
     const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
     next.units = next.units.map((unit) => {
+      if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
       if (unit.path.length) {
         const [point, ...rest] = unit.path
         return { ...unit, x: point.x, y: point.y, path: rest, order: (rest.length === 0 && unit.order === 'move' ? 'idle' : unit.order) as Unit['order'] }
@@ -1851,13 +1860,13 @@ export function tickGame(state: GameState, speed = 1): GameState {
     }
     const ticksPerDay = TICKS_PER_DAY
     const tickInDay = next.tick % ticksPerDay
-    if (tickInDay === 8) next = scheduleCompanionMorning(next)
-    if (tickInDay === 28) {
+    if (!next.calmScene && tickInDay === 8) next = scheduleCompanionMorning(next)
+    if (!next.calmScene && tickInDay === 28) {
       next = scheduleCompanionEveningChat(next)
       next = sendResidentsToBuilding(next, 'social')
       next = addLog(next, '해가 기울자 주민들이 모닥불 곁에 모여 하루의 일을 나눕니다.')
     }
-    if (tickInDay === 32) {
+    if (!next.calmScene && tickInDay === 32) {
       const gathered = next.units.filter((unit) => unit.autonomous && unit.order === 'social' && unit.path.length === 0)
       if (gathered.length >= 2) {
         const names = gathered.length === 2 ? `${gathered[0].name}와 ${gathered[1].name}` : gathered.map((unit) => unit.name).join(', ')
@@ -1866,7 +1875,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
         next = addLog(next, `${names}가 모닥불 곁에서 이야기를 나누었습니다. 서로에 대한 신뢰가 조금씩 쌓입니다.`)
       }
     }
-    if (tickInDay === 35) {
+    if (!next.calmScene && tickInDay === 35) {
       next = sendResidentsToBuilding(next, 'sleep')
       next = addLog(next, '밤이 깊어집니다. 주민들이 움집으로 돌아가 잠자리에 듭니다.')
     }

@@ -129,7 +129,7 @@ type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: 'deer' | 'rabbit' | 'squirrel' | 'bird' | 'butterfly' | 'firefly' | 'fish' | 'wildflower' | 'herb'; target: Point; expiresAt: number; alreadyKnown: boolean }
 type AmbientBird = { tile: Point; screen: Point; phase: number }
 type AmbientFirefly = { tile: Point; screen: Point; phase: number }
-type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower'
+type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower' | 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms'
 
 function ambientButterflyPosition(seed: number, index: number, time: number): AmbientButterfly | null {
   const tx = 2 + Math.floor(seeded(seed, index * 7 + 2, index * 11 + 3, 233) * (MAP_W - 4))
@@ -296,6 +296,9 @@ export default function GameView() {
       bird: '/art/creatures/bird.webp', butterfly: '/art/creatures/butterfly.webp', firefly: '/art/creatures/firefly.webp',
       tree: '/art/environment/tree.webp', rock: '/art/environment/rock.webp', hut: '/art/environment/hut.webp',
       campfire: '/art/environment/campfire.webp', flower: '/art/environment/flower.webp',
+      shrub: '/art/environment/props/shrub.webp', fern: '/art/environment/props/fern.webp',
+      stump: '/art/environment/props/stump.webp', 'fallen-log': '/art/environment/props/fallen-log.webp',
+      mushrooms: '/art/environment/props/mushrooms.webp',
     }
     for (const [name, path] of Object.entries(optionalArtPaths) as Array<[WorldArtName, string]>) {
       const image = new Image()
@@ -707,6 +710,59 @@ export default function GameView() {
       ? current.units.slice().sort((a, b) => a.y - b.y)
       : current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
     const depthItems: Array<{ depth: number; order: number; draw: () => void }> = []
+
+    // Decorative forest props are generated from the world seed, not saved as
+    // game objects. They only occupy empty natural tiles and never block movement.
+    const scenicProps: Array<{ x: number; y: number; kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' }> = []
+    for (let y = 1; y < MAP_H - 1; y += 1) {
+      for (let x = 1; x < MAP_W - 1; x += 1) {
+        const key = `${x},${y}`
+        if (occupiedTiles.has(key)) continue
+        if (scenicTreePoints.some((tree) => Math.abs(tree.x - x) <= .8 && Math.abs(tree.y - y) <= .8)) continue
+        if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue
+        const terrain = terrainAt(x, y, current.seed)
+        const roll = seeded(current.seed, x, y, 3301)
+        let kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | undefined
+        if (terrain === 'forest') {
+          if (roll < .11) kind = 'fern'
+          else if (roll < .19) kind = 'shrub'
+          else if (roll < .24) kind = 'mushrooms'
+          else if (roll < .27) kind = 'stump'
+        } else if (terrain === 'meadow') {
+          if (roll < .075) kind = 'shrub'
+          else if (roll < .13) kind = 'mushrooms'
+          else if (roll < .17) kind = 'fern'
+        } else if (terrain === 'grass') {
+          if (roll < .055) kind = 'shrub'
+          else if (roll < .09) kind = 'fern'
+        } else if (terrain === 'shore') {
+          const nearWater = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
+            .some(([nx, ny]) => terrainAt(nx, ny, current.seed) === 'water')
+          if (nearWater && roll < .12) kind = 'fallen-log'
+          else if (nearWater && roll < .17) kind = 'stump'
+        }
+        if (kind) scenicProps.push({ x, y, kind })
+      }
+    }
+    for (const prop of scenicProps) {
+      depthItems.push({ depth: prop.y, order: 1, draw: () => {
+        const art = worldArtRef.current[prop.kind]
+        if (!art?.complete || art.naturalWidth <= 0) return
+        const p = iso(prop.x, prop.y)
+        const baseHeight = prop.kind === 'fern' ? 55 : prop.kind === 'shrub' ? 48 : prop.kind === 'stump' ? 43 : prop.kind === 'fallen-log' ? 32 : 34
+        const height = baseHeight * (.88 + seeded(current.seed, prop.x, prop.y, 3302) * .22)
+        const width = height * art.naturalWidth / art.naturalHeight
+        ctx.save()
+        ctx.translate(p.x + (seeded(current.seed, prop.x, prop.y, 3303) - .5) * 5, p.y + 3)
+        const perspective = worldPerspective(prop.y)
+        ctx.scale(perspective, perspective)
+        ctx.fillStyle = 'rgba(18,28,19,.22)'
+        ctx.beginPath(); ctx.ellipse(0, 4, Math.max(8, width * .28), 4.2, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = .96
+        ctx.drawImage(art, -width / 2, -height + 4, width, height)
+        ctx.restore()
+      } })
+    }
 
     for (const building of current.buildings) {
       depthItems.push({ depth: building.y, order: 0, draw: () => {

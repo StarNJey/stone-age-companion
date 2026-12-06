@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
-import { Compass, Heart, Home, Map as MapIcon, MapPin, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
+import { Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
-  MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, loadGame, newGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit,
-  type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, newGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden,
+  type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
 } from './world'
 import './game.css'
 
@@ -863,47 +863,9 @@ export default function GameView() {
       ctx.save()
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'
       ctx.beginPath(); points.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y + 2) : ctx.lineTo(point.x, point.y + 2))
-      if (showParentPanel) {
-        ctx.strokeStyle = 'rgba(42,37,27,.28)'; ctx.lineWidth = 10; ctx.stroke()
-        ctx.beginPath(); points.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y + 1) : ctx.lineTo(point.x, point.y + 1))
-        ctx.strokeStyle = 'rgba(180,151,103,.42)'; ctx.lineWidth = 5.5; ctx.stroke()
-        ctx.setLineDash([2, 7]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(225,205,163,.25)'; ctx.stroke(); ctx.setLineDash([])
-      } else {
-        ctx.shadowColor = 'rgba(71,53,34,.20)'; ctx.shadowBlur = 5; ctx.strokeStyle = 'rgba(113,83,52,.50)'; ctx.lineWidth = 17; ctx.stroke()
-        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(190,157,111,.46)'; ctx.lineWidth = 13; ctx.stroke()
-        ctx.strokeStyle = 'rgba(230,205,161,.22)'; ctx.lineWidth = 1.5; ctx.stroke()
-      }
-      ctx.restore()
-    }
-
-    // Borderlands: subtle rings show neighboring resource regions and current access status.
-    if (showParentPanel) for (const territory of (current.territories ?? [])) {
-      const centers: Record<string, Point> = {
-        'west-river': { x: MAP_HOME_OFFSET_X + 23, y: MAP_HOME_OFFSET_Y + 10 },
-        'northeast-hills': { x: MAP_HOME_OFFSET_X + 3.5, y: MAP_HOME_OFFSET_Y + 4 },
-        'south-coast': { x: MAP_HOME_OFFSET_X + 4, y: MAP_HOME_OFFSET_Y + 16 },
-      }
-      const center = centers[territory.id]
-      if (!center) continue
-      const p = iso(center.x, center.y)
-      const color = territory.access === 'local' ? 'rgba(231,196,123,.68)' : territory.access === 'shared' || territory.access === 'contested' ? 'rgba(139,193,157,.68)' : 'rgba(183,194,164,.34)'
-      ctx.save(); ctx.beginPath(); ctx.ellipse(p.x, p.y, 108, 57, 0, 0, Math.PI * 2)
-      ctx.fillStyle = territory.access === 'shared' || territory.access === 'contested' ? 'rgba(115,164,126,.035)' : 'rgba(229,214,171,.018)'; ctx.fill()
-      ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.setLineDash(territory.access === 'local' ? [7, 4] : [2, 7]); ctx.stroke(); ctx.setLineDash([])
-      ctx.fillStyle = 'rgba(13,22,18,.72)'; ctx.beginPath(); ctx.roundRect(p.x - 38, p.y - 8, 76, 13, 4); ctx.fill()
-      ctx.fillStyle = '#efe3c9'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(territory.name, p.x, p.y + 1)
-      ctx.restore()
-    }
-
-    // Selected villager route preview, drawn as soft stepping stones.
-    const activeUnit = current.units.find((unit) => unit.id === current.selectedUnit)
-    if (showParentPanel && activeUnit?.path.length) {
-      const visual = visualUnitsRef.current[activeUnit.id] ?? activeUnit
-      const route = [iso(visual.x, visual.y), ...activeUnit.path.map((point) => iso(point.x, point.y))]
-      ctx.save(); ctx.strokeStyle = 'rgba(250,220,163,.58)'; ctx.lineWidth = 2; ctx.setLineDash([3, 5])
-      ctx.beginPath(); route.forEach((point, index) => index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)); ctx.stroke()
-      ctx.setLineDash([])
-      route.slice(1).forEach((point, index) => { ctx.fillStyle = `rgba(255,226,174,${Math.max(.18,.55-index*.035)})`; ctx.beginPath(); ctx.arc(point.x, point.y, Math.max(1.5,3-index*.045), 0, Math.PI*2); ctx.fill() })
+      ctx.shadowColor = 'rgba(71,53,34,.20)'; ctx.shadowBlur = 5; ctx.strokeStyle = 'rgba(113,83,52,.50)'; ctx.lineWidth = 17; ctx.stroke()
+      ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(190,157,111,.46)'; ctx.lineWidth = 13; ctx.stroke()
+      ctx.strokeStyle = 'rgba(230,205,161,.22)'; ctx.lineWidth = 1.5; ctx.stroke()
       ctx.restore()
     }
 
@@ -989,18 +951,12 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(206,228,205,.7)'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(-10,-3); ctx.lineTo(-10,3); ctx.closePath(); ctx.fill()
       }
       ctx.restore()
-      if (selectedNode === node.id) { ctx.strokeStyle = 'rgba(255,236,190,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 16, 8, 0, 0, Math.PI * 2); ctx.stroke() }
-      if (showParentPanel) {
-        ctx.fillStyle = 'rgba(16,25,21,.72)'; ctx.beginPath(); ctx.roundRect(p.x - 9, p.y + 8, 18, 9, 4); ctx.fill()
-        ctx.fillStyle = '#f5ead4'; ctx.font = '7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(node.amount), p.x, p.y + 15)
-      }
+
     }
 
     // Depth-sorted scene props and characters. Each object is painted according to
     // its ground contact point, so a friend can pass behind a hut or in front of a tree.
-    const sceneUnits = showParentPanel
-      ? current.units.slice().sort((a, b) => a.y - b.y)
-      : current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
+    const sceneUnits = current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
     const depthItems: Array<{ depth: number; order: number; draw: () => void }> = []
 
     // Decorative forest props are generated from the world seed, not saved as
@@ -1082,12 +1038,7 @@ export default function GameView() {
     for (const building of current.buildings) {
       if (building.x < renderMinX || building.x > renderMaxX || building.y < renderMinY || building.y > renderMaxY) continue
       depthItems.push({ depth: building.y, order: 0, draw: () => {
-        drawBuilding(ctx, building, buildingNames[building.kind])
-        if (showParentPanel && building.kind === 'hut' && building.progress >= 100 && building.householdId) {
-          const p = iso(building.x, building.y)
-          ctx.fillStyle = 'rgba(20,27,21,.78)'; ctx.beginPath(); ctx.arc(p.x + 17, p.y - 25, 6, 0, Math.PI * 2); ctx.fill()
-          ctx.fillStyle = '#efc18d'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⌂', p.x + 17, p.y - 22)
-        }
+        drawBuilding(ctx, building)
       } })
     }
 
@@ -1142,7 +1093,7 @@ export default function GameView() {
 
     // Foreground canopy occlusion uses the exact same transform as the base tree.
     // Only the top 78% of the same image is redrawn, so the canopy never resizes or jumps.
-    if (!showParentPanel) {
+    {
       const treeArt = worldArtRef.current.tree
       if (treeArt?.complete && treeArt.naturalWidth > 0) {
         const drawnTreeCanopies = new Set<string>()
@@ -1197,43 +1148,7 @@ export default function GameView() {
 
     // No raid markers are drawn in the peaceful village mode.
 
-        // Crafted bronze heritage objects are displayed around the workshop as prestige markers.
-    const heritageCount = Object.values(current.artifacts ?? {}).reduce((sum, value) => sum + value, 0)
-    const bronzeWorkshop = current.buildings.find((building) => building.kind === 'bronze_workshop' && building.progress >= 100)
-    if (showParentPanel && heritageCount > 0 && bronzeWorkshop) {
-      const p = iso(bronzeWorkshop.x, bronzeWorkshop.y)
-      const labels = [
-        ...(current.artifacts.liaoningDagger ? ['비파형 동검'] : []),
-        ...(current.artifacts.bronzeMirror ? ['축제와 모임 거울'] : []),
-        ...(current.artifacts.ritualBell ? ['청동 방울'] : []),
-        ...(current.artifacts.koreanDagger ? ['세형 동검 모형'] : []),
-      ]
-      ctx.save(); ctx.fillStyle = 'rgba(17,24,18,.78)'; ctx.beginPath(); ctx.roundRect(p.x - 42, p.y - 59, 84, 14, 5); ctx.fill()
-      ctx.fillStyle = '#edcf91'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`유물 ${heritageCount}점 · ${labels.slice(0,2).join(' · ')}`, p.x, p.y - 49); ctx.restore()
-    }
-    if (showParentPanel && current.regionalNetwork?.leagueEstablished) {
-      const hub = current.buildings.find((building) => building.kind === 'campfire')
-      if (hub) { const p = iso(hub.x, hub.y); ctx.save(); ctx.fillStyle = 'rgba(19,29,22,.8)'; ctx.beginPath(); ctx.roundRect(p.x - 34, p.y - 58, 68, 13, 5); ctx.fill(); ctx.fillStyle = '#ebd49f'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('이웃 마을 모임', p.x, p.y - 49); ctx.restore() }
-    }
-
-    // Incoming and departing trade caravans are visible in the isometric world.
-    if (showParentPanel) for (const caravan of (current.caravans ?? []).filter((item) => item.status !== 'returned')) {
-      const position = caravanPosition(current, caravan)
-      const p = iso(position.x, position.y)
-      const pulse = Math.sin(animationTimeRef.current / 210) * .8
-      ctx.save(); ctx.translate(p.x, p.y)
-      ctx.fillStyle = 'rgba(17,24,18,.48)'; ctx.beginPath(); ctx.ellipse(0, 7, 16, 5, 0, 0, Math.PI * 2); ctx.fill()
-      ctx.strokeStyle = '#5b4631'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'
-      for (const offset of [-9, 0, 9]) {
-        ctx.beginPath(); ctx.moveTo(offset, -2); ctx.lineTo(offset - 1, 5); ctx.stroke()
-        ctx.fillStyle = '#c79b70'; ctx.beginPath(); ctx.arc(offset, -9 - pulse * .25, 3.1, 0, Math.PI * 2); ctx.fill()
-        ctx.fillStyle = caravan.status === 'arrived' ? '#d8b879' : '#9db18a'
-        ctx.beginPath(); ctx.moveTo(offset - 3, -6); ctx.lineTo(offset + 3, -6); ctx.lineTo(offset + 4, 1); ctx.lineTo(offset - 4, 1); ctx.closePath(); ctx.fill()
-      }
-      ctx.fillStyle = '#9a7149'; ctx.fillRect(5, -16, 9, 8)
-      ctx.fillStyle = '#e8d3a8'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'
-      ctx.fillText(caravan.status === 'arrived' ? '이웃 방문' : caravan.status === 'departing' ? '집으로 돌아가는 중' : '이웃이 오는 중', 0, -21)
-      ctx.restore()
+    ctx.restore()
     }
     // Completed allied trade-route waymarkers appear as small standing stones near the trade post.
     if (showParentPanel) for (const project of (current.jointProjects ?? []).filter((item) => item.completed)) {
@@ -1412,7 +1327,7 @@ export default function GameView() {
     vignette.addColorStop(0, 'rgba(8,16,11,0)')
     vignette.addColorStop(1, phase === '밤' ? 'rgba(7,13,20,.34)' : 'rgba(11,20,13,.24)')
     ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height)
-  }, [ambientAnimals, cameraZoom, mapOverview, selectedNode, showParentPanel, villageRoads])
+  }, [ambientAnimals, cameraZoom, mapOverview, natureMarkers, villageRoads])
 
   useEffect(() => {
     drawWorld()
@@ -1501,11 +1416,10 @@ export default function GameView() {
     return () => { observer.disconnect(); window.cancelAnimationFrame(frame) }
   }, [drawWorld, paused, kidPanelOpen, mapOverview, showParentPanel])
 
-  function drawBuilding(ctx: CanvasRenderingContext2D, building: Building, title: string) {
+  function drawBuilding(ctx: CanvasRenderingContext2D, building: Building) {
     const current = stateRef.current
     const p = iso(building.x, building.y)
     const buildingPerspective = worldPerspective(building.y)
-    const progress = Math.max(0, Math.min(100, building.progress)) / 100
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(buildingPerspective, buildingPerspective)
     ctx.fillStyle = 'rgba(12,21,16,.34)'; ctx.beginPath(); ctx.ellipse(0, 9, 24, 10, 0, 0, Math.PI * 2); ctx.fill()
     if (building.kind === 'campfire') {
@@ -1626,17 +1540,6 @@ export default function GameView() {
         ctx.fillStyle='#9a5545'; ctx.beginPath(); ctx.moveTo(16,-42); ctx.lineTo(29,-38); ctx.lineTo(16,-32); ctx.closePath(); ctx.fill()
       }
     }
-    if (showParentPanel) {
-      if (building.progress < 100) {
-        ctx.fillStyle = 'rgba(14,20,16,.78)'; ctx.fillRect(-19, -39, 38, 5)
-        ctx.fillStyle = '#e7b66e'; ctx.fillRect(-18, -38, 36 * progress, 3)
-        ctx.fillStyle = '#f8edd8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(building.progress)}%`,0,-43)
-        ctx.strokeStyle = '#8f7048'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-21,5); ctx.lineTo(-18,-4); ctx.moveTo(20,5); ctx.lineTo(17,-4); ctx.stroke()
-      } else {
-        ctx.fillStyle = 'rgba(16,24,18,.76)'; ctx.beginPath(); ctx.roundRect(-26,-42,52,12,5); ctx.fill()
-        ctx.fillStyle='#f1e5cc'; ctx.font='bold 8px sans-serif'; ctx.textAlign='center'; ctx.fillText(title,0,-33)
-      }
-    }
     ctx.restore()
   }
 
@@ -1660,12 +1563,8 @@ export default function GameView() {
     const contactShadow = ctx.createRadialGradient(0, 6, 2, 0, 7, 28)
     contactShadow.addColorStop(0, 'rgba(12,22,17,.30)'); contactShadow.addColorStop(1, 'rgba(12,22,17,0)')
     ctx.fillStyle = contactShadow; ctx.beginPath(); ctx.ellipse(0, 7, unit.id === 'aru' || unit.id === 'ara' ? 25 : 20, 9, 0, 0, Math.PI * 2); ctx.fill()
-    if (selected && showParentPanel) {
-      ctx.strokeStyle = 'rgba(255,220,157,.62)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 4, 23, 8, 0, 0, Math.PI * 2); ctx.stroke()
-    }
     let labelY = -67
     let bubbleY = -88
-    let statusY = -47
     if (unit.id === 'aru' || unit.id === 'ara') {
       // Both siblings share one pose-selection and rendering pipeline. Ara's
       // pose files can be added later without changing the renderer.
@@ -1736,11 +1635,11 @@ export default function GameView() {
     }
     // Keep the play view visually quiet: nameplates appear on the selected friend;
     // parents can still see every name while using the management panel.
-    if (showParentPanel) {
-      ctx.fillStyle = 'rgba(49,56,38,.82)'; ctx.beginPath(); ctx.roundRect(-23, labelY, 46, 13, 5); ctx.fill()
-      ctx.fillStyle = '#fff2d8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(unit.name, 0, labelY + 9)
-    }
-    if ((showParentPanel || selected) && unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
+    if (selected && unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
+      // The character sprite itself is mirrored to face left. Cancel that transform
+      // for Korean text so the name or speech never appears backwards.
+      ctx.save()
+      if (facing < 0) ctx.scale(-1, 1)
       const bubbleText = unit.ambientText.length > 19 ? `${unit.ambientText.slice(0, 18)}…` : unit.ambientText
       ctx.font = '7px sans-serif'
       const bubbleWidth = Math.min(112, Math.max(54, ctx.measureText(bubbleText).width + 14))
@@ -1748,11 +1647,7 @@ export default function GameView() {
       ctx.beginPath(); ctx.roundRect(-bubbleWidth / 2, bubbleY, bubbleWidth, 16, 5); ctx.fill(); ctx.stroke()
       ctx.beginPath(); ctx.moveTo(-3, bubbleY + 16); ctx.lineTo(1, bubbleY + 20); ctx.lineTo(4, bubbleY + 16); ctx.closePath(); ctx.fill(); ctx.stroke()
       ctx.fillStyle = '#514534'; ctx.textAlign = 'center'; ctx.fillText(bubbleText, 0, bubbleY + 11)
-    }
-    if (showParentPanel && (unit.order !== 'idle' || unit.companionTask)) {
-      ctx.fillStyle = unit.order === 'hunt' ? '#e2a96d' : unit.order === 'build' ? '#d6be85' : '#b9d08d'
-      ctx.beginPath(); ctx.arc(20, statusY, 4.3, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#263328'; ctx.font = 'bold 6px sans-serif'; ctx.fillText(unit.companionTask === 'garden_care' ? '✿' : unit.companionTask === 'nature_walk' ? '⌁' : unit.companionTask === 'festival_prep' ? '♫' : unit.companionTask === 'hearth_chat' ? '♡' : unit.order === 'hunt' ? '♡' : unit.order === 'build' ? '⌂' : unit.order === 'social' ? '♡' : unit.order === 'sleep' ? 'z' : '·', 20, statusY + 2)
+      ctx.restore()
     }
     ctx.restore()
   }
@@ -1840,7 +1735,7 @@ export default function GameView() {
     const current = stateRef.current
     setKidPanelOpen(false)
     if (mapOverview) setMapOverview(false)
-    const clickableUnits = showParentPanel ? current.units : current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+    const clickableUnits = current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
     const clickedUnit = [...clickableUnits].reverse().find((unit) => {
       const visual = visualUnitsRef.current[unit.id] ?? unit
       const p = iso(visual.x, visual.y)
@@ -1851,11 +1746,11 @@ export default function GameView() {
       }
       return Math.hypot(p.x - wx, p.y - wy) < 22
     })
-    if (clickedUnit && !buildMode) {
+    if (clickedUnit) {
       pendingAnimalObservationRef.current = null
       setMapOverview(false)
       setKidPanelOpen(false)
-      showParentPanel ? setGame((prev) => ({ ...prev, selectedUnit: clickedUnit.id })) : selectPlayCompanion(clickedUnit.id as 'aru' | 'ara')
+      selectPlayCompanion(clickedUnit.id as 'aru' | 'ara')
       setToast(`${clickedUnit.name} 선택됨 · ${clickedUnit.order === 'idle' ? '대기 중' : clickedUnit.order === 'hunt' ? '동물 친구 구경 중' : clickedUnit.order === 'build' ? '건설 중' : '작업 중'}`)
       return
     }

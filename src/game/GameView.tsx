@@ -1657,7 +1657,6 @@ export default function GameView() {
         if(i%13===0){ctx.strokeStyle=`rgba(255,247,221,${twinkle*.7})`;ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(sx-3,sy);ctx.lineTo(sx+3,sy);ctx.moveTo(sx,sy-3);ctx.lineTo(sx,sy+3);ctx.stroke()}
         ctx.restore()
       }
-      }
       const meteorStart = meteorStartAtRef.current
       if (meteorStart !== null) {
         const age = activePlayTimeRef.current - meteorStart

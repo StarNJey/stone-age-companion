@@ -1897,6 +1897,15 @@ export default function GameView() {
         ctx.fillStyle='#9a5545'; ctx.beginPath(); ctx.moveTo(16,-42); ctx.lineTo(29,-38); ctx.lineTo(16,-32); ctx.closePath(); ctx.fill()
       }
     }
+    if (building.progress < 100) {
+      ctx.strokeStyle = 'rgba(104,75,45,.86)'; ctx.lineWidth = 2.3; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(-30, 6); ctx.lineTo(-25, -34); ctx.moveTo(30, 6); ctx.lineTo(25, -34)
+      ctx.moveTo(-27,-22); ctx.lineTo(27,-22); ctx.moveTo(-24,-8); ctx.lineTo(24,-8); ctx.stroke()
+      ctx.fillStyle = 'rgba(28,35,27,.78)'; ctx.beginPath(); ctx.roundRect(-25,-52,50,8,4); ctx.fill()
+      ctx.fillStyle = '#e4b86f'; ctx.beginPath(); ctx.roundRect(-23,-50,46 * progress,4,2); ctx.fill()
+      ctx.fillStyle = '#fff2d8'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'
+      ctx.fillText(`건설 ${Math.round(building.progress)}%`, 0, -57)
+    }
     ctx.restore()
   }
 
@@ -2378,7 +2387,12 @@ export default function GameView() {
 
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
-      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 아루나 아라를 선택한 뒤 가고 싶은 바닥을 누르면 그곳으로 이동합니다. 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
+      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} onContextMenu={(event) => event.preventDefault()} aria-label="PC에서는 WASD나 마우스로, 휴대폰에서는 왼쪽 조이스틱과 두 손가락으로 이동·시야를 조절할 수 있습니다." />
+      <canvas ref={minimapRef} className="game-minimap" onClick={handleMinimapClick} aria-label="전체 맵 미니맵. 눌러서 시야를 이동합니다." />
+      <div className="mobile-joystick" aria-label="이동 조이스틱" onPointerDown={handleJoystickPointerDown} onPointerMove={handleJoystickPointerMove} onPointerUp={handleJoystickPointerUp} onPointerCancel={handleJoystickPointerUp}>
+        <span className="joystick-ring"/>
+        <span className="joystick-thumb" style={{ transform: `translate(${stickOffset.x}px, ${stickOffset.y}px)` }}/>
+      </div>
       <div className="game-topline">
         <div className="game-title-block">
           <span className="game-eyebrow">서두르지 않아도 되는 곳</span>
@@ -2424,6 +2438,32 @@ export default function GameView() {
           </article>
         </div>
       })()}
+      {buildingEncounter && (() => {
+        const buildingName = BUILDINGS.find((item) => item.kind === buildingEncounter.kind)?.name ?? '건물'
+        const characterName = buildingEncounter.characterId === 'aru' ? '아루' : '아라'
+        return <div className="nature-encounter-backdrop building-encounter-backdrop" role="presentation" onClick={() => setBuildingEncounter(null)}>
+          <article className="nature-encounter-card building-encounter-card" role="dialog" aria-modal="true" aria-labelledby="building-encounter-title" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="nature-encounter-close" aria-label="이야기 닫기" onClick={() => setBuildingEncounter(null)}><X size={18}/></button>
+            <div className="nature-encounter-art building-encounter-art" aria-hidden="true">
+              <span className="nature-encounter-spark spark-one">✦</span>
+              <span className="nature-encounter-spark spark-two">✧</span>
+              <span className="building-encounter-icon">{buildingEncounter.kind === 'hut' ? '🛖' : buildingEncounter.kind === 'farm' ? '🌱' : buildingEncounter.kind === 'storage' ? '🧺' : buildingEncounter.kind === 'training_yard' ? '🪵' : buildingEncounter.kind === 'watchtower' ? '🌳' : buildingEncounter.kind === 'palisade' ? '🌼' : buildingEncounter.kind === 'campfire' ? '🔥' : '🏡'}</span>
+              <span className="nature-encounter-ground"/>
+            </div>
+            <div className="nature-encounter-copy">
+              <span className="nature-encounter-kicker">{buildingEncounter.alreadyVisited ? '다시 찾아온 곳' : '새로운 장소에 도착했어요!'}</span>
+              <h2 id="building-encounter-title">{buildingName}</h2>
+              <p className="nature-encounter-description">{buildingVisitText(buildingEncounter.kind, buildingEncounter.characterId, buildingEncounter.alreadyVisited)}</p>
+              <blockquote className="nature-encounter-greeting">
+                <strong>{characterName}</strong>
+                <p>{buildingEncounter.alreadyVisited ? '여기 다시 오니까 반가워. 다음에는 또 어떤 일이 생길까?' : buildingEncounter.characterId === 'aru' ? '우와, 우리가 함께 만든 곳이야! 여기서 재미있는 추억을 많이 만들자!' : '우리가 힘을 모아 만든 곳이네! 다음에는 이곳에서 어떤 하루를 보낼까?'}</p>
+              </blockquote>
+              <small>{buildingEncounter.alreadyVisited ? '다시 방문했어요. 장소마다 작은 이야기가 숨어 있어요.' : '처음 방문한 장소가 마을 기록에 남았어요.'}</small>
+            </div>
+            <button type="button" className="nature-encounter-done" onClick={() => setBuildingEncounter(null)}>계속 둘러보기</button>
+          </article>
+        </div>
+      })()}
       {showParentPanel && <aside className="game-sidebar parent-panel-open" aria-label="부모 메뉴">
         <div className="game-side-heading"><div><span>보호자 안내</span><strong>놀이 기능은 아이 화면에 모아 두었어요</strong></div></div>
         <p className="parent-menu-copy">친구와 산책하기, 마을 꾸미기, 동식물 관찰은 부모 메뉴가 아닌 아래의 놀이 메뉴에서 그대로 이용할 수 있습니다. 이 화면에는 별도의 관리·전투·교역 기능을 두지 않았습니다.</p>
@@ -2451,15 +2491,26 @@ export default function GameView() {
             </div>
           </>}
           {kidTab === 'decorate' && <>
-            <div className="kid-panel-heading"><strong>마을에 작은 변화를 더해요</strong><span>원하는 장소를 골라 마을을 가꿔 보세요</span></div>
-            <div className="kid-decor-grid">
-              <button type="button" onClick={() => runSimpleBuild('hut')}><span><Home size={21}/></span><strong>움집</strong></button>
-              <button type="button" onClick={() => runSimpleBuild('training_yard')}><span><Users size={21}/></span><strong>놀이마당</strong></button>
-              <button type="button" onClick={() => runSimpleBuild('watchtower')}><span>🌿</span><strong>강가 쉼터</strong></button>
-              <button type="button" onClick={() => runSimpleBuild('farm')}><span>🌱</span><strong>작은 텃밭</strong></button>
-              <button type="button" onClick={() => plantSimpleGarden('wildflower')}><span><Flower2 size={21}/></span><strong>들꽃 정원</strong></button>
-              <button type="button" onClick={() => plantSimpleGarden('berry')}><span>🫐</span><strong>열매 덤불</strong></button>
+            <div className="kid-panel-heading"><strong>재료를 모으고 천천히 마을을 만들어요</strong><span>나무와 풀을 눌러 모은 뒤 필요한 재료가 모이면 짓기를 시작해요</span></div>
+            <div className="kid-material-stock">
+              <span>🪵 나무 <b>{game.stock.wood}</b></span>
+              <span>🌾 풀 <b>{game.stock.fiber}</b></span>
+              <span>🪨 돌 <b>{game.stock.stone}</b></span>
+              <span>🫐 열매 <b>{game.stock.food}</b></span>
             </div>
+            <div className="kid-decor-grid">
+              {(['hut','storage','training_yard','farm','palisade','watchtower'] as BuildingKind[]).map((kind) => {
+                const definition = BUILDINGS.find((item) => item.kind === kind)
+                if (!definition) return null
+                const icon = kind === 'hut' ? '🛖' : kind === 'storage' ? '🧺' : kind === 'training_yard' ? '🪵' : kind === 'farm' ? '🌱' : kind === 'palisade' ? '🌼' : '🌳'
+                return <button type="button" key={kind} onClick={() => runSimpleBuild(kind)}>
+                  <span>{icon}</span><strong>{definition.name}</strong><small>{materialCostText(definition.cost)}</small>
+                </button>
+              })}
+              <button type="button" onClick={() => plantSimpleGarden('wildflower')}><span><Flower2 size={21}/></span><strong>들꽃 정원</strong><small>풀·열매 필요</small></button>
+              <button type="button" onClick={() => plantSimpleGarden('berry')}><span>🫐</span><strong>열매 덤불</strong><small>풀·열매 필요</small></button>
+            </div>
+            <p className="kid-gather-hint">나무를 누르면 나무를 모으고, 초록 풀더미를 누르면 풀을 모을 수 있어요. 만들기 시작한 건물은 아루나 아라가 직접 일하며 완성해요.</p>
           </>}
           {kidTab === 'discover' && <>
             <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>기록을 채우지 않아도 괜찮아요. 천천히 구경해요.</span></div>

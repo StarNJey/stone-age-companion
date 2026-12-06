@@ -164,11 +164,11 @@ export function terrainAt(x: number, y: number, seed: number): Terrain {
   const clearing = Math.hypot(x - 7.5, y - 11) < 4.8
   // Low-frequency noise makes terrain form connected natural regions instead
   // of isolated one-tile speckles. The river and the starting clearing remain fixed.
-  const hillNoise = smoothNoise(seed, x, y, 29, 3.6)
-  if (!clearing && ((x < 6 && y < 8) || (x > 19 && y < 8) || hillNoise > 0.79)) return 'hill'
-  const forestNoise = smoothNoise(seed, x, y, 71, 3.1) + smoothNoise(seed, x - 2, y + 2, 17, 3.8) * 0.30
-  if (!clearing && forestNoise > 0.70) return 'forest'
-  if (smoothNoise(seed, x, y, 113, 2.5) > 0.68) return 'meadow'
+  const hillNoise = smoothNoise(seed, x, y, 29, 5.0)
+  if (!clearing && ((x < 6 && y < 8) || (x > 19 && y < 8) || hillNoise > 0.81)) return 'hill'
+  const forestNoise = smoothNoise(seed, x, y, 71, 4.8) + smoothNoise(seed, x - 2, y + 2, 17, 5.6) * 0.30
+  if (!clearing && forestNoise > 0.73) return 'forest'
+  if (smoothNoise(seed, x, y, 113, 4.0) > 0.72) return 'meadow'
   return 'grass'
 }
 

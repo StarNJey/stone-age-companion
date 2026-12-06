@@ -44,16 +44,6 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
-function mixHexColors(first: string, second: string, ratio = .5): string {
-  const channels = (color: string) => {
-    const value = color.startsWith('#') ? color.slice(1) : color
-    return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16))
-  }
-  const a = channels(first)
-  const b = channels(second)
-  const amount = Math.max(0, Math.min(1, ratio))
-  return `#${a.map((value, index) => Math.round(value + (b[index] - value) * amount).toString(16).padStart(2, '0')).join('')}`
-}
 function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
 
@@ -424,51 +414,14 @@ export default function GameView() {
         const terrain = terrainAt(x, y, current.seed)
         const p = iso(x, y)
         poly(x, y)
-        const baseColor = tileColor(terrain, seeded(current.seed, x, y), current.season)
+        const baseColor = tileColor(terrain, .75, current.season)
         const ground = ctx.createLinearGradient(p.x, p.y - DEPTH_STEP / 2, p.x, p.y + DEPTH_STEP / 2)
         ground.addColorStop(0, terrain === 'water' ? '#91c4c0' : 'rgba(255,255,255,.085)')
         ground.addColorStop(.16, baseColor)
         ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
         ctx.fillStyle = ground; ctx.fill()
-        // Finish each ground tile with terrain-specific micro-texture. The marks are
-        // seed-locked and stay inside the tile, so the surface reads as material,
-        // not as a checkerboard of flat rectangles.
-        if (terrain !== 'water') {
-          const fleckCount = terrain === 'forest' ? 7 : terrain === 'meadow' ? 5 : terrain === 'shore' ? 6 : terrain === 'hill' ? 4 : 3
-          const palettes = terrain === 'forest'
-            ? ['rgba(38,67,39,.16)', 'rgba(164,177,111,.18)', 'rgba(218,204,145,.12)']
-            : terrain === 'meadow'
-              ? ['rgba(220,207,139,.22)', 'rgba(82,117,57,.13)', 'rgba(247,230,170,.18)']
-              : terrain === 'shore'
-                ? ['rgba(112,91,62,.16)', 'rgba(240,222,176,.28)', 'rgba(255,246,216,.22)']
-                : terrain === 'hill'
-                  ? ['rgba(77,75,54,.16)', 'rgba(202,192,151,.24)', 'rgba(237,224,185,.14)']
-                  : ['rgba(73,102,59,.13)', 'rgba(194,207,145,.16)', 'rgba(230,226,174,.12)']
-          for (let mark = 0; mark < fleckCount; mark += 1) {
-            const rx = seeded(current.seed, x * 11 + mark, y * 7 + mark, 4102)
-            const ry = seeded(current.seed, x * 5 + mark, y * 13 + mark, 4103)
-            const px = p.x - 18 + rx * 36
-            const py = p.y - 10 + ry * 20
-            const radius = .65 + seeded(current.seed, x + mark, y - mark, 4104) * 1.5
-            ctx.fillStyle = palettes[mark % palettes.length]
-            ctx.beginPath()
-            ctx.ellipse(px, py, radius * (terrain === 'shore' ? 1.65 : 1.2), radius * .58, rx * Math.PI, 0, Math.PI * 2)
-            ctx.fill()
-          }
-          if (terrain === 'forest' || terrain === 'meadow' || terrain === 'grass') {
-            const patch = seeded(current.seed, x, y, 4105)
-            if (patch > (terrain === 'forest' ? .35 : .72)) {
-              ctx.fillStyle = terrain === 'forest' ? 'rgba(34,65,37,.09)' : 'rgba(210,207,132,.11)'
-              ctx.beginPath(); ctx.ellipse(p.x + (patch - .5) * 17, p.y + (seeded(current.seed, x, y, 4106) - .5) * 13, 5 + patch * 4, 2.2 + patch, -.18, 0, Math.PI * 2); ctx.fill()
-            }
-          }
-        }
-        // No hard grid lines: neighboring terrain textures blend into one continuous floor.
-        if (terrain === 'water') { ctx.strokeStyle = 'rgba(224,245,226,.035)'; ctx.lineWidth = .25; ctx.stroke() }
-        if (terrain !== 'water' && seeded(current.seed, x, y, 2) > .57) {
-          ctx.fillStyle = terrain === 'hill' ? 'rgba(230,218,166,.13)' : 'rgba(220,225,166,.14)'
-          ctx.beginPath(); ctx.ellipse(p.x - 5, p.y - 2, 1.3, .8, 0, 0, Math.PI * 2); ctx.fill()
-        }
+        // Keep the ground surface calm and readable; only occasional material
+        // details are drawn below, instead of speckles and patches on every tile.
         if (terrain === 'water') {
           if (seeded(current.seed, x, y, 98) > .68) {
             const ripple = Math.sin(animationTimeRef.current / 2800 + x * .7 + y * .4) * .8
@@ -477,10 +430,10 @@ export default function GameView() {
           }
         } else if (terrain === 'meadow' || terrain === 'grass') {
           const speck = seeded(current.seed, x, y, 55)
-          if (speck > .62) {
-            ctx.strokeStyle = terrain === 'meadow' ? 'rgba(222,211,139,.42)' : 'rgba(198,211,143,.25)'
+          if (speck > .84) {
+            ctx.strokeStyle = terrain === 'meadow' ? 'rgba(222,211,139,.22)' : 'rgba(198,211,143,.14)'
             ctx.lineWidth = .8
-            for (let blade = 0; blade < 3; blade += 1) {
+            for (let blade = 0; blade < 2; blade += 1) {
               const bx = p.x - 13 + blade * 10 + (speck - .5) * 3
               ctx.beginPath(); ctx.moveTo(bx, p.y + 5); ctx.quadraticCurveTo(bx - 1, p.y + 1, bx + 1, p.y - 3 - blade % 2); ctx.stroke()
             }
@@ -488,59 +441,16 @@ export default function GameView() {
           if (terrain === 'meadow' && speck > .91) {
             ctx.fillStyle = 'rgba(239,220,157,.65)'; ctx.beginPath(); ctx.arc(p.x + 5, p.y - 3, 1.1, 0, Math.PI * 2); ctx.fill()
           }
-        } else if (terrain === 'hill' && seeded(current.seed, x, y, 64) > .73) {
+        } else if (terrain === 'hill' && seeded(current.seed, x, y, 64) > .90) {
           ctx.fillStyle = 'rgba(44,49,38,.18)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 1, 5, 2, -.2, 0, Math.PI * 2); ctx.fill()
           ctx.fillStyle = 'rgba(204,196,160,.26)'; ctx.beginPath(); ctx.moveTo(p.x - 4, p.y + 1); ctx.lineTo(p.x - 1, p.y - 4); ctx.lineTo(p.x + 2, p.y); ctx.closePath(); ctx.fill()
-        } else if (terrain === 'shore' && seeded(current.seed, x, y, 76) > .55) {
+        } else if (terrain === 'shore' && seeded(current.seed, x, y, 76) > .84) {
           ctx.fillStyle = 'rgba(220,209,169,.35)'; ctx.beginPath(); ctx.ellipse(p.x - 4, p.y + 1, 2.4, 1.1, .3, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.ellipse(p.x + 5, p.y - 2, 1.5, .8, -.2, 0, Math.PI * 2); ctx.fill()
         }
-        if (current.season === '겨울' && terrain !== 'water' && seeded(current.seed, x, y, 92) > .78) {
+        if (current.season === '겨울' && terrain !== 'water' && seeded(current.seed, x, y, 92) > .93) {
           ctx.fillStyle = 'rgba(238,239,220,.46)'; ctx.beginPath(); ctx.arc(p.x - 5, p.y - 2, 1.8, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.arc(p.x + 4, p.y + 2, 1.1, 0, Math.PI * 2); ctx.fill()
-        }
-      }
-    }
-
-    // Blend each shared boundary once, after all floor tiles are painted. The
-    // gradient changes overlay color at its midpoint so both sides meet at the
-    // same mixed color without drawing four independent effects per tile.
-    for (let y = 0; y < MAP_H; y += 1) {
-      for (let x = 0; x < MAP_W; x += 1) {
-        const terrain = terrainAt(x, y, current.seed)
-        const baseColor = tileColor(terrain, seeded(current.seed, x, y), current.season)
-        const p = iso(x, y)
-        const tileLeft = p.x - TILE_W / 2
-        const tileRight = p.x + TILE_W / 2
-        const tileTop = p.y - DEPTH_STEP / 2
-        const tileBottom = p.y + DEPTH_STEP / 2
-
-        if (x + 1 < MAP_W) {
-          const neighborTerrain = terrainAt(x + 1, y, current.seed)
-          if (neighborTerrain !== terrain) {
-            const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x + 1, y), current.season)
-            const blendWidth = 8 + seeded(current.seed, x, y, 5201) * 5
-            const gradient = ctx.createLinearGradient(tileRight - blendWidth, 0, tileRight + blendWidth, 0)
-            gradient.addColorStop(0, baseColor)
-            gradient.addColorStop(.5, mixHexColors(baseColor, neighborColor))
-            gradient.addColorStop(1, neighborColor)
-            ctx.fillStyle = gradient
-            ctx.fillRect(tileRight - blendWidth, tileTop, blendWidth * 2, DEPTH_STEP)
-          }
-        }
-
-        if (y + 1 < MAP_H) {
-          const neighborTerrain = terrainAt(x, y + 1, current.seed)
-          if (neighborTerrain !== terrain) {
-            const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x, y + 1), current.season)
-            const blendWidth = 7 + seeded(current.seed, x, y, 5202) * 5
-            const gradient = ctx.createLinearGradient(0, tileBottom - blendWidth, 0, tileBottom + blendWidth)
-            gradient.addColorStop(0, baseColor)
-            gradient.addColorStop(.5, mixHexColors(baseColor, neighborColor))
-            gradient.addColorStop(1, neighborColor)
-            ctx.fillStyle = gradient
-            ctx.fillRect(tileLeft, tileBottom - blendWidth, TILE_W, blendWidth * 2)
-          }
         }
       }
     }

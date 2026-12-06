@@ -22,7 +22,9 @@ function worldPerspective(y: number) {
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
-  if (terrain === 'water') return variation > .5 ? '#7eb4b4' : '#6da4a9'
+  if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
+  if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
+  if (terrain === 'desert') return variation > .5 ? '#b68b5a' : '#a77a4c'
   if (season === '겨울') {
     if (terrain === 'shore') return variation > .5 ? '#d1c6aa' : '#c5b99d'
     if (terrain === 'forest') return variation > .5 ? '#84977a' : '#758a70'
@@ -48,59 +50,47 @@ function drawTreeEdgeFoliage(
 ) {
   const palette = season === '가을'
     ? ['#9d8148', '#816b3f', '#ae8e50', '#b09a62']
-    : season === '겨울'
-      ? ['#71805b', '#607451', '#82906a', '#879675']
+    : season === '겨울' ? ['#71805b', '#607451', '#82906a', '#879675']
       : ['#6f984c', '#588a42', '#7ba451', '#8ab35b']
-  // Rebuild a full, rounded outer crown beyond the tightly cropped right edge.
-  // The clusters overlap each other so the silhouette reads as one continuous canopy.
   const edge = treeWidth / 2
-  const clusters: Array<[number, number, number, number]> = [
-    [edge - 3, -treeHeight * .76, 13, 12],
-    [edge + 3, -treeHeight * .66, 16, 14],
-    [edge + 8, -treeHeight * .54, 18, 15],
-    [edge + 6, -treeHeight * .42, 16, 14],
-    [edge + 1, -treeHeight * .30, 14, 12],
-    [edge + 12, -treeHeight * .59, 10, 11],
-    [edge + 18, -treeHeight * .49, 13, 12],
-    [edge + 15, -treeHeight * .70, 11, 10],
+  // One connected silhouette carries the original canopy past its clipped rim.
+  ctx.save()
+  const crown = ctx.createLinearGradient(edge - 12, -treeHeight * .72, edge + 36, -treeHeight * .36)
+  crown.addColorStop(0, palette[1]); crown.addColorStop(.48, palette[0]); crown.addColorStop(1, '#315c35')
+  ctx.fillStyle = 'rgba(29,54,31,.22)'
+  ctx.beginPath(); ctx.moveTo(edge - 14, -treeHeight * .76)
+  ctx.bezierCurveTo(edge + 4, -treeHeight * .84, edge + 31, -treeHeight * .72, edge + 36, -treeHeight * .57)
+  ctx.bezierCurveTo(edge + 42, -treeHeight * .43, edge + 25, -treeHeight * .25, edge + 4, -treeHeight * .25)
+  ctx.bezierCurveTo(edge - 9, -treeHeight * .32, edge - 18, -treeHeight * .53, edge - 14, -treeHeight * .76)
+  ctx.fill()
+  ctx.fillStyle = crown; ctx.shadowColor = 'rgba(31,57,31,.16)'; ctx.shadowBlur = 3
+  ctx.beginPath(); ctx.moveTo(edge - 15, -treeHeight * .77)
+  ctx.bezierCurveTo(edge + 2, -treeHeight * .85, edge + 29, -treeHeight * .74, edge + 34, -treeHeight * .58)
+  ctx.bezierCurveTo(edge + 40, -treeHeight * .43, edge + 24, -treeHeight * .27, edge + 4, -treeHeight * .26)
+  ctx.bezierCurveTo(edge - 10, -treeHeight * .34, edge - 19, -treeHeight * .55, edge - 15, -treeHeight * .77)
+  ctx.fill(); ctx.shadowBlur = 0
+  const lobes: Array<[number,number,number,number]> = [
+    [edge - 5, -treeHeight * .69, 14, 12], [edge + 9, -treeHeight * .62, 17, 15],
+    [edge + 16, -treeHeight * .49, 17, 15], [edge + 7, -treeHeight * .37, 15, 12],
   ]
-  clusters.forEach(([x, y, rx, ry], index) => {
-    const jitter = (seeded(seed, index, Math.floor(treeHeight), 8841) - .5) * 3
-    ctx.fillStyle = 'rgba(34,65,37,.28)'
-    ctx.beginPath(); ctx.ellipse(x + 1, y + 2, rx + 1.5, ry + 1.5, -.18, 0, Math.PI * 2); ctx.fill()
-    const leaf = ctx.createRadialGradient(x - rx * .34, y - ry * .38, 1, x, y, Math.max(rx, ry) * 1.15)
-    leaf.addColorStop(0, '#a8c978')
-    leaf.addColorStop(.34, palette[index % palette.length])
-    leaf.addColorStop(1, '#315c35')
-    ctx.fillStyle = leaf
-    ctx.beginPath(); ctx.ellipse(x + jitter, y, rx, ry, -.18, 0, Math.PI * 2); ctx.fill()
+  lobes.forEach(([x,y,rx,ry],i) => {
+    const leaf = ctx.createRadialGradient(x-rx*.3,y-ry*.38,1,x,y,rx*1.18)
+    leaf.addColorStop(0,'#a8c978'); leaf.addColorStop(.38,palette[i%palette.length]); leaf.addColorStop(1,'#315c35')
+    ctx.fillStyle=leaf; ctx.beginPath();ctx.ellipse(x+(seeded(seed,i,1,8841)-.5)*1.8,y,rx,ry,-.18,0,Math.PI*2);ctx.fill()
+    ctx.strokeStyle='rgba(224,239,178,.14)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x-1,y-1.5,rx*.68,3.55,5.1);ctx.stroke()
   })
+  ctx.restore()
 }
 
-
 function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number, scale = 1) {
-  // Extend the stone silhouette just beyond the source image so its right rim
-  // reads as a rounded contour rather than a straight crop. The same shape is
-  // scaled for small scenic stones and full-size harvestable rocks.
-  const shade = seeded(seed, 4, 8, 8831)
-  ctx.save()
-  ctx.scale(scale, scale)
-  ctx.fillStyle = 'rgba(49,57,50,.34)'
-  ctx.beginPath()
-  ctx.moveTo(13, -12); ctx.quadraticCurveTo(20, -16, 24, -10)
-  ctx.quadraticCurveTo(29, -5, 24, 1); ctx.quadraticCurveTo(18, 5, 11, 1)
-  ctx.closePath(); ctx.fill()
-  const stone = ctx.createLinearGradient(12, -15, 26, 4)
-  stone.addColorStop(0, shade > .5 ? '#c6c5b8' : '#b6b8ae')
-  stone.addColorStop(.52, '#858980')
-  stone.addColorStop(1, '#555e54')
-  ctx.fillStyle = stone
-  ctx.beginPath()
-  ctx.moveTo(11, -13); ctx.quadraticCurveTo(17, -18, 22, -13)
-  ctx.quadraticCurveTo(28, -9, 25, -2); ctx.quadraticCurveTo(23, 3, 16, 2)
-  ctx.quadraticCurveTo(11, -2, 11, -13); ctx.fill()
-  ctx.fillStyle = 'rgba(241,239,222,.30)'
-  ctx.beginPath(); ctx.ellipse(17, -12, 3.5, 1.7, -.25, 0, Math.PI * 2); ctx.fill()
+  // An overlapping grey facet extends the source silhouette without a separate rim.
+  const shade = seeded(seed,4,8,8831)
+  ctx.save();ctx.scale(scale,scale)
+  const stone=ctx.createLinearGradient(11,-14,29,5)
+  stone.addColorStop(0,shade>.5?'#c6c5b8':'#b6b8ae');stone.addColorStop(.48,'#858980');stone.addColorStop(1,'#555e54')
+  ctx.fillStyle=stone;ctx.beginPath();ctx.moveTo(12,-13);ctx.quadraticCurveTo(18,-19,25,-13);ctx.quadraticCurveTo(31,-8,28,-1);ctx.quadraticCurveTo(24,5,15,3);ctx.quadraticCurveTo(10,-2,12,-13);ctx.closePath();ctx.fill()
+  ctx.fillStyle='rgba(241,239,222,.26)';ctx.beginPath();ctx.ellipse(19,-12,4.2,1.8,-.25,0,Math.PI*2);ctx.fill()
+  ctx.strokeStyle='rgba(60,66,59,.22)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(19,-5);ctx.quadraticCurveTo(23,-9,27,-7);ctx.stroke()
   ctx.restore()
 }
 
@@ -207,14 +197,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 72 : 88
+  const segmentDuration = animal.species === 'rabbit' ? 14 : 18
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .075 : .06))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .46 : .40))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -225,6 +215,13 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number }
+
+function natureMarkerPosition(marker: NatureMarker, time: number): Point {
+  if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
+  const phase = time / (marker.species === 'desertFox' ? 7200 : 9200) + marker.x * .31 + marker.y * .19
+  const radius = marker.species === 'desertFox' ? .48 : marker.species === 'scorpion' ? .28 : marker.species === 'fish' ? .24 : .34
+  return { x: marker.x + Math.sin(phase) * radius, y: marker.y + Math.cos(phase * .82) * radius * .58 }
+}
 type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean }
 type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 'aru' | 'ara'; alreadyVisited: boolean }
 type PendingBuildingVisit = { buildingId: string; characterId: 'aru' | 'ara'; expiresAt: number }
@@ -280,12 +277,12 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 72 : 88
+  const segmentDuration = animal.species === 'rabbit' ? 14 : 18
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = !perched && (cycle - segment) < (animal.species === 'rabbit' ? .075 : .06)
+  const moving = !perched && (cycle - segment) < (animal.species === 'rabbit' ? .46 : .40)
   const hop = perched ? Math.sin(t * .55) * .08 : animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08)
     : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
@@ -393,6 +390,11 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
     findNatureAnchor(seed, { x: riverX + 10, y: home.y + 12 }, ['shore'], 24, 9831),
     findNatureAnchor(seed, { x: riverX - 10, y: MAP_H * .72 }, ['shore'], 40, 9832),
   ].filter((point): point is Point => Boolean(point))
+  const shallowBanks = [
+    findNatureAnchor(seed, { x: riverX + 5, y: home.y + 8 }, ['shallowWater'], 22, 9833),
+    findNatureAnchor(seed, { x: riverX - 5, y: MAP_H * .70 }, ['shallowWater'], 38, 9834),
+  ].filter((point): point is Point => Boolean(point))
+  const desert = findNatureAnchor(seed, { x: MAP_W * .16, y: MAP_H * .53 }, ['desert'], 8, 9835)
   const spiral: Point[] = [
     { x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 },
     { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 },
@@ -447,6 +449,13 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('bird', meadow(1), 1, ['meadow', 'forest'], 9867)
   addPatch('duck', bank(0), 1, ['shore'], 9868)
   addPatch('kingfisher', bank(1), 1, ['shore'], 9869)
+  addPatch('cactus', desert ?? undefined, 5, ['desert'], 9870)
+  addPatch('scorpion', desert ?? undefined, 3, ['desert'], 9871)
+  addPatch('desertFox', desert ?? undefined, 1, ['desert'], 9872)
+  addPatch('oasis', desert ?? undefined, 1, ['desert'], 9873)
+  addPatch('fish', shallowBanks[0], 4, ['shallowWater'], 9874)
+  addPatch('frog', shallowBanks[0], 3, ['shallowWater'], 9875)
+  addPatch('lotus', shallowBanks[1] ?? shallowBanks[0], 4, ['shallowWater'], 9876)
   return markers
 }
 
@@ -489,7 +498,7 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
 function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season']) {
   const p = iso(marker.x, marker.y)
   const species = marker.species
-  const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew']
+  const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
   const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher']
   const insectSpecies: NatureSpecies[] = ['butterfly', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle']
   ctx.save()
@@ -516,6 +525,36 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
       ctx.strokeStyle = 'rgba(232,206,157,.8)'; ctx.lineWidth = .7
       ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(-2, -1); ctx.lineTo(5, 1); ctx.stroke()
+    }
+  } else if (species === 'oasis') {
+    ctx.fillStyle='rgba(38,133,139,.78)';ctx.beginPath();ctx.ellipse(0,0,19,7,-.08,0,Math.PI*2);ctx.fill()
+    ctx.strokeStyle='rgba(199,229,207,.72)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-1,13,3.8,-.08,0,Math.PI*2);ctx.stroke()
+    ctx.fillStyle='#7f9a58';ctx.beginPath();ctx.ellipse(-11,-4,5,2.2,-.4,0,Math.PI*2);ctx.ellipse(9,2,4,2,.3,0,Math.PI*2);ctx.fill()
+    for(const [x,y] of [[-13,-6],[12,-5]] as number[][]){ctx.strokeStyle='#70563b';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x+1,y-13);ctx.stroke();ctx.strokeStyle='#668d4e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x-9,y-15,x-8,y-20);ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x+8,y-17,x+11,y-19);ctx.stroke()}
+  } else if (species === 'fish' || species === 'frog' || species === 'scorpion' || species === 'desertFox') {
+    const walk=Math.sin(time/(species==='desertFox'?560:780)+marker.x)*1.3
+    if(species==='fish'){
+      ctx.fillStyle='rgba(20,71,79,.18)';ctx.beginPath();ctx.ellipse(0,2,9,3,0,0,Math.PI*2);ctx.fill()
+      const body=ctx.createLinearGradient(-8,-4,8,4);body.addColorStop(0,'#b9e2d7');body.addColorStop(.6,'#4e9fa8');body.addColorStop(1,'#286d7b')
+      ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(walk*.45,-12,8,4.2,0,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#80c4bd';ctx.beginPath();ctx.moveTo(-6-walk*.45,-12);ctx.lineTo(-12-walk*.45,-17);ctx.lineTo(-12-walk*.45,-7);ctx.closePath();ctx.fill()
+      ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.arc(4+walk*.45,-13,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d3c';ctx.beginPath();ctx.arc(4.4+walk*.45,-13,.7,0,Math.PI*2);ctx.fill()
+    } else if(species==='frog'){
+      const hop=Math.max(0,Math.sin(time/1500+marker.x))*2.4
+      ctx.fillStyle='#4f8d58';ctx.beginPath();ctx.ellipse(0,-10-hop,8,5.6,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(-5,-15-hop,3,0,Math.PI*2);ctx.arc(5,-15-hop,3,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#fff2cf';ctx.beginPath();ctx.arc(-5,-16-hop,1.6,0,Math.PI*2);ctx.arc(5,-16-hop,1.6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26352b';ctx.beginPath();ctx.arc(-5,-16-hop,.7,0,Math.PI*2);ctx.arc(5,-16-hop,.7,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle='#527b49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(-10+walk,-3);ctx.moveTo(5,-7);ctx.lineTo(10-walk,-3);ctx.stroke()
+    } else if(species==='scorpion'){
+      ctx.strokeStyle='#65432e';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(5,-13);ctx.quadraticCurveTo(13,-19,11,-25);ctx.quadraticCurveTo(10,-30,15,-31);ctx.stroke()
+      ctx.fillStyle='#9b633e';ctx.beginPath();ctx.ellipse(0,-12,7,4.3,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8d5837';ctx.lineWidth=1.5
+      for(let leg=-1;leg<=1;leg++){ctx.beginPath();ctx.moveTo(-3,-10+leg);ctx.lineTo(-8,-5+leg*3+walk);ctx.moveTo(3,-10+leg);ctx.lineTo(8,-5+leg*3-walk);ctx.stroke()}
+      ctx.beginPath();ctx.moveTo(-5,-14);ctx.lineTo(-11,-19);ctx.lineTo(-14,-17);ctx.moveTo(5,-14);ctx.lineTo(11,-19);ctx.lineTo(14,-17);ctx.stroke()
+      ctx.fillStyle='#e9c17b';ctx.beginPath();ctx.arc(14,-17,1.5,0,Math.PI*2);ctx.arc(-14,-17,1.5,0,Math.PI*2);ctx.fill()
+    } else {
+      ctx.fillStyle='#cf9a66';ctx.beginPath();ctx.ellipse(-1,-10,10,6,-.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e1b780';ctx.beginPath();ctx.arc(8,-15,5.3,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#d6a26a';ctx.beginPath();ctx.moveTo(5,-19);ctx.lineTo(3,-27);ctx.lineTo(10,-21);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(11,-19);ctx.lineTo(15,-26);ctx.lineTo(15,-17);ctx.closePath();ctx.fill()
+      ctx.fillStyle='#2d2924';ctx.beginPath();ctx.arc(10,-16,1,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#80563b';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+walk,-1);ctx.moveTo(3,-6);ctx.lineTo(5-walk,-1);ctx.stroke()
+      ctx.fillStyle='#e8d3b3';ctx.beginPath();ctx.ellipse(-11,-10,4,2,-.2,0,Math.PI*2);ctx.fill()
     }
   } else if (species === 'duck') {
     const body = ctx.createRadialGradient(-5, -16, 1, 0, -10, 19)
@@ -567,7 +606,16 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.beginPath(); ctx.moveTo(0, 4); ctx.quadraticCurveTo(-2, -10, sway, -20); ctx.stroke()
     ctx.fillStyle = '#719b55'
     ctx.beginPath(); ctx.ellipse(-5, -7, 5, 2.4, -.45, 0, Math.PI * 2); ctx.ellipse(5, -11, 5.5, 2.5, .45, 0, Math.PI * 2); ctx.fill()
-    if (species === 'venusFlytrap') {
+    if (species === 'cactus') {
+      const cactus=ctx.createLinearGradient(-5,-10,7,0);cactus.addColorStop(0,'#9fc17c');cactus.addColorStop(.48,'#56834b');cactus.addColorStop(1,'#315d3c')
+      ctx.fillStyle=cactus;ctx.beginPath();ctx.roundRect(-5,-26,10,30,5);ctx.roundRect(-12,-19,7,15,3);ctx.roundRect(5,-22,7,17,3);ctx.fill()
+      ctx.fillStyle='#eab6a3';ctx.beginPath();ctx.arc(0,-28,2,0,Math.PI*2);ctx.arc(-3,-27,1.6,0,Math.PI*2);ctx.arc(3,-27,1.6,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle='rgba(238,234,195,.82)';ctx.lineWidth=.7;for(let y=-22;y<1;y+=5){ctx.beginPath();ctx.moveTo(-3,y);ctx.lineTo(-5,y-2);ctx.moveTo(3,y+1);ctx.lineTo(5,y-1);ctx.stroke()}
+    } else if (species === 'lotus') {
+      ctx.fillStyle='#6b9b69';ctx.beginPath();ctx.ellipse(-7,1,8,3,-.25,0,Math.PI*2);ctx.ellipse(7,2,7,2.8,.25,0,Math.PI*2);ctx.fill()
+      for(let petal=0;petal<9;petal++){const a=petal/9*Math.PI*2;ctx.fillStyle=petal%2?'#f2b5c7':'#f7d0d7';ctx.beginPath();ctx.ellipse(Math.cos(a)*3,-18+Math.sin(a)*3,2.3,5,a,0,Math.PI*2);ctx.fill()}
+      ctx.fillStyle='#e9be70';ctx.beginPath();ctx.arc(0,-18,2.4,0,Math.PI*2);ctx.fill()
+    } else if (species === 'venusFlytrap') {
       ctx.fillStyle = '#71984f'
       ctx.beginPath(); ctx.moveTo(-1,-12); ctx.quadraticCurveTo(-13,-21,-9,-26); ctx.quadraticCurveTo(0,-27,1,-17); ctx.closePath(); ctx.fill()
       ctx.fillStyle = '#d97c70'; ctx.beginPath(); ctx.ellipse(-5,-22,4,2.2,-.28,0,Math.PI*2); ctx.fill()
@@ -661,6 +709,12 @@ function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): str
     rose: { aru: '장미야 안녕! 꽃잎이 겹겹이 포개져 정말 예쁘다!', ara: '향긋한 장미다! 조심조심 가까이에서 구경하자!' },
     venusFlytrap: { aru: '파리지옥이다! 잎이 작은 입처럼 생겼네. 정말 신기해!', ara: '어머, 잎이 덫이라고? 식물도 이렇게 특별하구나!' },
     sundew: { aru: '끈끈이주걱이다! 잎의 반짝이는 방울이 보석 같아!', ara: '우와, 이슬방울 같은 끈끈이가 있어! 신기한 식물이야!' },
+    cactus: { aru: '선인장이다! 뾰족한 가시가 있으니 눈으로만 살펴보자!', ara: '사막에서도 자라는구나! 동그란 꽃도 피었어!' },
+    scorpion: { aru: '전갈이 모래 위를 천천히 걷고 있어. 멀리서 조심히 보자!', ara: '꼬리를 높이 들었네. 사막에는 신기한 친구가 많아!' },
+    desertFox: { aru: '사막 여우다! 커다란 귀로 무슨 소리를 듣고 있을까?', ara: '살금살금 걷는 모습이 정말 귀엽다. 안녕, 여우야!' },
+    oasis: { aru: '사막 한가운데 물이 있어! 작은 오아시스구나!', ara: '시원한 물가에 식물도 자라네. 생명들이 쉬어 가겠다!' },
+    frog: { aru: '개구리가 폴짝 뛰었어! 얕은 물가가 집인가 봐!', ara: '개굴개굴, 반가워! 물가에서 즐겁게 지내렴!' },
+    lotus: { aru: '연꽃이 물 위에 활짝 피었어. 잎이 둥글둥글하네!', ara: '분홍 꽃잎이 정말 예쁘다. 물 위에 작은 정원이야!' },
     fish: { aru: '물고기 안녕! 물속에서 반짝반짝 헤엄치는구나!', ara: '와, 물고기다! 맑은 물에서 꼬리를 살랑살랑 흔드네!' },
   }
   return lines[species][characterId]
@@ -986,12 +1040,16 @@ export default function GameView() {
         ctx.fill()
         // Keep the ground surface calm and readable; only occasional material
         // details are drawn below, instead of speckles and patches on every tile.
-        if (terrain === 'water') {
-          if (seeded(current.seed, x, y, 98) > .68) {
+        if (terrain === 'water' || terrain === 'shallowWater') {
+          if (seeded(current.seed, x, y, 98) > (terrain === 'shallowWater' ? .58 : .68)) {
             const ripple = Math.sin(animationTimeRef.current / 2800 + x * .7 + y * .4) * .8
             ctx.strokeStyle = 'rgba(188,220,206,.18)'; ctx.lineWidth = .7
             ctx.beginPath(); ctx.moveTo(p.x - 7 + ripple, p.y - 2); ctx.quadraticCurveTo(p.x, p.y - 3.8, p.x + 7 + ripple, p.y - 2); ctx.stroke()
           }
+        } else if (terrain === 'desert') {
+          const grain=seeded(current.seed,x,y,771)
+          ctx.fillStyle='rgba(86,57,37,.16)';ctx.beginPath();ctx.ellipse(p.x+(grain-.5)*13,p.y+2,4+grain*3,1.1,grain*.5,0,Math.PI*2);ctx.fill()
+          ctx.fillStyle='rgba(236,203,149,.36)';ctx.beginPath();ctx.arc(p.x-5+grain*9,p.y-2,1.2,0,Math.PI*2);ctx.fill()
         } else if (terrain === 'meadow' || terrain === 'grass') {
           const speck = seeded(current.seed, x, y, 55)
           if (speck > .84) {
@@ -1078,7 +1136,7 @@ export default function GameView() {
         if (!occupiedTiles.has(key)) {
           const p = iso(x, y)
           if (rockArtForScenery?.complete && rockArtForScenery.naturalWidth > 0 &&
-            (terrain === 'shore' || terrain === 'hill') && seeded(current.seed, x, y, 1224) > .94) {
+            (terrain === 'shore' || terrain === 'hill' || terrain === 'desert') && seeded(current.seed, x, y, 1224) > .94) {
             const size = 17 + seeded(current.seed, x, y, 1225) * 7
             const w = size * rockArtForScenery.naturalWidth / rockArtForScenery.naturalHeight
             ctx.save()
@@ -1086,8 +1144,8 @@ export default function GameView() {
             const perspective = worldPerspective(y)
             ctx.scale(perspective, perspective)
             ctx.globalAlpha = .84
-            drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)
             ctx.drawImage(rockArtForScenery, -w / 2, -size * .62, w, size * .62)
+            drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)
             ctx.restore()
           }
         }
@@ -1106,8 +1164,8 @@ export default function GameView() {
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
         const treeHeight = 111
         const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.08
-        drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
         ctx.drawImage(treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight)
+        drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
         ctx.restore()
       }
     }
@@ -1201,8 +1259,8 @@ export default function GameView() {
           ctx.translate(sway, 0)
           const treeHeight = 132
           const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
-          drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
           ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)
+          drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -1261,8 +1319,8 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
         const rockArt = worldArtRef.current.rock
         if (rockArt?.complete && rockArt.naturalWidth > 0) {
-          drawRockRightEdge(ctx, seeded(current.seed, node.x, node.y, 8849))
           ctx.drawImage(rockArt, -22, -25, 44, 33)
+          drawRockRightEdge(ctx, seeded(current.seed, node.x, node.y, 8849))
         }
         else {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
@@ -1348,8 +1406,10 @@ export default function GameView() {
     }
 
     for (const marker of natureMarkers) {
-      if (marker.x < renderMinX || marker.x > renderMaxX || marker.y < renderMinY || marker.y > renderMaxY) continue
-      depthItems.push({ depth: marker.y, order: 1.7, draw: () => drawNatureMarker(ctx, marker, worldArtRef.current, animationTimeRef.current, current.season) })
+      const position=natureMarkerPosition(marker,animationTimeRef.current)
+      if(position.x<renderMinX||position.x>renderMaxX||position.y<renderMinY||position.y>renderMaxY)continue
+      const movingMarker={...marker,...position}
+      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season)})
     }
 
     for (const building of current.buildings) {
@@ -1467,6 +1527,33 @@ export default function GameView() {
 
     ctx.restore()
 
+    // Keep unvisited ground almost black, visited areas dim, and reveal a soft
+    // moving circle around the selected companion.
+    {
+      ctx.save()
+      ctx.fillStyle='rgba(3, 9, 13, .88)'
+      ctx.fillRect(0,0,width,height)
+      ctx.globalCompositeOperation='destination-out'
+      ctx.globalAlpha=.42
+      for(const key of current.exploredChunks??[]){
+        const [chunkX,chunkY]=key.split(',').map(Number)
+        if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
+        ctx.fillRect(offsetX+chunkX*12*TILE_W*scale,offsetY+chunkY*12*DEPTH_STEP*scale,12*TILE_W*scale,12*DEPTH_STEP*scale)
+      }
+      ctx.globalAlpha=1
+      const explorer=current.units.find(unit=>unit.id===current.selectedUnit)??current.units.find(unit=>unit.id==='aru')
+      if(explorer){
+        const visual=visualUnitsRef.current[explorer.id]??explorer
+        const cx=offsetX+(visual.x+.5)*TILE_W*scale,cy=offsetY+(visual.y+.5)*DEPTH_STEP*scale
+        const radius=7.7*TILE_W*scale
+        const vision=ctx.createRadialGradient(cx,cy,28*scale,cx,cy,radius)
+        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.68,'rgba(0,0,0,.96)');vision.addColorStop(1,'rgba(0,0,0,0)')
+        ctx.fillStyle=vision;ctx.fillRect(0,0,width,height)
+      }
+      ctx.globalCompositeOperation='source-over'
+      ctx.restore()
+    }
+
     // A small seasonal celebration leaves warm lanterns around the hearth for one day.
     if ((current.culture?.festivalUntilTick ?? -1) > current.tick) {
       const hearth = current.buildings.find((building) => building.kind === 'campfire')
@@ -1540,27 +1627,32 @@ export default function GameView() {
       }
       if (weather === 'rainy' && !reduceSkyMotion) {
         const rainTime = animationTimeRef.current
-        ctx.strokeStyle = phase === '밤' ? 'rgba(184,205,220,.32)' : 'rgba(223,239,238,.48)'
-        ctx.lineWidth = .85
+        ctx.strokeStyle = phase === '밤' ? 'rgba(196,219,237,.70)' : 'rgba(226,246,243,.78)'
+        ctx.lineWidth = 1.15
         ctx.lineCap = 'round'
-        for (let drop = 0; drop < 76; drop += 1) {
+        for (let drop = 0; drop < 142; drop += 1) {
           const seedX = seeded(current.seed, drop, 31, 7811) * width
           const seedY = seeded(current.seed, drop, 37, 7812) * height
           const speed = 180 + seeded(current.seed, drop, 41, 7813) * 190
           const y = (seedY + rainTime / 1000 * speed) % (height + 36) - 18
           const x = (seedX - rainTime / 1000 * 24 + width) % width
-          const length = 5 + seeded(current.seed, drop, 43, 7814) * 5
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2.5, y + length); ctx.stroke()
+          const length = 9 + seeded(current.seed, drop, 43, 7814) * 8
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3.5, y + length); ctx.stroke()
         }
       }
       ctx.restore()
     }
     if (phase === '밤') {
-      for (let i = 0; i < 46; i += 1) {
-        const sx = seeded(current.seed, i, 2, 511) * width
-        const sy = 12 + seeded(current.seed, i, 5, 512) * Math.min(95, height * .24)
-        ctx.fillStyle = `rgba(244,235,206,${.16 + seeded(current.seed, i, 8, 513) * .27 + Math.sin(animationTimeRef.current / 850 + i * 1.7) * .055})`
-        ctx.beginPath(); ctx.arc(sx, sy, .65 + seeded(current.seed, i, 11, 514) * .7, 0, Math.PI * 2); ctx.fill()
+      for(let i=0;i<104;i++){
+        const sx=seeded(current.seed,i,2,511)*width
+        const sy=10+seeded(current.seed,i,5,512)*Math.min(height*.48,260)
+        const twinkle=.34+seeded(current.seed,i,8,513)*.42+Math.sin(animationTimeRef.current/760+i*1.7)*.10
+        ctx.save();ctx.fillStyle=`rgba(255,246,218,${Math.max(.18,Math.min(.92,twinkle))})`
+        if(i%9===0){ctx.shadowColor='#e5efff';ctx.shadowBlur=8}
+        ctx.beginPath();ctx.arc(sx,sy,.9+seeded(current.seed,i,11,514)*1.05,0,Math.PI*2);ctx.fill()
+        if(i%13===0){ctx.strokeStyle=`rgba(255,247,221,${twinkle*.7})`;ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(sx-3,sy);ctx.lineTo(sx+3,sy);ctx.moveTo(sx,sy-3);ctx.lineTo(sx,sy+3);ctx.stroke()}
+        ctx.restore()
+      }
       }
       const meteorStart = meteorStartAtRef.current
       if (meteorStart !== null) {
@@ -1665,11 +1757,20 @@ export default function GameView() {
         miniCtx.fillStyle = 'rgba(23,34,27,.98)'; miniCtx.fillRect(0, 0, miniWidth, miniHeight)
         miniCtx.strokeStyle = 'rgba(239,225,185,.82)'; miniCtx.lineWidth = 1
         miniCtx.strokeRect(.5, .5, miniWidth - 1, miniHeight - 1)
-        miniCtx.drawImage(base.canvas, 7, 7, 130, 94)
-        // Dynamic map markers are redrawn over the cached terrain so felled
+        miniCtx.drawImage(base.canvas,7,7,130,94)
+        const explored=new Set(current.exploredChunks??[])
+        miniCtx.fillStyle='rgba(4,10,11,.88)';miniCtx.fillRect(7,7,130,94)
+        miniCtx.globalCompositeOperation='destination-out'
+        for(const key of explored){
+          const [chunkX,chunkY]=key.split(',').map(Number)
+          if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
+          miniCtx.fillRect(7+chunkX*12/MAP_W*130,7+chunkY*12/MAP_H*94,12/MAP_W*130+1,12/MAP_H*94+1)
+        }
+        miniCtx.globalCompositeOperation='source-over'
+        // Resource markers and buildings outside visited chunks stay hidden.
         // trees disappear and new buildings become visible without rebuilding terrain.
         for (const resource of current.nodes) {
-          if (resource.amount <= 0) continue
+          if (resource.amount <= 0 || !explored.has(`${Math.floor(resource.x/12)},${Math.floor(resource.y/12)}`)) continue
           const px = 7 + resource.x / MAP_W * 130
           const py = 7 + resource.y / MAP_H * 94
           if (resource.kind === 'tree') miniCtx.fillStyle = '#365b35'
@@ -1680,6 +1781,7 @@ export default function GameView() {
           miniCtx.fillRect(px, py, resource.kind === 'deer' ? 2 : 1.2, resource.kind === 'deer' ? 2 : 1.2)
         }
         for (const building of current.buildings) {
+          if (!explored.has(`${Math.floor(building.x/12)},${Math.floor(building.y/12)}`)) continue
           miniCtx.fillStyle = building.progress >= 100 ? '#f3d79a' : '#ba9864'
           const px = 7 + building.x / MAP_W * 130
           const py = 7 + building.y / MAP_H * 94
@@ -2321,8 +2423,9 @@ export default function GameView() {
       : undefined
     const clickedMarker = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
       ? [...natureMarkers].reverse().find((marker) => {
-          const p = iso(marker.x, marker.y)
-          return Math.hypot(p.x - wx, p.y - 8 - wy) < 20
+          const position=natureMarkerPosition(marker,animationTimeRef.current)
+          const p=iso(position.x,position.y)
+          return Math.hypot(p.x-wx,p.y-8-wy)<20
         })
       : undefined
     const clickedGarden = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly && !clickedMarker
@@ -2336,9 +2439,10 @@ export default function GameView() {
       setKidPanelOpen(false)
       const gardenSpecies = clickedGarden?.kind === 'wildflower' ? 'wildflower' : clickedGarden?.kind === 'herb' ? 'herb' : null
       const species: NatureSpecies = clickedAnimal ? clickedAnimal.species : clickedButterfly ? 'butterfly' : clickedBird ? 'bird' : clickedFirefly ? 'firefly' : clickedMarker ? clickedMarker.species : clickedNatureNode ? clickedNatureNode.kind as 'deer' | 'fish' : gardenSpecies!
+      const movingMarker=clickedMarker?natureMarkerPosition(clickedMarker,animationTimeRef.current):null
       const targetTile = clickedAnimal
-        ? (() => { const position = ambientAnimalPosition(clickedAnimal, animationTimeRef.current); return { x: Math.round(position.x), y: Math.round(position.y) } })()
-        : clickedButterfly?.tile ?? clickedBird?.tile ?? clickedFirefly?.tile ?? (clickedMarker ? { x: clickedMarker.x, y: clickedMarker.y } : clickedNatureNode ? { x: clickedNatureNode.x, y: clickedNatureNode.y } : { x: clickedGarden!.x, y: clickedGarden!.y })
+        ? (() => { const position=ambientAnimalPosition(clickedAnimal,animationTimeRef.current); return {x:Math.round(position.x),y:Math.round(position.y)} })()
+        : clickedButterfly?.tile ?? clickedBird?.tile ?? clickedFirefly?.tile ?? (movingMarker ? {x:Math.round(movingMarker.x),y:Math.round(movingMarker.y)} : clickedNatureNode ? {x:clickedNatureNode.x,y:clickedNatureNode.y} : {x:clickedGarden!.x,y:clickedGarden!.y})
       const active = current.units.find((unit) => unit.id === current.selectedUnit)
       if (!active) return
       const alreadyKnown = current.natureDiscoveries.some((item) => item.species === species)
@@ -2575,7 +2679,7 @@ export default function GameView() {
               <button type="button" onClick={() => plantSimpleGarden('wildflower')}><span><Flower2 size={21}/></span><strong>들꽃 정원</strong><small>풀·열매 필요</small></button>
               <button type="button" onClick={() => plantSimpleGarden('berry')}><span>🫐</span><strong>열매 덤불</strong><small>풀·열매 필요</small></button>
             </div>
-            <p className="kid-gather-hint">나무를 누르면 나무를 모으고, 초록 풀더미를 누르면 풀을 모을 수 있어요. 만들기 시작한 건물은 아루나 아라가 직접 일하며 완성해요.</p>
+            <p className="kid-gather-hint">나무·풀더미·바위(돌)를 톡 누르면 아루나 아라가 다가가 채집해요. 얕은 물은 걸을 수 있지만 가운데 깊은 물은 건널 수 없어요. 건물은 재료를 모은 뒤 천천히 완성해요.</p>
           </>}
           {kidTab === 'discover' && <>
             <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>기록을 채우지 않아도 괜찮아요. 천천히 구경해요.</span></div>

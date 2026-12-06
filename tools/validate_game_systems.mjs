@@ -287,6 +287,7 @@ assert(v15Migrated.version === 16 && v15Migrated.calmScene === true && v15Migrat
 
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = { ...world.newGame(2190), calmScene: false }
+livedVillage = { ...livedVillage, stock: { ...livedVillage.stock, fiber: 2 } }
 livedVillage = world.plantGarden(livedVillage, 'wildflower')
 const beforeCare = livedVillage.gardens[0].growth
 assert(world.canCompanionCareGarden(livedVillage, 'aru'), '정원이 있으면 아루에게 돌봄을 맡길 수 있음')

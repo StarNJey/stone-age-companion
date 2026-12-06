@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const source = fs.readFileSync(path.join(root, 'src/game/world.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/game/GameView.tsx'), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -14,6 +15,11 @@ const world = sandboxModule.exports
 const assert = (condition, message) => {
   if (!condition) throw new Error(`평화로운 마을 검사 실패: ${message}`)
 }
+
+// Background props must not be culled when Aru or Ara approaches them.
+assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
+assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
+assert(viewSource.includes('const blendWidth = 6'), '서로 다른 바닥 재질 사이에 연속적인 색상 전환을 적용')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)

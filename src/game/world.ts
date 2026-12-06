@@ -297,6 +297,8 @@ function createNodes(seed: number): ResourceNode[] {
     { x: 34, y: 34 }, { x: 112, y: 28 }, { x: 214, y: 48 },
     { x: 30, y: 155 }, { x: 135, y: 168 }, { x: 229, y: 165 },
     { x: 72, y: 95 }, { x: 190, y: 112 },
+    { x: 18, y: 92 }, { x: 244, y: 98 }, { x: 122, y: 18 }, { x: 126, y: 184 },
+    { x: 42, y: 182 }, { x: 218, y: 18 }, { x: 82, y: 45 }, { x: 178, y: 154 },
   ]
   const groveOffsets: Point[] = [
     { x: 0, y: 0 }, { x: -1, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 },
@@ -325,10 +327,12 @@ function createNodes(seed: number): ResourceNode[] {
   const fiberPreferences: Point[] = [
     { x: MAP_HOME_OFFSET_X + 12, y: MAP_HOME_OFFSET_Y + 17 },
     { x: MAP_HOME_OFFSET_X + 25, y: MAP_HOME_OFFSET_Y - 12 },
-    { x: MAP_W * .22, y: MAP_H * .62 },
-    { x: MAP_W * .78, y: MAP_H * .33 },
+    { x: MAP_W * .22, y: MAP_H * .62 }, { x: MAP_W * .78, y: MAP_H * .33 },
+    { x: MAP_W * .12, y: MAP_H * .18 }, { x: MAP_W * .36, y: MAP_H * .42 },
+    { x: MAP_W * .68, y: MAP_H * .54 }, { x: MAP_W * .88, y: MAP_H * .80 },
+    { x: MAP_W * .54, y: MAP_H * .88 }, { x: MAP_W * .42, y: MAP_H * .15 },
   ]
-  const fiberOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: 1 }]
+  const fiberOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: 1 }, { x: -2, y: 1 }, { x: 2, y: -1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
   fiberPreferences.forEach((preferred, patchIndex) => {
     const anchor = nearestTerrainAnchor(seed, preferred, ['meadow', 'grass', 'shore'], 20, 3300 + patchIndex)
     if (!anchor) return
@@ -338,6 +342,28 @@ function createNodes(seed: number): ResourceNode[] {
       const key = `${x},${y}`
       if (occupied.has(key) || terrainAt(x, y, seed) === 'water' || terrainAt(x, y, seed) === 'hill') continue
       nodes.push(node(`n${index++}`, 'fiber', x, y, 5 + Math.floor(random01(seed, x, y, 3301) * 3)))
+      occupied.add(key)
+    }
+  })
+
+  // Stone outcrops form broad, findable clusters rather than a few lucky tiles.
+  const stonePreferences: Point[] = [
+    { x: MAP_HOME_OFFSET_X - 17, y: MAP_HOME_OFFSET_Y - 20 },
+    { x: MAP_HOME_OFFSET_X + 34, y: MAP_HOME_OFFSET_Y - 18 },
+    { x: MAP_HOME_OFFSET_X - 37, y: MAP_HOME_OFFSET_Y + 26 },
+    { x: MAP_HOME_OFFSET_X + 39, y: MAP_HOME_OFFSET_Y + 30 },
+    { x: MAP_W * .12, y: MAP_H * .46 }, { x: MAP_W * .82, y: MAP_H * .18 },
+    { x: MAP_W * .78, y: MAP_H * .82 }, { x: MAP_W * .36, y: MAP_H * .87 },
+  ]
+  const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
+  stonePreferences.forEach((preferred, patchIndex) => {
+    const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore'], 32, 3350 + patchIndex)
+    if (!anchor) return
+    for (const offset of stoneOffsets) {
+      const x = anchor.x + offset.x, y = anchor.y + offset.y
+      const key = `${x},${y}`
+      if (occupied.has(key) || x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || !['hill', 'shore'].includes(terrainAt(x, y, seed))) continue
+      nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 3351) * 5)))
       occupied.add(key)
     }
   })

@@ -262,6 +262,7 @@ const berryControl = world.tickGame({ ...berryVillage, gardens: [] }, 1)
 berryVillage = world.tickGame(berryVillage, 1)
 assert(berryVillage.stock.food === berryControl.stock.food + 1 && berryVillage.stock.food > foodBeforeBerry - berryVillage.units.length, '완전히 자란 열매 덤불은 나흘마다 열매 수확')
 let allGardens = world.newGame(2070)
+allGardens = { ...allGardens, stock: { ...allGardens.stock, fiber: 4, wood: 3 } }
 for (const kind of ['wildflower', 'herb', 'berry', 'waterlily']) {
   assert(world.canPlantGarden(allGardens, kind), `${kind} 정원 배치 가능`)
   allGardens = world.plantGarden(allGardens, kind)

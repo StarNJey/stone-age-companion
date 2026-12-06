@@ -27,7 +27,7 @@ assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('anima
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
 
 assert(viewSource.includes('stone-axe-panel') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
-assert(viewSource.indexOf('// Keep unvisited ground almost black') < viewSource.indexOf('// Repaint both companions above the darkness mask') && viewSource.indexOf('// Repaint both companions above the darkness mask') < viewSource.indexOf('// Foreground canopy occlusion'), '캐릭터는 시야 음영 위에 다시 그려지고 전경 나무 수관만 마지막에 가림')
+assert(!viewSource.includes('// Keep unvisited ground almost black') && !viewSource.includes("rgba(3, 9, 13, .88)") && viewSource.includes('// Foreground canopy occlusion'), '시야 음영 없이 전체 지도를 표시하면서 전경 나무 수관 가림은 유지')
 
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')

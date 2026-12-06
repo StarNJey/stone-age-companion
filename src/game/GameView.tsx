@@ -213,7 +213,7 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 }
 
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
-type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
+type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean; rare?: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean }
 
 function natureMarkerPosition(marker: NatureMarker, time: number): Point {
@@ -222,7 +222,7 @@ function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   const radius = marker.species === 'desertFox' ? .48 : marker.species === 'scorpion' ? .28 : marker.species === 'fish' ? .24 : .34
   return { x: marker.x + Math.sin(phase) * radius, y: marker.y + Math.cos(phase * .82) * radius * .58 }
 }
-type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean }
+type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean }
 type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 'aru' | 'ara'; alreadyVisited: boolean }
 type PendingBuildingVisit = { buildingId: string; characterId: 'aru' | 'ara'; expiresAt: number }
 type WorldRenderIndex = {
@@ -2096,6 +2096,7 @@ export default function GameView() {
               characterId: active.id === 'ara' ? 'ara' : 'aru',
               alreadyKnown: pendingObservation.alreadyKnown,
               recorded: canRecord,
+              rare: pendingObservation.rare,
             })
             const entry = NATURE_GUIDE.find((item) => item.species === pendingObservation.species)
             setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
@@ -2624,7 +2625,7 @@ export default function GameView() {
       if (distance <= 2.2) {
         const recorded = !alreadyKnown && canObserveNature(current, species)
         if (recorded) setGame(observeNature(current, species))
-        setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown, recorded })
+        setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown, recorded, rare: Boolean(clickedMarker?.rare) })
         setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
       } else {
         const candidates = [
@@ -2637,7 +2638,7 @@ export default function GameView() {
           if (attempt !== current && (attempt.units.find((unit) => unit.id === active.id)?.path.length ?? 0) > 0) { route = attempt; break }
         }
         if (route) {
-          pendingAnimalObservationRef.current = { species, target: targetTile, expiresAt: Date.now() + 30000, alreadyKnown }
+          pendingAnimalObservationRef.current = { species, target: targetTile, expiresAt: Date.now() + 30000, alreadyKnown, rare: Boolean(clickedMarker?.rare) }
           setGame(route)
           setToast(entry ? `${entry.label}에게 천천히 다가가고 있어요.` : '자연 친구에게 다가가고 있어요.')
         } else {
@@ -2786,14 +2787,14 @@ export default function GameView() {
               <span className="nature-encounter-ground"/>
             </div>
             <div className="nature-encounter-copy">
-              <span className="nature-encounter-kicker">{natureEncounter.alreadyKnown ? '다시 만난 자연 친구' : '새로운 자연 친구 발견!'}</span>
+              <span className="nature-encounter-kicker">{natureEncounter.alreadyKnown ? '다시 만난 자연 친구' : natureEncounter.rare ? '✨ 아주 희귀한 친구를 만났어요!' : '새로운 자연 친구 발견!'}</span>
               <h2 id="nature-encounter-title">{entry.label}</h2>
               <p className="nature-encounter-description">{entry.description}</p>
               <blockquote className="nature-encounter-greeting">
                 <strong>{natureEncounter.characterId === 'aru' ? '아루' : '아라'}</strong>
                 <p>{natureGreeting(natureEncounter.species, natureEncounter.characterId)}</p>
               </blockquote>
-              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
+              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.rare && natureEncounter.recorded ? '이 맵에서 단 한 번 만날 수 있는 희귀한 친구를 도감에 기록했어요!' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
             </div>
             <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>반가웠어!</button>
           </article>

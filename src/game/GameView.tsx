@@ -67,6 +67,8 @@ function drawTreeEdgeFoliage(
     [edge + 6, -treeHeight * .42, 16, 14],
     [edge + 1, -treeHeight * .30, 14, 12],
     [edge + 12, -treeHeight * .59, 10, 11],
+    [edge + 18, -treeHeight * .49, 13, 12],
+    [edge + 15, -treeHeight * .70, 11, 10],
   ]
   clusters.forEach(([x, y, rx, ry], index) => {
     const jitter = (seeded(seed, index, Math.floor(treeHeight), 8841) - .5) * 3
@@ -1104,6 +1106,33 @@ export default function GameView() {
     ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height)
     const weather = getWeatherForDay(current.seed, current.day)
     const reduceSkyMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    // A low-glare sun disk sits above the landscape on clear days; clouds and rain
+    // are painted afterwards so they can pass in front of it.
+    if (phase !== '밤' && weather === 'sunny') {
+      const sunX = width * .86
+      const sunY = Math.max(42, height * .12)
+      const sunPulse = reduceSkyMotion ? 0 : Math.sin(animationTimeRef.current / 1900) * .7
+      ctx.save()
+      ctx.translate(sunX, sunY)
+      ctx.strokeStyle = 'rgba(255,225,159,.48)'
+      ctx.lineWidth = 1.4
+      for (let ray = 0; ray < 8; ray += 1) {
+        const angle = ray / 8 * Math.PI * 2
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(angle) * 21, Math.sin(angle) * 21)
+        ctx.lineTo(Math.cos(angle) * (26 + sunPulse), Math.sin(angle) * (26 + sunPulse))
+        ctx.stroke()
+      }
+      const sunGlow = ctx.createRadialGradient(-4, -5, 1, 0, 0, 20)
+      sunGlow.addColorStop(0, 'rgba(255,248,207,.98)')
+      sunGlow.addColorStop(.58, 'rgba(255,217,131,.94)')
+      sunGlow.addColorStop(1, 'rgba(245,184,94,.72)')
+      ctx.fillStyle = sunGlow
+      ctx.shadowColor = 'rgba(255,213,132,.4)'
+      ctx.shadowBlur = 16
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+    }
     if (weather === 'cloudy' || weather === 'rainy') {
       const cloudAlpha = phase === '밤' ? .24 : weather === 'rainy' ? .44 : .34
       const cloudDrift = reduceSkyMotion ? 0 : animationTimeRef.current / 90

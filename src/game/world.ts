@@ -1786,7 +1786,7 @@ export function canStartCompanionHearthRest(state: GameState): boolean {
 
 export function startCompanionHearthRest(state: GameState): GameState {
   if (!canStartCompanionHearthRest(state)) return addLog(state, '아루와 아라가 하던 일을 마치면 모닥불 곁에서 함께 쉴 수 있어요.')
-  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100) ?? { x: 8, y: 11 }
+  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100) ?? { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   let next = state
   const reserved = new Set<string>()
   const restTiles = [

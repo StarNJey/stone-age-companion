@@ -337,3 +337,36 @@ assert(rabbitObserved.natureDiscoveries.some((entry) => entry.species === 'rabbi
 const squirrelObserved = world.observeNature(rabbitObserved, 'squirrel')
 assert(squirrelObserved.natureDiscoveries.some((entry) => entry.species === 'squirrel'), '다람쥐 발견이 도감에 저장')
 console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 따라오기, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
+
+// Terrain should form connected landscape regions rather than isolated tile noise.
+for (const seed of [123, 12345, 31415, 2026, 55555]) {
+  let transitions = 0
+  let comparisons = 0
+  const counts = new Map()
+  for (let y = 0; y < world.MAP_H; y += 1) {
+    for (let x = 0; x < world.MAP_W; x += 1) {
+      const terrain = world.terrainAt(x, y, seed)
+      counts.set(terrain, (counts.get(terrain) ?? 0) + 1)
+      if (x + 1 < world.MAP_W) {
+        comparisons += 1
+        if (terrain !== world.terrainAt(x + 1, y, seed)) transitions += 1
+      }
+      if (y + 1 < world.MAP_H) {
+        comparisons += 1
+        if (terrain !== world.terrainAt(x, y + 1, seed)) transitions += 1
+      }
+    }
+  }
+  assert(transitions / comparisons < 0.4, `seed ${seed}: 지형은 한 칸씩 흩어지지 않고 연결된 영역을 형성`)
+  assert((counts.get('forest') ?? 0) > 45, `seed ${seed}: 숲 지역이 충분히 생성`)
+  assert((counts.get('hill') ?? 0) > 60, `seed ${seed}: 언덕 지역이 충분히 생성`)
+  assert((counts.get('meadow') ?? 0) > 10, `seed ${seed}: 초지 지역이 생성`)
+  for (let y = 7; y <= 15; y += 1) for (let x = 3; x <= 12; x += 1) {
+    if (Math.hypot(x - 7.5, y - 11) < 4.8) {
+      const terrain = world.terrainAt(x, y, seed)
+      assert(terrain !== 'hill' && terrain !== 'forest', `seed ${seed}: 시작 정착지 주변의 열린 공간 유지`)
+    }
+  }
+}
+console.log('지형 연결성 검사 통과: 타일 얼룩 억제, 숲·언덕·초지 분포, 시작 정착지 개방 공간')
+

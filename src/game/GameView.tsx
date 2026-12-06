@@ -1412,6 +1412,7 @@ export default function GameView() {
     const current = stateRef.current
     const p = iso(building.x, building.y)
     const buildingPerspective = worldPerspective(building.y)
+    const progress = Math.max(0, Math.min(100, building.progress)) / 100
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(buildingPerspective, buildingPerspective)
     ctx.fillStyle = 'rgba(12,21,16,.34)'; ctx.beginPath(); ctx.ellipse(0, 9, 24, 10, 0, 0, Math.PI * 2); ctx.fill()
     if (building.kind === 'campfire') {

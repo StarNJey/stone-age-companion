@@ -23,6 +23,17 @@ assert(viewSource.includes('const blendWidth = 14'), '서로 다른 바닥 재�
 assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
+assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
+assert(game.mapVersion === 2, '새 마을은 확장 맵 버전으로 시작')
+assert(game.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '아루는 확장 맵 중앙 정착지에서 시작')
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
+assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
+assert(viewSource.includes('perchedOnTreeId') && viewSource.includes('perchedTreeIds.has(node.id)'), '다람쥐는 실제 나무에 앉고 해당 나무 수관이 다람쥐를 덮지 않음')
+assert(viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * .78'), '나무 우측 잎 확장과 동일 비율의 전경 수관')
+assert(viewSource.includes('nextMeteorAtRef = useRef(60 * 60 * 1000)'), '유성은 실제 플레이 시간 한 시간 단위로 예약')
+assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
@@ -69,16 +80,16 @@ let calmMotion = world.newGame(777)
 calmMotion = {
   ...calmMotion,
   units: calmMotion.units.map((unit) => unit.id === 'aru'
-    ? { ...unit, path: [{ x: 8, y: 11 }], order: 'move' }
+    ? { ...unit, path: [{ x: world.MAP_HOME_OFFSET_X + 8, y: world.MAP_HOME_OFFSET_Y + 11 }], order: 'move' }
     : unit.id === 'player'
       ? { ...unit, x: 4, y: 4, path: [{ x: 5, y: 4 }], order: 'move' }
       : unit),
 }
 calmMotion.units.push({ id: 'quiet-settler', name: '주민', color: '#9a8a70', x: 2, y: 2, path: [{ x: 3, y: 2 }], targetId: null, order: 'move', progress: 0, health: 100, autonomous: true, role: 'general', mood: 70, ageDays: 420, lifeStage: 'adult', generation: 0, parents: [] })
 calmMotion = world.tickGame(calmMotion, 1)
-assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 7, '차분한 장면의 주인공 이동은 경제 시계와 분리')
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '차분한 장면의 주인공 이동은 경제 시계와 분리')
 calmMotion = world.advanceCompanionMovement(calmMotion)
-assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 8, '선택된 주인공은 빠른 이동 시계로 실제 이동')
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 8, '선택된 주인공은 빠른 이동 시계로 실제 이동')
 assert(calmMotion.units.find((unit) => unit.id === 'player')?.x === 4 && calmMotion.units.find((unit) => unit.id === 'player')?.path.length === 0, '익명 플레이어 경로는 차분한 장면에서 정지')
 assert(calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.x === 2 && calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.path.length === 0, '배경 주민은 차분한 장면에서 움직이지 않음')
 
@@ -335,7 +346,7 @@ console.log('아루·아라 자율 일상 검사 통과: 아침 정원·산책, 
 let exploration = world.newGame(3321)
 exploration = { ...exploration, selectedUnit: 'aru' }
 const oldLogLength = exploration.log.length
-const guided = world.steerUnit(exploration, 'aru', { x: 9, y: 11 })
+const guided = world.steerUnit(exploration, 'aru', { x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 11 })
 assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '목표 지점 선택은 아루에게 실제 이동 경로를 지정')
 assert(guided.log.length === oldLogLength, '이동 경로 변경은 활동 기록을 과도하게 쌓지 않음')
 const walking = world.advanceCompanionMovement(guided)
@@ -372,12 +383,36 @@ for (const seed of [123, 12345, 31415, 2026, 55555]) {
   assert((counts.get('forest') ?? 0) > 45, `seed ${seed}: 숲 지역이 충분히 생성`)
   assert((counts.get('hill') ?? 0) > 60, `seed ${seed}: 언덕 지역이 충분히 생성`)
   assert((counts.get('meadow') ?? 0) > 10, `seed ${seed}: 초지 지역이 생성`)
-  for (let y = 7; y <= 15; y += 1) for (let x = 3; x <= 12; x += 1) {
-    if (Math.hypot(x - 7.5, y - 11) < 4.8) {
-      const terrain = world.terrainAt(x, y, seed)
-      assert(terrain !== 'hill' && terrain !== 'forest', `seed ${seed}: 시작 정착지 주변의 열린 공간 유지`)
+  for (let y = world.MAP_HOME_OFFSET_Y + 7; y <= world.MAP_HOME_OFFSET_Y + 15; y += 1) {
+    for (let x = world.MAP_HOME_OFFSET_X + 3; x <= world.MAP_HOME_OFFSET_X + 12; x += 1) {
+      if (Math.hypot(x - world.MAP_HOME_CENTER.x, y - world.MAP_HOME_CENTER.y) < 4.8) {
+        const terrain = world.terrainAt(x, y, seed)
+        assert(terrain !== 'hill' && terrain !== 'forest', `seed ${seed}: 시작 정착지 주변의 열린 공간 유지`)
+      }
     }
   }
 }
 console.log('지형 연결성 검사 통과: 타일 얼룩 억제, 숲·언덕·초지 분포, 시작 정착지 개방 공간')
+
+// A legacy 26×20 save is shifted into the center of the expanded map exactly once.
+let oldMap = world.newGame(5150)
+const oldMapUnits = oldMap.units.map((unit) => ({
+  ...unit,
+  x: unit.x - world.MAP_HOME_OFFSET_X,
+  y: unit.y - world.MAP_HOME_OFFSET_Y,
+  path: unit.path.map((point) => ({ x: point.x - world.MAP_HOME_OFFSET_X, y: point.y - world.MAP_HOME_OFFSET_Y })),
+}))
+const oldMapNodes = oldMap.nodes
+  .filter((node) => node.x >= world.MAP_HOME_OFFSET_X && node.x < world.MAP_HOME_OFFSET_X + 26 && node.y >= world.MAP_HOME_OFFSET_Y && node.y < world.MAP_HOME_OFFSET_Y + 20)
+  .map((node) => ({ ...node, x: node.x - world.MAP_HOME_OFFSET_X, y: node.y - world.MAP_HOME_OFFSET_Y }))
+const oldMapBuildings = oldMap.buildings.map((building) => ({ ...building, x: building.x - world.MAP_HOME_OFFSET_X, y: building.y - world.MAP_HOME_OFFSET_Y }))
+oldMap = { ...oldMap, mapVersion: 1, units: oldMapUnits, nodes: oldMapNodes, buildings: oldMapBuildings, gardens: [], jointProjects: [] }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(oldMap), setItem: () => {} } }
+const expandedSave = world.loadGame()
+assert(expandedSave.mapVersion === 2, '기존 저장은 확장 맵 버전으로 한 번만 이전')
+assert(expandedSave.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '기존 저장의 아루 위치를 중앙 정착지로 보존')
+assert(expandedSave.buildings.find((building) => building.kind === 'campfire')?.x === world.MAP_HOME_OFFSET_X + 7, '기존 저장의 모닥불 위치를 중앙 정착지로 보존')
+assert(expandedSave.nodes.every((node) => node.x >= world.MAP_HOME_OFFSET_X && node.x < world.MAP_HOME_OFFSET_X + 26), '기존 자원 좌표를 새 맵으로 옮김')
+console.log('확장 맵 저장 이전 검사 통과: 기존 마을·주민·자원을 중앙에 보존')
+
 

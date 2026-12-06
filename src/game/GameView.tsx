@@ -1153,10 +1153,6 @@ export default function GameView() {
     // No raid markers are drawn in the peaceful village mode.
 
     ctx.restore()
-    }
-    ctx.restore()
-    }
-    ctx.restore()
 
     // A small seasonal celebration leaves warm lanterns around the hearth for one day.
     if ((current.culture?.festivalUntilTick ?? -1) > current.tick) {

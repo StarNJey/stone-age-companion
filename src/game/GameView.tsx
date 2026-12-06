@@ -1470,6 +1470,49 @@ export default function GameView() {
     depthItems.sort((a, b) => a.depth - b.depth || a.order - b.order)
     for (const item of depthItems) item.draw()
 
+    // No raid markers are drawn in the peaceful village mode.
+
+    ctx.restore()
+
+    // Keep unvisited ground almost black, visited areas dim, and reveal a soft
+    // moving circle around the selected companion.
+    {
+      ctx.save()
+      ctx.fillStyle='rgba(3, 9, 13, .88)'
+      ctx.fillRect(0,0,width,height)
+      ctx.globalCompositeOperation='destination-out'
+      ctx.globalAlpha=.42
+      for(const key of current.exploredChunks??[]){
+        const [chunkX,chunkY]=key.split(',').map(Number)
+        if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
+        ctx.fillRect(offsetX+chunkX*12*TILE_W*scale,offsetY+chunkY*12*DEPTH_STEP*scale,12*TILE_W*scale,12*DEPTH_STEP*scale)
+      }
+      ctx.globalAlpha=1
+      const explorer=current.units.find(unit=>unit.id===current.selectedUnit)??current.units.find(unit=>unit.id==='aru')
+      if(explorer){
+        const visual=visualUnitsRef.current[explorer.id]??explorer
+        const cx=offsetX+(visual.x+.5)*TILE_W*scale,cy=offsetY+(visual.y+.5)*DEPTH_STEP*scale
+        const radius=7.7*TILE_W*scale
+        const vision=ctx.createRadialGradient(cx,cy,28*scale,cx,cy,radius)
+        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.68,'rgba(0,0,0,.96)');vision.addColorStop(1,'rgba(0,0,0,0)')
+        ctx.fillStyle=vision;ctx.fillRect(0,0,width,height)
+      }
+      ctx.globalCompositeOperation='source-over'
+      ctx.restore()
+    }
+
+    // Repaint both companions above the darkness mask so exploration fog can
+    // never hide the player characters. Then reapply only nearby foreground
+    // tree crowns so the original behind-the-tree occlusion still works.
+    ctx.save()
+    ctx.translate(offsetX, offsetY)
+    ctx.scale(scale, scale)
+    for (const unit of sceneUnits) drawUnit(ctx, unit, unit.id === current.selectedUnit)
+    ctx.restore()
+
+    ctx.save()
+    ctx.translate(offsetX, offsetY)
+    ctx.scale(scale, scale)
     // Foreground canopy occlusion uses the exact same transform as the base tree.
     // Only the top 78% of the same image is redrawn, so the canopy never resizes or jumps.
     {
@@ -1525,36 +1568,7 @@ export default function GameView() {
       }
     }
 
-    // No raid markers are drawn in the peaceful village mode.
-
     ctx.restore()
-
-    // Keep unvisited ground almost black, visited areas dim, and reveal a soft
-    // moving circle around the selected companion.
-    {
-      ctx.save()
-      ctx.fillStyle='rgba(3, 9, 13, .88)'
-      ctx.fillRect(0,0,width,height)
-      ctx.globalCompositeOperation='destination-out'
-      ctx.globalAlpha=.42
-      for(const key of current.exploredChunks??[]){
-        const [chunkX,chunkY]=key.split(',').map(Number)
-        if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
-        ctx.fillRect(offsetX+chunkX*12*TILE_W*scale,offsetY+chunkY*12*DEPTH_STEP*scale,12*TILE_W*scale,12*DEPTH_STEP*scale)
-      }
-      ctx.globalAlpha=1
-      const explorer=current.units.find(unit=>unit.id===current.selectedUnit)??current.units.find(unit=>unit.id==='aru')
-      if(explorer){
-        const visual=visualUnitsRef.current[explorer.id]??explorer
-        const cx=offsetX+(visual.x+.5)*TILE_W*scale,cy=offsetY+(visual.y+.5)*DEPTH_STEP*scale
-        const radius=7.7*TILE_W*scale
-        const vision=ctx.createRadialGradient(cx,cy,28*scale,cx,cy,radius)
-        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.68,'rgba(0,0,0,.96)');vision.addColorStop(1,'rgba(0,0,0,0)')
-        ctx.fillStyle=vision;ctx.fillRect(0,0,width,height)
-      }
-      ctx.globalCompositeOperation='source-over'
-      ctx.restore()
-    }
 
     // A small seasonal celebration leaves warm lanterns around the hearth for one day.
     if ((current.culture?.festivalUntilTick ?? -1) > current.tick) {

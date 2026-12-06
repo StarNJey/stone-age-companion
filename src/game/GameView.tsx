@@ -344,9 +344,13 @@ function findNatureAnchor(seed: number, preferred: Point, terrains: ReturnType<t
   return best?.point ?? null
 }
 
-function createNatureMarkers(seed: number): NatureMarker[] {
+function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings: GameState['buildings']): NatureMarker[] {
   const markers: NatureMarker[] = []
-  const occupied = new Set<string>()
+  // Keep wildlife and flower patches away from harvest nodes and construction sites.
+  const occupied = new Set([
+    ...nodes.map((node) => `${node.x},${node.y}`),
+    ...buildings.map((building) => `${building.x},${building.y}`),
+  ])
   const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   const riverX = Math.round(MAP_W * .577 + Math.sin(home.y * .038) * 22 + Math.sin(home.y * .017) * 13)
   const meadows = [
@@ -709,6 +713,7 @@ export default function GameView() {
   const pendingAnimalObservationRef = useRef<PendingNatureObservation | null>(null)
   const pendingBuildingVisitRef = useRef<PendingBuildingVisit | null>(null)
   const worldRenderIndexRef = useRef<WorldRenderIndex | null>(null)
+  const natureMarkerCacheRef = useRef<{ seed: number; markers: NatureMarker[] } | null>(null)
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
   const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
   const animationTimeRef = useRef(0)
@@ -831,7 +836,13 @@ export default function GameView() {
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
   const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings.length])
-  const natureMarkers = useMemo(() => createNatureMarkers(game.seed), [game.seed])
+  const natureMarkers = useMemo(() => {
+    const cached = natureMarkerCacheRef.current
+    if (cached?.seed === game.seed) return cached.markers
+    const markers = createNatureMarkers(game.seed, game.nodes, game.buildings)
+    natureMarkerCacheRef.current = { seed: game.seed, markers }
+    return markers
+  }, [game.seed])
   const scenicTreeMarkers = useMemo(() => createScenicTreePoints(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings.length])
 
   const drawWorld = useCallback(() => {

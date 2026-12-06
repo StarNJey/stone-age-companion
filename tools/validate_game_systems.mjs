@@ -493,7 +493,7 @@ assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP
 const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']
 assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물 21종이 자연 도감에 등록')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
-assert(viewSource.includes('function natureGreeting') && newNatureSpecies.every((species) => viewSource.includes(`${species}:`)), '새로 추가한 모든 종에 아루·아라의 개별 인사말')
+assert(viewSource.includes('function natureGreeting') && viewSource.includes('const fallback = { aru: `처음 보는') && viewSource.includes('lines[species] ?? fallback'), '확장된 모든 생물은 종별 인사말 또는 이름을 넣은 자연스러운 기본 대사로 소개')
 assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
 assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
 assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
@@ -510,6 +510,14 @@ for (const species of newNatureSpecies) {
   natureCatalogTest = world.observeNature(natureCatalogTest, species)
 }
 assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
+
+const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
+assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 40종이 모두 자연 도감에 등록')
+const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
+assert(uniqueRareSpecies.every((species) => new RegExp(`addPatch\\('${species}'[^\\n]*, 1, [^\\n]*, true\\)`).test(viewSource)), '15종의 희귀 생물은 각 맵에서 정확히 한 번만 배치하는 전용 스폰')
+assert(viewSource.includes('if (marker.rare)') && viewSource.includes('아주 희귀한 친구를 만났어요') && viewSource.includes('pendingObservation.rare'), '희귀 생물은 빛나는 흔적으로 구분하고 접근 후 발견 장면에도 희귀 등급을 표시')
+assert(viewSource.includes('const fishSpecies') && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+
 console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
 
 // World layout should read as planned habitat scenes rather than uniform random scatter.

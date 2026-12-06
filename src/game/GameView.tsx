@@ -203,9 +203,9 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number }
-type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean }
+type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean }
 type WorldRenderIndex = {
-  nodes: GameState['nodes']; buildings: GameState['buildings']; gardens: GameState['gardens']
+  nodes: GameState['nodes']; occupiedSignature: string
   occupiedTiles: Set<string>; occupiedTreeTiles: Set<string>; nodesByChunk: Map<string, GameState['nodes']>
 }
 type AmbientBird = { tile: Point; screen: Point; phase: number }
@@ -538,7 +538,7 @@ export default function GameView() {
   const isNight = dayPhase === '밤'
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
-  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings])
+  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings.length])
   const natureMarkers = useMemo(() => createNatureMarkers(game.seed), [game.seed])
 
   const drawWorld = useCallback(() => {
@@ -608,8 +608,9 @@ export default function GameView() {
     }
     // Scenic trees and small natural details are presentation-only: they do not
     // create harvest nodes, block paths, or change the saved game state.
+    const occupiedSignature = `${current.buildings.map((building) => `${building.kind}:${building.x}:${building.y}`).join(';')}|${(current.gardens ?? []).map((garden) => `${garden.kind}:${garden.x}:${garden.y}`).join(';')}`
     let renderIndex = worldRenderIndexRef.current
-    if (!renderIndex || renderIndex.nodes !== current.nodes || renderIndex.buildings !== current.buildings || renderIndex.gardens !== current.gardens) {
+    if (!renderIndex || renderIndex.nodes !== current.nodes || renderIndex.occupiedSignature !== occupiedSignature) {
       const occupiedTiles = new Set<string>()
       const occupiedTreeTiles = new Set<string>()
       const nodesByChunk = new Map<string, GameState['nodes']>()
@@ -624,7 +625,7 @@ export default function GameView() {
       }
       for (const building of current.buildings) addOccupied(building.x, building.y)
       for (const garden of current.gardens ?? []) addOccupied(garden.x, garden.y)
-      renderIndex = { nodes: current.nodes, buildings: current.buildings, gardens: current.gardens, occupiedTiles, occupiedTreeTiles, nodesByChunk }
+      renderIndex = { nodes: current.nodes, occupiedSignature, occupiedTiles, occupiedTreeTiles, nodesByChunk }
       worldRenderIndexRef.current = renderIndex
     }
     const { occupiedTiles, occupiedTreeTiles, nodesByChunk } = renderIndex
@@ -1396,6 +1397,7 @@ export default function GameView() {
               species: pendingObservation.species,
               characterId: active.id === 'ara' ? 'ara' : 'aru',
               alreadyKnown: pendingObservation.alreadyKnown,
+              recorded: canRecord,
             })
             const entry = NATURE_GUIDE.find((item) => item.species === pendingObservation.species)
             setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
@@ -1763,9 +1765,6 @@ export default function GameView() {
     const clickedFirefly = !clickedAnimal && !clickedButterfly && !clickedBird && (current.season === '여름' || current.season === '가을') && (currentPhase === '저녁' || currentPhase === '밤')
       ? Array.from({ length: 1 }, (_, index) => ambientFireflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientFirefly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
       : undefined
-    const clickedGarden = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
-      ? [...current.gardens].reverse().find((garden) => (garden.kind === 'wildflower' || garden.kind === 'herb') && Math.hypot(iso(garden.x, garden.y).x - wx, iso(garden.x, garden.y).y - wy) < 17)
-      : undefined
     const clickedMarker = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
       ? [...natureMarkers].reverse().find((marker) => {
           const p = iso(marker.x, marker.y)
@@ -1792,8 +1791,9 @@ export default function GameView() {
       const entry = NATURE_GUIDE.find((item) => item.species === species)
       const distance = Math.abs(active.x - targetTile.x) + Math.abs(active.y - targetTile.y)
       if (distance <= 2.2) {
-        if (!alreadyKnown && canObserveNature(current, species)) setGame(observeNature(current, species))
-        setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown })
+        const recorded = !alreadyKnown && canObserveNature(current, species)
+        if (recorded) setGame(observeNature(current, species))
+        setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown, recorded })
         setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
       } else {
         const candidates = [
@@ -1931,7 +1931,7 @@ export default function GameView() {
                 <strong>{natureEncounter.characterId === 'aru' ? '아루' : '아라'}</strong>
                 <p>{natureGreeting(natureEncounter.species, natureEncounter.characterId)}</p>
               </blockquote>
-              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : '처음 만난 친구를 자연 도감에 기록했어요.'}</small>
+              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
             </div>
             <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>반가웠어!</button>
           </article>

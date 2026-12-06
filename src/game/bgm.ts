@@ -178,7 +178,7 @@ export async function startStarRouteBgm(initialVolume = .24): Promise<BgmControl
   setVolume(initialVolume)
 
   let stopped = false
-  let nextTimer: ReturnType<typeof setTimeout> | undefined
+  let nextTimer: number | undefined
   let nextStart = context.currentTime + .16
   const queueNext = () => {
     const scheduleAt = nextStart + PHRASE_SECONDS * .78

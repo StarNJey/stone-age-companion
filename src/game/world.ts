@@ -2348,7 +2348,14 @@ export function tickGame(state: GameState, speed = 1): GameState {
           if (usesStoneAxe) next.stoneAxeDurability = Math.max(0, (next.stoneAxeDurability ?? 0) - 1)
           if (['berry', 'fish', 'tree', 'stone'].includes(target.kind)) next.knowledge += 1
           if (target.amount <= 0) { unit.targetId = null; unit.order = 'idle'; unit.progress = 0 }
-          if (usesStoneAxe && next.stoneAxeDurability === 0) next = addLog(next, '돌도끼가 오래 사용되어 부러졌어요. 나무 2개·돌 1개·풀 1개로 새 돌도끼를 만들 수 있어요.')
+          if (usesStoneAxe && next.stoneAxeDurability === 0) {
+            // The broken handle and stone flakes can be reused for the next tool,
+            // preventing a soft-lock when the last axe use was spent on one resource type.
+            next.stock.wood += 1
+            next.stock.stone += 1
+            next.stock.fiber += 1
+            next = addLog(next, '돌도끼가 오래 사용되어 부러졌어요. 부러진 손잡이와 돌 조각은 재활용할 수 있어요. 나무 2개·돌 1개·풀 1개로 새 돌도끼를 만들 수 있어요.')
+          }
         }
       } else if (target && target.amount <= 0) { unit.targetId = null; unit.order = 'idle' }
     }

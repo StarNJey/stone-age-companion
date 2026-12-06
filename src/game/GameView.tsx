@@ -210,7 +210,7 @@ type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 
 type PendingBuildingVisit = { buildingId: string; characterId: 'aru' | 'ara'; expiresAt: number }
 type WorldRenderIndex = {
   nodes: GameState['nodes']; occupiedSignature: string
-  occupiedTiles: Set<string>; occupiedTreeTiles: Set<string>; nodesByChunk: Map<string, GameState['nodes']>
+  occupiedTiles: Set<string>; nodesByChunk: Map<string, GameState['nodes']>
 }
 type AmbientBird = { tile: Point; screen: Point; phase: number }
 type AmbientFirefly = { tile: Point; screen: Point; phase: number }
@@ -463,6 +463,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher']
   const insectSpecies: NatureSpecies[] = ['butterfly', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle']
   ctx.save()
+  ctx.globalAlpha = season === '겨울' && plantSpecies.includes(species) ? .72 : 1
   ctx.translate(p.x, p.y - 6)
   const perspective = worldPerspective(marker.y)
   ctx.scale(perspective, perspective)
@@ -557,7 +558,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       for (let petal = 0; petal < 10; petal += 1) { const a = petal/10*Math.PI*2; ctx.beginPath(); ctx.ellipse(Math.cos(a)*4,-20+Math.sin(a)*4,2.1,3,a,0,Math.PI*2); ctx.fill() }
       ctx.fillStyle = '#d5a94f'; ctx.beginPath(); ctx.arc(0,-20,2.5,0,Math.PI*2); ctx.fill()
     } else {
-      const petalColor = species === 'sunflower' ? '#e7b84e' : species === 'forsythia' ? '#eacb62' : species === 'rose' ? '#c66b73' : '#e9c3a5'
+      const petalColor = species === 'sunflower' ? '#e7b84e' : species === 'forsythia' ? '#eacb62' : '#e9c3a5'
       const petals = species === 'sunflower' ? 14 : species === 'forsythia' ? 9 : 8
       for (let petal = 0; petal < petals; petal += 1) {
         const a = petal / petals * Math.PI * 2
@@ -690,6 +691,7 @@ export default function GameView() {
   const [cameraPanVersion, setCameraPanVersion] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const minimapBaseRef = useRef<{ seed: number; season: GameState['season']; canvas: HTMLCanvasElement } | null>(null)
   const layoutRef = useRef<Layout>(emptyLayout)
   const stateRef = useRef(game)
   const characterImagesRef = useRef<Record<'aru' | 'ara', HTMLImageElement | null>>({ aru: null, ara: null })
@@ -703,7 +705,6 @@ export default function GameView() {
   const keysPressedRef = useRef(new Set<string>())
   const lastKeyboardStepRef = useRef(0)
   const joystickRef = useRef<{ pointerId: number | null; x: number; y: number }>({ pointerId: null, x: 0, y: 0 })
-  const lastJoystickStepRef = useRef(0)
   const suppressCanvasTapUntilRef = useRef(0)
   const pendingAnimalObservationRef = useRef<PendingNatureObservation | null>(null)
   const pendingBuildingVisitRef = useRef<PendingBuildingVisit | null>(null)
@@ -904,12 +905,10 @@ export default function GameView() {
     let renderIndex = worldRenderIndexRef.current
     if (!renderIndex || renderIndex.nodes !== current.nodes || renderIndex.occupiedSignature !== occupiedSignature) {
       const occupiedTiles = new Set<string>()
-      const occupiedTreeTiles = new Set<string>()
       const nodesByChunk = new Map<string, GameState['nodes']>()
       const addOccupied = (x: number, y: number) => occupiedTiles.add(`${x},${y}`)
       for (const node of current.nodes) {
         addOccupied(node.x, node.y)
-        if (node.kind === 'tree' && node.amount > 0) occupiedTreeTiles.add(`${node.x},${node.y}`)
         const chunkKey = `${Math.floor(node.x / 16)},${Math.floor(node.y / 16)}`
         const bucket = nodesByChunk.get(chunkKey)
         if (bucket) bucket.push(node)
@@ -917,10 +916,10 @@ export default function GameView() {
       }
       for (const building of current.buildings) addOccupied(building.x, building.y)
       for (const garden of current.gardens ?? []) addOccupied(garden.x, garden.y)
-      renderIndex = { nodes: current.nodes, occupiedSignature, occupiedTiles, occupiedTreeTiles, nodesByChunk }
+      renderIndex = { nodes: current.nodes, occupiedSignature, occupiedTiles, nodesByChunk }
       worldRenderIndexRef.current = renderIndex
     }
-    const { occupiedTiles, occupiedTreeTiles, nodesByChunk } = renderIndex
+    const { occupiedTiles, nodesByChunk } = renderIndex
     const visibleNodes: GameState['nodes'] = []
     for (let chunkY = Math.floor(renderMinY / 16); chunkY <= Math.floor(renderMaxY / 16); chunkY += 1) {
       for (let chunkX = Math.floor(renderMinX / 16); chunkX <= Math.floor(renderMaxX / 16); chunkX += 1) {

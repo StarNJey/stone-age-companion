@@ -1038,8 +1038,8 @@ export function orderMove(state: GameState, unitId: UnitId, point: Point): GameS
 }
 
 /**
- * Quiet steering used by the mobile movement pad and the companion-follow behavior.
- * Unlike orderMove, it does not write a log entry for every small direction change.
+ * Quiet path steering used for companion following and automatic approach actions.
+ * Unlike orderMove, it does not write an activity log entry for each route update.
  */
 export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameState {
   const movingUnit = state.units.find((unit) => unit.id === unitId)

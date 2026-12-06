@@ -699,7 +699,7 @@ export default function GameView() {
   const canvasPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStartRef = useRef({ distance: 0, zoom: 1, centerX: 0, centerY: 0, panX: 0, panY: 0 })
   const cameraPanRef = useRef({ x: 0, y: 0 })
-  const cameraDragRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null)
+  const cameraDragRef = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
   const keysPressedRef = useRef(new Set<string>())
   const lastKeyboardStepRef = useRef(0)
   const joystickRef = useRef<{ pointerId: number | null; x: number; y: number }>({ pointerId: null, x: 0, y: 0 })
@@ -1642,10 +1642,24 @@ export default function GameView() {
           miniCtx.fillStyle = companion.id === 'aru' ? '#fff1c7' : '#ecacb0'
           miniCtx.beginPath(); miniCtx.arc(7 + companion.x / MAP_W * 130, 7 + companion.y / MAP_H * 94, 2.5, 0, Math.PI * 2); miniCtx.fill()
         }
-        const left = Math.max(0, Math.min(1, worldLeft / MAP_W))
-        const top = Math.max(0, Math.min(1, worldTop / MAP_H))
-        const viewW = Math.min(1, width / scale / (TILE_W * MAP_W))
-        const viewH = Math.min(1, height / scale / (DEPTH_STEP * MAP_H))
+        // Invert the isometric transform at the four screen corners so the
+        // viewport rectangle follows the real camera rather than pixel units.
+        const screenCorners = [
+          [worldLeft, worldTop], [worldRight, worldTop],
+          [worldLeft, worldBottom], [worldRight, worldBottom],
+        ]
+        const tileCorners = screenCorners.map(([ix, iy]) => ({
+          x: ix / TILE_W + iy / DEPTH_STEP,
+          y: iy / DEPTH_STEP - ix / TILE_W,
+        }))
+        const minTileX = Math.max(0, Math.min(...tileCorners.map((point) => point.x)))
+        const minTileY = Math.max(0, Math.min(...tileCorners.map((point) => point.y)))
+        const maxTileX = Math.min(MAP_W, Math.max(...tileCorners.map((point) => point.x)))
+        const maxTileY = Math.min(MAP_H, Math.max(...tileCorners.map((point) => point.y)))
+        const left = minTileX / MAP_W
+        const top = minTileY / MAP_H
+        const viewW = Math.max(0, (maxTileX - minTileX) / MAP_W)
+        const viewH = Math.max(0, (maxTileY - minTileY) / MAP_H)
         miniCtx.fillStyle = 'rgba(255,246,216,.12)'; miniCtx.strokeStyle = '#fff6d8'; miniCtx.lineWidth = 1.35
         miniCtx.fillRect(7 + left * 130, 7 + top * 94, Math.max(3, viewW * 130), Math.max(3, viewH * 94))
         miniCtx.strokeRect(7 + left * 130, 7 + top * 94, Math.max(3, viewW * 130), Math.max(3, viewH * 94))
@@ -2019,7 +2033,7 @@ export default function GameView() {
 
   function handleCanvasPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (event.pointerType !== 'touch') {
-      cameraDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+      cameraDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false }
       try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Optional capture. */ }
       return
     }
@@ -2045,7 +2059,7 @@ export default function GameView() {
     if (drag && drag.pointerId === event.pointerId) {
       const dx = event.clientX - drag.x
       const dy = event.clientY - drag.y
-      if (Math.hypot(event.clientX - (drag.x - (drag.moved ? 0 : dx)), event.clientY - (drag.y - (drag.moved ? 0 : dy))) > 3 || drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3 || drag.moved) {
         drag.moved = true
         cameraPanRef.current.x += dx
         cameraPanRef.current.y += dy
@@ -2099,8 +2113,10 @@ export default function GameView() {
     const scale = layoutRef.current.scale
     const focus = stateRef.current.units.find((unit) => unit.id === stateRef.current.selectedUnit) ?? stateRef.current.units[0]
     if (!focus || !width || !height || !scale) return
-    cameraPanRef.current.x = (focus.x - x) * TILE_W * scale
-    cameraPanRef.current.y = (focus.y - y) * DEPTH_STEP * scale + height * .64 - height * .64
+    const focusIso = iso(focus.x, focus.y)
+    const targetIso = iso(x, y)
+    cameraPanRef.current.x = (focusIso.x - targetIso.x) * scale
+    cameraPanRef.current.y = (focusIso.y - targetIso.y) * scale
     setMapOverview(false)
     setCameraPanVersion((version) => version + 1)
   }
@@ -2388,11 +2404,11 @@ export default function GameView() {
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
       <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} onContextMenu={(event) => event.preventDefault()} aria-label="PC에서는 WASD나 마우스로, 휴대폰에서는 왼쪽 조이스틱과 두 손가락으로 이동·시야를 조절할 수 있습니다." />
-      <canvas ref={minimapRef} className="game-minimap" onClick={handleMinimapClick} aria-label="전체 맵 미니맵. 눌러서 시야를 이동합니다." />
-      <div className="mobile-joystick" aria-label="이동 조이스틱" onPointerDown={handleJoystickPointerDown} onPointerMove={handleJoystickPointerMove} onPointerUp={handleJoystickPointerUp} onPointerCancel={handleJoystickPointerUp}>
+      <canvas ref={minimapRef} className="game-minimap" style={{ bottom: kidPanelOpen ? 'calc(min(28dvh, 230px) + 76px)' : undefined }} onClick={handleMinimapClick} aria-label="전체 맵 미니맵. 눌러서 시야를 이동합니다." />
+      {!kidPanelOpen && <div className="mobile-joystick" aria-label="이동 조이스틱" onPointerDown={handleJoystickPointerDown} onPointerMove={handleJoystickPointerMove} onPointerUp={handleJoystickPointerUp} onPointerCancel={handleJoystickPointerUp}>
         <span className="joystick-ring"/>
         <span className="joystick-thumb" style={{ transform: `translate(${stickOffset.x}px, ${stickOffset.y}px)` }}/>
-      </div>
+      </div>}
       <div className="game-topline">
         <div className="game-title-block">
           <span className="game-eyebrow">서두르지 않아도 되는 곳</span>

@@ -408,7 +408,38 @@ for (const seed of [123, 12345, 31415, 2026, 55555]) {
     }
   }
 }
-console.log('지형 연결성 검사 통과: 타일 얼룩 억제, 숲·언덕·초지 분포, 시작 정착지 개방 공간')
+console.log('지형 연결성 검사 통과: 타일 얼룩 억제, 숲·언덕·초지·사막 분포, 시작 정착지 개방 공간')
+const desertSeed = 12345
+assert(world.terrainAt(Math.round(world.MAP_W * .16), Math.round(world.MAP_H * .53), desertSeed) === 'desert', '사막 지형은 지도 한 곳의 중심부에 모여 생성')
+assert(world.terrainAt(Math.round(world.MAP_HOME_CENTER.x), Math.round(world.MAP_HOME_CENTER.y), desertSeed) !== 'desert', '시작 마을은 사막 구역과 겹치지 않음')
+const shallowWorld = world.newGame(88221)
+let shallowGoal = null
+let shallowDistance = Infinity
+let deepGoal = null
+for (let y = 3; y < world.MAP_H - 3; y += 1) {
+  const riverX = Math.round(world.MAP_W * .577 + Math.sin(y * .038) * 22 + Math.sin(y * .017) * 13)
+  const candidate = { x: riverX - 5, y }
+  if (world.terrainAt(candidate.x, candidate.y, shallowWorld.seed) === 'shallowWater') {
+    const unit = shallowWorld.units.find((item) => item.id === 'aru')
+    const distance = Math.abs(unit.x - candidate.x) + Math.abs(unit.y - candidate.y)
+    if (distance > 5 && distance < shallowDistance) { shallowGoal = candidate; shallowDistance = distance; deepGoal = { x: riverX, y } }
+  }
+}
+assert(shallowGoal && deepGoal, '강 가장자리에 걸어 들어갈 수 있는 얕은 물과 가운데 깊은 물이 모두 생성')
+const shallowRoute = world.orderMove(shallowWorld, 'aru', shallowGoal)
+const shallowPath = shallowRoute.units.find((unit) => unit.id === 'aru').path
+assert(shallowPath.length > 0 && shallowPath.at(-1).x === shallowGoal.x && shallowPath.at(-1).y === shallowGoal.y, '아루는 얕은 물가까지 실제 이동 경로를 찾음')
+assert(shallowPath.every((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) !== 'water'), '얕은 물로 가는 경로도 깊은 물을 통과하지 않음')
+const deepRoute = world.orderMove(shallowWorld, 'aru', deepGoal)
+assert(!deepRoute.units.find((unit) => unit.id === 'aru').path.some((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) === 'water'), '가운데 깊은 물은 계속 이동 경로에서 차단')
+assert(shallowWorld.nodes.filter((node) => node.kind === 'fish').every((node) => world.terrainAt(node.x, node.y, shallowWorld.seed) === 'shallowWater'), '채집 물고기 자원은 얕은 물가에만 배치')
+assert((shallowWorld.exploredChunks ?? []).length > 0, '새 게임은 시작 주변 탐험 구역을 저장')
+let fogWalk = world.orderMove(shallowWorld, 'aru', { x: world.MAP_HOME_OFFSET_X - 22, y: world.MAP_HOME_OFFSET_Y - 7 })
+const fogInitial = new Set(shallowWorld.exploredChunks ?? [])
+for (let step = 0; step < 40 && fogWalk.units.find((unit) => unit.id === 'aru').path.length; step += 1) fogWalk = world.advanceCompanionMovement(fogWalk)
+assert((fogWalk.exploredChunks ?? []).length >= fogInitial.size, '동료가 이동하면 새 탐험 청크가 저장되고 이전 탐험 기록은 유지')
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '추가된 사막·얕은 물 생물이 자연 도감에 등록')
+console.log('사막·얕은 물·이동·탐험 시야 검사 통과: 깊은 물 차단, 얕은 물 통과, 사막 중심, 탐험 기록 저장')
 
 // A legacy 26×20 save is shifted into the center of the expanded map exactly once.
 let oldMap = world.newGame(5150)
@@ -441,13 +472,18 @@ assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '�
 assert(viewSource.includes('const timer = window.setTimeout(() => setSaveState(saveGame(game) ? \'saved\' : \'error\'), 700)'), '대형 저장 데이터는 상태 변경마다 연속 직렬화하지 않음')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
 
-const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew']
-assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물 15종이 자연 도감에 등록')
+const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물 21종이 자연 도감에 등록')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
 assert(viewSource.includes('function natureGreeting') && newNatureSpecies.every((species) => viewSource.includes(`${species}:`)), '새로 추가한 모든 종에 아루·아라의 개별 인사말')
 assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
 assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
 assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
+assert(viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)'), '자원 나무의 기본 그림과 전경 수관에 같은 잎 보정을 적용')
+assert(viewSource.includes('natureMarkerPosition') && viewSource.includes('time / (marker.species === \'desertFox\' ? 7200 : 9200)'), '자연 도감 대상도 천천히 이동하며 클릭 위치가 움직임을 따라감')
+assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
+assert(viewSource.includes('current.exploredChunks') && viewSource.includes('rgba(3, 9, 13, .88)') && viewSource.includes('globalCompositeOperation=\'destination-out\''), '미탐험 지역은 어둡게, 방문한 지역과 동료 주변은 단계적으로 밝게')
+assert(viewSource.includes('나무 · 바위 · 풀을 눌러 채집') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)'), '화면에 자원 채집 조작 안내를 표시하고 클릭 시 실제 채집 명령')
 assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
 assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
 assert(viewSource.includes('아이 놀이 메뉴 열기') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 아이 놀이 메뉴에 유지')

@@ -345,6 +345,36 @@ function createNatureMarkers(seed: number): NatureMarker[] {
   return markers
 }
 
+function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): string {
+  const lines: Record<NatureSpecies, { aru: string; ara: string }> = {
+    deer: { aru: '우와, 사슴이다! 안녕, 천천히 풀을 먹어. 우리는 멀리서 조용히 볼게!', ara: '어머, 사슴이야! 정말 우아하다. 놀라지 않게 살금살금 인사하자!' },
+    rabbit: { aru: '토끼야, 안녕! 귀가 쫑긋쫑긋 움직이는 게 정말 귀여워!', ara: '꺄, 숲토끼다! 폭신폭신해 보여. 맛있는 풀 많이 먹어!' },
+    squirrel: { aru: '다람쥐 안녕! 도토리를 꼭 안고 있네. 볼이 통통해서 귀여워!', ara: '우와, 다람쥐다! 나무 위에서 만나다니 신기해. 반가워!' },
+    bird: { aru: '작은 새야 안녕! 예쁜 목소리로 노래해 줘!', ara: '와아, 새가 날아왔어! 작은 날개가 바쁘게 움직이네!' },
+    sparrow: { aru: '참새다! 짹짹 안녕! 작고 동그란 모습이 귀여워!', ara: '어머, 참새들이 모였어! 무슨 이야기를 나누고 있을까?' },
+    magpie: { aru: '까치야 안녕! 반짝이는 깃털과 긴 꼬리가 멋지다!', ara: '우와, 까치다! 좋은 소식을 가져온 것처럼 반가워!' },
+    duck: { aru: '청둥오리 안녕! 물 위를 둥실둥실 떠가는 모습이 멋져!', ara: '꽥꽥, 오리다! 물결을 살살 가르며 헤엄치네!' },
+    kingfisher: { aru: '물총새다! 파란 깃털이 보석처럼 반짝여. 정말 예뻐!', ara: '와, 물총새야! 물가를 쌩 하고 날아가는 모습이 신기해!' },
+    butterfly: { aru: '나비야 안녕! 날개를 팔랑팔랑, 꽃 구경 같이 할래?', ara: '와아, 나비다! 알록달록 날개가 꽃잎처럼 예뻐!' },
+    firefly: { aru: '반딧불이 안녕! 작은 별이 풀숲에 내려온 것 같아!', ara: '어머, 반짝반짝 빛나! 밤길을 밝혀줘서 고마워!' },
+    grasshopper: { aru: '메뚜기야 안녕! 긴 다리로 폴짝 뛰는 게 대단해!', ara: '앗, 풀잎 위에 메뚜기다! 어디까지 점프할 수 있을까?' },
+    ladybug: { aru: '무당벌레다! 빨간 등에 까만 점이 콕콕, 정말 귀여워!', ara: '우와, 무당벌레야! 손가락 끝에 살짝 앉아 줄래?' },
+    stagBeetle: { aru: '사슴벌레다! 멋진 집게 턱을 가졌네. 안녕!', ara: '와, 사슴벌레! 나무 위 작은 용사처럼 멋지다!' },
+    honeybee: { aru: '꿀벌아 안녕! 꽃가루 모으느라 바쁘구나. 조심히 다녀!', ara: '윙윙, 꿀벌이다! 꽃들을 도와줘서 고마워!' },
+    rhinocerosBeetle: { aru: '장수풍뎅이다! 작은 뿔이 멋져. 만나서 반가워!', ara: '우와, 장수풍뎅이! 갑옷처럼 반짝이는 등이 멋지다!' },
+    wildflower: { aru: '들꽃아 안녕! 작은 꽃잎이 햇빛을 받아 반짝반짝해!', ara: '예쁜 들꽃을 찾았어! 바람에 살랑이는 모습이 참 좋아!' },
+    herb: { aru: '향기 풀을 찾았다! 가까이 오니 싱그러운 냄새가 나!', ara: '우와, 향기로운 풀이야! 우리 곁에서 오래 자라렴!' },
+    sunflower: { aru: '해바라기다! 나보다 훨씬 크네. 햇님을 보고 있구나!', ara: '와아, 커다란 노란 꽃! 얼굴처럼 활짝 웃는 것 같아!' },
+    dandelion: { aru: '민들레야 안녕! 하얀 씨앗을 후- 불면 어디로 날아갈까?', ara: '어머, 민들레 홀씨다! 바람을 타고 멀리 여행하겠네!' },
+    forsythia: { aru: '개나리다! 노란 꽃이 봄 햇살처럼 환하게 피었어!', ara: '우와, 개나리꽃! 가지마다 노란 별이 달린 것 같아!' },
+    rose: { aru: '장미야 안녕! 꽃잎이 겹겹이 포개져 정말 예쁘다!', ara: '향긋한 장미다! 조심조심 가까이에서 구경하자!' },
+    venusFlytrap: { aru: '파리지옥이다! 잎이 작은 입처럼 생겼네. 정말 신기해!', ara: '어머, 잎이 덫이라고? 식물도 이렇게 특별하구나!' },
+    sundew: { aru: '끈끈이주걱이다! 잎의 반짝이는 방울이 보석 같아!', ara: '우와, 이슬방울 같은 끈끈이가 있어! 신기한 식물이야!' },
+    fish: { aru: '물고기 안녕! 물속에서 반짝반짝 헤엄치는구나!', ara: '와, 물고기다! 맑은 물에서 꼬리를 살랑살랑 흔드네!' },
+  }
+  return lines[species][characterId]
+}
+
 type SkyPlayState = {
   activeMs: number
   nextMeteorAt: number
@@ -1455,12 +1485,13 @@ export default function GameView() {
             pendingAnimalObservationRef.current = null
             const canRecord = !pendingObservation.alreadyKnown && canObserveNature(latest, pendingObservation.species)
             if (canRecord) setGame((state) => observeNature(state, pendingObservation.species))
-            const notes: Record<PendingNatureObservation['species'], string> = {
-              deer: '사슴이 풀밭에서 조용히 풀을 뜯는 모습', rabbit: '숲토끼가 풀잎을 먹는 모습', squirrel: '다람쥐가 도토리를 모으는 모습', butterfly: '나비가 꽃 사이를 날아다니는 모습',
-              bird: '강가의 새가 하늘을 가로지르는 모습', firefly: '반딧불이가 풀숲을 밝히는 모습', fish: '물고기가 맑은 강물 속을 헤엄치는 모습', wildflower: '들꽃이 햇살 아래 피어 있는 모습', herb: '향기 풀이 바람에 흔들리는 모습',
-            }
-            const note = notes[pendingObservation.species]
-            setToast(pendingObservation.alreadyKnown ? `${note}을 다시 만났어요.` : canRecord ? `${note}을 자연 도감에 기록했어요!` : '지금은 관찰하기 어려워요. 다음에 다시 살펴봐요.')
+            setNatureEncounter({
+              species: pendingObservation.species,
+              characterId: active.id === 'ara' ? 'ara' : 'aru',
+              alreadyKnown: pendingObservation.alreadyKnown,
+            })
+            const entry = NATURE_GUIDE.find((item) => item.species === pendingObservation.species)
+            setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
           }
         }
       }
@@ -1847,31 +1878,35 @@ export default function GameView() {
     const clickedGarden = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
       ? [...current.gardens].reverse().find((garden) => (garden.kind === 'wildflower' || garden.kind === 'herb') && Math.hypot(iso(garden.x, garden.y).x - wx, iso(garden.x, garden.y).y - wy) < 17)
       : undefined
-    const clickedNatureNode = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly && !clickedGarden
+    const clickedMarker = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly
+      ? [...natureMarkers].reverse().find((marker) => {
+          const p = iso(marker.x, marker.y)
+          return Math.hypot(p.x - wx, p.y - 8 - wy) < 20
+        })
+      : undefined
+    const clickedGarden = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly && !clickedMarker
+      ? [...current.gardens].reverse().find((garden) => (garden.kind === 'wildflower' || garden.kind === 'herb') && Math.hypot(iso(garden.x, garden.y).x - wx, iso(garden.x, garden.y).y - wy) < 17)
+      : undefined
+    const clickedNatureNode = !clickedAnimal && !clickedButterfly && !clickedBird && !clickedFirefly && !clickedMarker && !clickedGarden
       ? [...current.nodes].reverse().find((node) => (node.kind === 'deer' || node.kind === 'fish') && node.amount > 0 && Math.hypot(iso(node.x, node.y).x - wx, iso(node.x, node.y).y - wy) < 24)
       : undefined
-    if ((clickedAnimal || clickedButterfly || clickedBird || clickedFirefly || clickedGarden || clickedNatureNode) && !buildMode) {
+    if (clickedAnimal || clickedButterfly || clickedBird || clickedFirefly || clickedMarker || clickedGarden || clickedNatureNode) {
       setMapOverview(false)
       setKidPanelOpen(false)
       const gardenSpecies = clickedGarden?.kind === 'wildflower' ? 'wildflower' : clickedGarden?.kind === 'herb' ? 'herb' : null
-      const species: PendingNatureObservation['species'] = clickedAnimal ? clickedAnimal.species : clickedButterfly ? 'butterfly' : clickedBird ? 'bird' : clickedFirefly ? 'firefly' : clickedNatureNode ? clickedNatureNode.kind as 'deer' | 'fish' : gardenSpecies!
-      const animalName = species === 'deer' ? '사슴' : species === 'rabbit' ? '숲토끼' : species === 'squirrel' ? '다람쥐' : species === 'butterfly' ? '나비' : species === 'bird' ? '강가의 새' : species === 'firefly' ? '반딧불이' : species === 'fish' ? '물고기' : species === 'wildflower' ? '들꽃' : '향기 풀'
+      const species: NatureSpecies = clickedAnimal ? clickedAnimal.species : clickedButterfly ? 'butterfly' : clickedBird ? 'bird' : clickedFirefly ? 'firefly' : clickedMarker ? clickedMarker.species : clickedNatureNode ? clickedNatureNode.kind as 'deer' | 'fish' : gardenSpecies!
       const targetTile = clickedAnimal
         ? (() => { const position = ambientAnimalPosition(clickedAnimal, animationTimeRef.current); return { x: Math.round(position.x), y: Math.round(position.y) } })()
-        : clickedButterfly?.tile ?? clickedBird?.tile ?? clickedFirefly?.tile ?? (clickedNatureNode ? { x: clickedNatureNode.x, y: clickedNatureNode.y } : { x: clickedGarden!.x, y: clickedGarden!.y })
+        : clickedButterfly?.tile ?? clickedBird?.tile ?? clickedFirefly?.tile ?? (clickedMarker ? { x: clickedMarker.x, y: clickedMarker.y } : clickedNatureNode ? { x: clickedNatureNode.x, y: clickedNatureNode.y } : { x: clickedGarden!.x, y: clickedGarden!.y })
       const active = current.units.find((unit) => unit.id === current.selectedUnit)
       if (!active) return
       const alreadyKnown = current.natureDiscoveries.some((item) => item.species === species)
+      const entry = NATURE_GUIDE.find((item) => item.species === species)
       const distance = Math.abs(active.x - targetTile.x) + Math.abs(active.y - targetTile.y)
       if (distance <= 2.2) {
-        const canRecord = canObserveNature(current, species)
-        if (canRecord) setGame(observeNature(current, species))
-        const objectParticle = ['deer', 'wildflower', 'herb'].includes(species) ? '을' : '를'
-        setToast(alreadyKnown
-          ? `${animalName}${objectParticle} 다시 만났어요. 조용히 지켜봐요.`
-          : canRecord
-            ? `${animalName}${objectParticle} 가까이에서 발견했어요!`
-            : `${animalName}는 지금 관찰하기 어려워요. 계절과 시간을 바꿔 다시 살펴봐요.`)
+        if (!alreadyKnown && canObserveNature(current, species)) setGame(observeNature(current, species))
+        setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown })
+        setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
       } else {
         const candidates = [
           { x: targetTile.x + 1, y: targetTile.y }, { x: targetTile.x - 1, y: targetTile.y },
@@ -1885,41 +1920,24 @@ export default function GameView() {
         if (route) {
           pendingAnimalObservationRef.current = { species, target: targetTile, expiresAt: Date.now() + 30000, alreadyKnown }
           setGame(route)
-          setToast(`${animalName}에게 천천히 다가가고 있어요.`)
+          setToast(entry ? `${entry.label}에게 천천히 다가가고 있어요.` : '자연 친구에게 다가가고 있어요.')
         } else {
-          setToast(`${animalName}가 있는 곳으로 가는 길을 찾지 못했어요.`)
+          setToast('그곳으로 가는 길을 찾지 못했어요.')
         }
       }
       return
     }
-    if (buildMode) {
-      const next = placeBuilding(current, buildMode, point)
-      setGame(next); setBuildMode(null)
-      setToast(next.buildings.length > current.buildings.length ? `${buildingNames[buildMode]} 건설을 시작했습니다.` : next.log[0])
-      return
-    }
+    pendingAnimalObservationRef.current = null
     const clickedNode = [...current.nodes].reverse().find((node) => {
       if (node.amount <= 0) return false
-      if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') return false
-      if (node.kind === 'iron' && current.era !== '초기 철기') return false
-      const p = iso(node.x, node.y); return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : node.kind === 'deer' ? 28 : 20)
+      const p = iso(node.x, node.y)
+      return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : 20)
     })
-    if (clickedNode && !showParentPanel) {
-      pendingAnimalObservationRef.current = null
-      setSelectedNode(null)
-      const objectLabel = clickedNode.kind === 'tree' ? '나무 그늘' : clickedNode.kind === 'berry' ? '열매 덤불' : clickedNode.kind === 'deer' ? '사슴' : '작은 자연물'
-      setToast(`${objectLabel}을 가까이서 살펴봐요.`)
-      return
-    }
     if (clickedNode) {
-      pendingAnimalObservationRef.current = null
-      setSelectedNode(clickedNode.id)
-      setGame((prev) => orderGather(prev, prev.selectedUnit, clickedNode.id))
-      setToast(`${selectedUnit.name}에게 ${resourceMeta[clickedNode.kind].label} 작업을 맡겼습니다.`)
+      const label = clickedNode.kind === 'tree' ? '나무' : clickedNode.kind === 'stone' ? '돌멩이' : clickedNode.kind === 'berry' ? '열매' : '자연물'
+      setToast(`${label}을 가까이에서 살펴봐요.`)
       return
     }
-    pendingAnimalObservationRef.current = null
-    setSelectedNode(null)
     setGame((prev) => orderMove(prev, prev.selectedUnit, point))
     setToast(`${selectedUnit.name}에게 이동을 지시했습니다.`)
   }

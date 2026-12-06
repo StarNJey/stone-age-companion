@@ -162,7 +162,6 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
       const familyOffsets: Point[] = [
         { x: -1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: -1 }, { x: 2, y: 0 },
       ]
-      const offset = familyOffsets[index % 2]
       for (let attempt = 0; attempt < familyOffsets.length && !chosen; attempt += 1) {
         const nextOffset = familyOffsets[(index % 2 + attempt) % familyOffsets.length]
         const x = anchor.x + nextOffset.x
@@ -238,8 +237,14 @@ type AmbientFirefly = { tile: Point; screen: Point; phase: number }
 type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower' | 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms'
 
 function ambientButterflyPosition(seed: number, index: number, time: number): AmbientButterfly | null {
-  const tx = 2 + Math.floor(seeded(seed, index * 7 + 2, index * 11 + 3, 233) * (MAP_W - 4))
-  const ty = 2 + Math.floor(seeded(seed, index * 13 + 1, index * 5 + 6, 239) * (MAP_H - 4))
+  const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
+  const anchor = findNatureAnchor(seed, { x: home.x + 27, y: home.y + 2 }, ['meadow', 'grass'], 32, 9233)
+  if (!anchor) return null
+  // Three butterflies drift as one small group above the flower meadow.
+  const formation: Point[] = [{ x: -1, y: 0 }, { x: 1, y: -1 }, { x: 0, y: 2 }]
+  const offset = formation[index % formation.length]
+  const tx = anchor.x + offset.x
+  const ty = anchor.y + offset.y
   const terrain = terrainAt(tx, ty, seed)
   if (terrain !== 'meadow' && terrain !== 'grass') return null
   const base = iso(tx, ty)

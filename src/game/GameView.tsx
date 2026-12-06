@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
-import { Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
+import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, newGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
@@ -1150,15 +1150,7 @@ export default function GameView() {
 
     ctx.restore()
     }
-    // Completed allied trade-route waymarkers appear as small standing stones near the trade post.
-    if (showParentPanel) for (const project of (current.jointProjects ?? []).filter((item) => item.completed)) {
-      const p = iso(project.x, project.y)
-      ctx.save(); ctx.translate(p.x, p.y)
-      ctx.fillStyle = 'rgba(15,22,17,.36)'; ctx.beginPath(); ctx.ellipse(0, 7, 13, 4, 0, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#a69b7d'; ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-5, -18); ctx.lineTo(-1, -25); ctx.lineTo(5, -20); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill()
-      ctx.strokeStyle = '#5a5749'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-2, -17); ctx.lineTo(2, -12); ctx.lineTo(-2, -7); ctx.stroke()
-      ctx.fillStyle = '#e7d5ad'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('산책길 표지', 0, -30)
-      ctx.restore()
+    ctx.restore()
     }
     ctx.restore()
 
@@ -1918,6 +1910,32 @@ export default function GameView() {
         </div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
+      {natureEncounter && (() => {
+        const entry = NATURE_GUIDE.find((item) => item.species === natureEncounter.species)
+        if (!entry) return null
+        return <div className="nature-encounter-backdrop" role="presentation" onClick={() => setNatureEncounter(null)}>
+          <article className="nature-encounter-card" role="dialog" aria-modal="true" aria-labelledby="nature-encounter-title" onClick={(event) => event.stopPropagation()}>
+            <button type="button" className="nature-encounter-close" aria-label="발견 팝업 닫기" onClick={() => setNatureEncounter(null)}><X size={18}/></button>
+            <div className="nature-encounter-art" aria-hidden="true">
+              <span className="nature-encounter-spark spark-one">✦</span>
+              <span className="nature-encounter-spark spark-two">✧</span>
+              <span className="nature-encounter-emoji">{entry.icon}</span>
+              <span className="nature-encounter-ground"/>
+            </div>
+            <div className="nature-encounter-copy">
+              <span className="nature-encounter-kicker">{natureEncounter.alreadyKnown ? '다시 만난 자연 친구' : '새로운 자연 친구 발견!'}</span>
+              <h2 id="nature-encounter-title">{entry.label}</h2>
+              <p className="nature-encounter-description">{entry.description}</p>
+              <blockquote className="nature-encounter-greeting">
+                <strong>{natureEncounter.characterId === 'aru' ? '아루' : '아라'}</strong>
+                <p>{natureGreeting(natureEncounter.species, natureEncounter.characterId)}</p>
+              </blockquote>
+              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : '처음 만난 친구를 자연 도감에 기록했어요.'}</small>
+            </div>
+            <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>반가웠어!</button>
+          </article>
+        </div>
+      })()}
       {showParentPanel && <aside className="game-sidebar parent-panel-open" aria-label="부모 메뉴">
         <div className="game-side-heading"><div><span>보호자 안내</span><strong>놀이 기능은 아이 화면에 모아 두었어요</strong></div></div>
         <p className="parent-menu-copy">친구와 산책하기, 마을 꾸미기, 동식물 관찰은 부모 메뉴가 아닌 아래의 놀이 메뉴에서 그대로 이용할 수 있습니다. 이 화면에는 별도의 관리·전투·교역 기능을 두지 않았습니다.</p>

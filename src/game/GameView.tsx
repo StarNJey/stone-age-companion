@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, TILE_W, TRADE_OFFERS, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
+  BUILDINGS, MAP_H, MAP_W, TILE_W, TRADE_OFFERS, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
   getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
   type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, SAVE_KEY
 } from './world'
@@ -243,7 +243,7 @@ export default function GameView() {
   const [mapOverview, setMapOverview] = useState(false)
   const [cameraZoom, setCameraZoom] = useState(1)
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
-  const [toast, setToast] = useState('숲길을 따라 천천히 둘러봐요.')
+  const [toast, setToast] = useState('가고 싶은 곳을 눌러 이동해요.')
   const [saveState, setSaveState] = useState<'saved' | 'error'>('saved')
   const [hasBackup, setHasBackup] = useState(() => { try { return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`${SAVE_KEY}:backup`)) } catch { return false } })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -256,9 +256,6 @@ export default function GameView() {
   const canvasPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStartRef = useRef({ distance: 0, zoom: 1 })
   const suppressCanvasTapUntilRef = useRef(0)
-  const stickPointerRef = useRef<{ pointerId: number; centerX: number; centerY: number; dx: number; dy: number } | null>(null)
-  const stickKnobRef = useRef<HTMLSpanElement | null>(null)
-  const lastStickCommandAtRef = useRef(0)
   const pendingAnimalObservationRef = useRef<PendingNatureObservation | null>(null)
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
   const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
@@ -318,6 +315,14 @@ export default function GameView() {
     }, interval)
     return () => window.clearInterval(timer)
   }, [paused, speed, kidPanelOpen, mapOverview, showParentPanel])
+
+  useEffect(() => {
+    if (!game.calmScene || paused || kidPanelOpen || mapOverview || showParentPanel) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setGame((current) => advanceCompanionMovement(current))
+    }, 360)
+    return () => window.clearInterval(timer)
+  }, [game.calmScene, paused, kidPanelOpen, mapOverview, showParentPanel])
 
   const selectedUnit = game.units.find((unit) => unit.id === game.selectedUnit) ?? game.units[0]
   const ageCheck = canAdvanceEra(game)
@@ -463,10 +468,8 @@ export default function GameView() {
     ctx.fillStyle = groundLighting
     ctx.fillRect(0, 0, MAP_W * TILE_W, MAP_H * DEPTH_STEP)
 
-    // Feather material transitions across shared tile edges. Base colors are flat
-    // and deterministic; only unlike neighboring terrain types receive this narrow
-    // continuous blend, so grass-to-earth boundaries never leave a hairline gap.
-    const blendWidth = 6
+    // Blend unlike ground materials across a broad transition zone, not a sharp edge.
+    const blendWidth = 18
     for (let y = 0; y < MAP_H; y += 1) {
       for (let x = 0; x < MAP_W; x += 1) {
         const terrain = terrainAt(x, y, current.seed)
@@ -1069,32 +1072,10 @@ export default function GameView() {
         const dx = unit.x - visual.x
         const dy = unit.y - visual.y
         if ((unit.id === 'aru' || unit.id === 'ara') && Math.abs(dx) > .01) facingRef.current[unit.id] = dx < 0 ? -1 : 1
-        visual.x += dx * .075
-        visual.y += dy * .075
-        if (Math.abs(dx) < .012) visual.x = unit.x
-        if (Math.abs(dy) < .012) visual.y = unit.y
-      }
-      // While the pad is held, continuously steer one neighboring tile at a time.
-      // The simulation tick controls walking speed, so this remains gentle at all game speeds.
-      const stick = stickPointerRef.current
-      if (stick && Math.hypot(stick.dx, stick.dy) > 7 && now - lastStickCommandAtRef.current > 1900) {
-        lastStickCommandAtRef.current = now
-        const magnitude = Math.hypot(stick.dx, stick.dy) || 1
-        const nx = stick.dx / magnitude
-        const ny = stick.dy / magnitude
-        const directions = [
-          { x: 1, y: 0, sx: 1, sy: 0 },
-          { x: 0, y: 1, sx: 0, sy: 1 },
-          { x: -1, y: 0, sx: -1, sy: 0 },
-          { x: 0, y: -1, sx: 0, sy: -1 },
-        ]
-        const direction = directions.map((item) => ({ ...item, score: item.sx * nx + item.sy * ny })).sort((a, b) => b.score - a.score)[0]
-        if (direction && direction.score > 0) {
-          setGame((state) => {
-            const active = state.units.find((unit) => unit.id === state.selectedUnit)
-            return active ? steerUnit(state, active.id, { x: active.x + direction.x, y: active.y + direction.y }) : state
-          })
-        }
+        visual.x += dx * .24
+        visual.y += dy * .24
+        if (Math.abs(dx) < .02) visual.x = unit.x
+        if (Math.abs(dy) < .02) visual.y = unit.y
       }
       const pendingObservation = pendingAnimalObservationRef.current
       if (pendingObservation) {
@@ -1294,7 +1275,7 @@ export default function GameView() {
       const idlePoses = ['idle', 'look-left', 'idle', 'look-right', 'idle', 'confident']
       const idlePose = idlePoses[Math.floor(animationTimeRef.current / 7800) % idlePoses.length]
       const spriteKey = moving
-        ? (Math.floor(animationTimeRef.current / 700) % 2 === 0 ? 'walk-a' : 'walk-b')
+        ? (Math.floor(animationTimeRef.current / 180) % 2 === 0 ? 'walk-a' : 'walk-b')
         : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
           ? 'wave'
           : unit.order === 'sleep' || unit.companionTask === 'hearth_chat'
@@ -1428,39 +1409,6 @@ export default function GameView() {
     if (mapOverview) return
     event.preventDefault()
     adjustCameraZoom(event.deltaY < 0 ? .08 : -.08)
-  }
-
-  function updateStickPosition(event: ReactPointerEvent<HTMLDivElement>) {
-    const gesture = stickPointerRef.current
-    if (!gesture || gesture.pointerId !== event.pointerId) return
-    let dx = event.clientX - gesture.centerX
-    let dy = event.clientY - gesture.centerY
-    const distance = Math.hypot(dx, dy)
-    const maxDistance = 29
-    if (distance > maxDistance) { dx = dx / distance * maxDistance; dy = dy / distance * maxDistance }
-    gesture.dx = dx
-    gesture.dy = dy
-    if (stickKnobRef.current) stickKnobRef.current.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`
-  }
-
-  function handleStickPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    event.preventDefault()
-    pendingAnimalObservationRef.current = null
-    const pad = event.currentTarget.querySelector('.move-stick-base')
-    const rect = pad?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect()
-    stickPointerRef.current = { pointerId: event.pointerId, centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2, dx: 0, dy: 0 }
-    lastStickCommandAtRef.current = 0
-    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Optional on older browsers. */ }
-    updateStickPosition(event)
-  }
-
-  function finishStickPointer(event: ReactPointerEvent<HTMLDivElement>) {
-    const gesture = stickPointerRef.current
-    if (!gesture || gesture.pointerId !== event.pointerId) return
-    // Movement is issued continuously while the pad is held; releasing only stops input.
-    stickPointerRef.current = null
-    if (stickKnobRef.current) stickKnobRef.current.style.transform = 'translate(-50%, -50%)'
-    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Ignore a lost pointer capture. */ }
   }
 
   function selectPlayCompanion(id: 'aru' | 'ara') {
@@ -1707,11 +1655,7 @@ export default function GameView() {
 
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
-      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 친구를 누르면 선택되고, 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
-      {!showParentPanel && !mapOverview && <div className="move-stick" role="group" aria-label="이동 방향 패드" onPointerDown={handleStickPointerDown} onPointerMove={updateStickPosition} onPointerUp={finishStickPointer} onPointerCancel={finishStickPointer}>
-        <span className="move-stick-base"><span className="move-stick-knob" ref={stickKnobRef}/></span>
-        <small>이동</small>
-      </div>}
+      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 아루나 아라를 선택한 뒤 가고 싶은 바닥을 누르면 그곳으로 이동합니다. 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
       <div className="game-topline">
         <div className="game-title-block"><span className="game-eyebrow">서두르지 않아도 되는 곳</span><strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong><span>{game.season} · {getDayPhase(game.tick)}</span></div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>

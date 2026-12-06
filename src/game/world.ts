@@ -370,6 +370,10 @@ export function loadGame(): GameState {
     }
     const nodes = parsed.nodes.map((item) => { const moved = shiftPoint(item); return { ...moved, territoryId: item.territoryId ?? territoryForPoint(moved.x, moved.y) } })
     const buildings = parsed.buildings.map((building) => shiftPoint(building))
+    const gardens = Array.isArray(parsed.gardens)
+      ? parsed.gardens.map((garden) => ({ ...shiftPoint(garden), care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 }))
+      : []
+    const buildings = parsed.buildings.map((building) => shiftPoint(building))
     const gardens = Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...shiftPoint(garden), care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : []
     const calmScene = parsed.calmScene ?? true
     const loadedUnits = calmScene

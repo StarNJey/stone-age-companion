@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
-import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2, Sun, Moon, Cloud, CloudRain, Star } from 'lucide-react'
+import { Compass, Heart, Home, Map as MapIcon, MapPin, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, TRADE_OFFERS, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
-  getCommunityMood, getDayPhase, getWeatherForDay, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
-  type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, type Weather, SAVE_KEY
+  MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, loadGame, newGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit,
+  type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
 } from './world'
 import './game.css'
 
 type Layout = { scale: number; offsetX: number; offsetY: number; width: number; height: number }
 const emptyLayout: Layout = { scale: 1, offsetX: 0, offsetY: 0, width: 0, height: 0 }
-const resourceMeta: Record<ResourceKind, { label: string; icon: string }> = {
-  tree: { label: '나무', icon: '🪵' }, berry: { label: '열매', icon: '🫐' }, deer: { label: '사슴 친구', icon: '🦌' }, stone: { label: '돌', icon: '🪨' }, fish: { label: '물고기', icon: '🐟' }, clay: { label: '점토', icon: '🟤' }, copper: { label: '구리', icon: '🟠' }, tin: { label: '주석', icon: '⚪' }, iron: { label: '철광석', icon: '⛓️' }
-}
-const roleLabel = (role: WorkerRole) => WORKER_ROLES.find((item) => item.value === role)?.label ?? '만능 일꾼'
-const orderLabel = (unit: Unit) => unit.companionTask === 'garden_care' ? '정원 돌보는 중' : unit.companionTask === 'nature_walk' ? '숲길 산책 중' : unit.companionTask === 'festival_prep' ? '축제 준비 중' : unit.companionTask === 'hearth_chat' ? '모닥불에서 이야기 중' : unit.order === 'idle' ? '대기 중' : unit.order === 'move' ? '이동 중' : unit.order === 'hunt' ? '동물 친구 구경 중' : unit.order === 'build' ? '건설 중' : unit.order === 'social' ? '모닥불에서 교류 중' : unit.order === 'sleep' ? '휴식 중' : '작업 중'
-const buildingNames: Record<BuildingKind, string> = { campfire: '모닥불', hut: '움집', storage: '저장 시설', farm: '밭', kiln: '토기 가마', bronze_workshop: '청동 공방', trade_post: '이웃 만남터', iron_furnace: '철 도구 공방', palisade: '꽃밭 울타리', watchtower: '강가 쉼터', training_yard: '놀이마당', dolmen: '고인돌' }
+
 
 // The world keeps its simple tile coordinates, but the display uses a 3/4 top-down
 // projection rather than diamond-shaped strategy-game isometric tiles. This gives
@@ -83,8 +77,30 @@ function drawTreeEdgeFoliage(
   })
 }
 
-function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
+function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number) {
+  // Extend the stone silhouette just beyond the source image so its right rim
+  // reads as a rounded contour rather than a straight crop.
+  const shade = seeded(seed, 4, 8, 8831)
+  ctx.save()
+  ctx.fillStyle = 'rgba(49,57,50,.34)'
+  ctx.beginPath()
+  ctx.moveTo(13, -12); ctx.quadraticCurveTo(20, -16, 24, -10)
+  ctx.quadraticCurveTo(29, -5, 24, 1); ctx.quadraticCurveTo(18, 5, 11, 1)
+  ctx.closePath(); ctx.fill()
+  const stone = ctx.createLinearGradient(12, -15, 26, 4)
+  stone.addColorStop(0, shade > .5 ? '#c6c5b8' : '#b6b8ae')
+  stone.addColorStop(.52, '#858980')
+  stone.addColorStop(1, '#555e54')
+  ctx.fillStyle = stone
+  ctx.beginPath()
+  ctx.moveTo(11, -13); ctx.quadraticCurveTo(17, -18, 22, -13)
+  ctx.quadraticCurveTo(28, -9, 25, -2); ctx.quadraticCurveTo(23, 3, 16, 2)
+  ctx.quadraticCurveTo(11, -2, 11, -13); ctx.fill()
+  ctx.fillStyle = 'rgba(241,239,222,.30)'
+  ctx.beginPath(); ctx.ellipse(17, -12, 3.5, 1.7, -.25, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
+}
 
 type AmbientAnimal = {
   id: string
@@ -185,7 +201,13 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 }
 
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
-type PendingNatureObservation = { species: 'deer' | 'rabbit' | 'squirrel' | 'bird' | 'butterfly' | 'firefly' | 'fish' | 'wildflower' | 'herb'; target: Point; expiresAt: number; alreadyKnown: boolean }
+type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
+type NatureMarker = { species: NatureSpecies; x: number; y: number }
+type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean }
+type WorldRenderIndex = {
+  nodes: GameState['nodes']; buildings: GameState['buildings']; gardens: GameState['gardens']
+  occupiedTiles: Set<string>; occupiedTreeTiles: Set<string>; nodesByChunk: Map<string, GameState['nodes']>
+}
 type AmbientBird = { tile: Point; screen: Point; phase: number }
 type AmbientFirefly = { tile: Point; screen: Point; phase: number }
 type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower' | 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms'
@@ -296,6 +318,31 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     ctx.fillStyle = '#b18a58'; ctx.beginPath(); ctx.arc(1.5, -2.2, 1.2, 0, Math.PI * 2); ctx.fill()
   }
   ctx.restore()
+}
+
+function createNatureMarkers(seed: number): NatureMarker[] {
+  const markers: NatureMarker[] = []
+  const occupied = new Set<string>()
+  const centerX = MAP_HOME_OFFSET_X + 8
+  const centerY = MAP_HOME_OFFSET_Y + 11
+  for (let index = 0; index < NATURE_GUIDE.length; index += 1) {
+    const entry = NATURE_GUIDE[index]
+    let chosen: Point | null = null
+    for (let attempt = 0; attempt < 180 && !chosen; attempt += 1) {
+      const ring = 4 + Math.floor(index / 4) * 2.4 + attempt * .12
+      const angle = index * 2.399963 + seeded(seed, index + attempt * 7, 31, 9801) * .8
+      const radius = ring + seeded(seed, index * 5 + attempt, 43, 9802) * 1.5
+      const x = Math.max(2, Math.min(MAP_W - 3, Math.round(centerX + Math.cos(angle) * radius)))
+      const y = Math.max(2, Math.min(MAP_H - 3, Math.round(centerY + Math.sin(angle) * radius)))
+      const terrain = terrainAt(x, y, seed)
+      const key = `${x},${y}`
+      if (occupied.has(key) || terrain === 'water' || terrain === 'hill') continue
+      chosen = { x, y }
+      occupied.add(key)
+    }
+    if (chosen) markers.push({ species: entry.species, ...chosen })
+  }
+  return markers
 }
 
 type SkyPlayState = {

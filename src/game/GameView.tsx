@@ -1626,46 +1626,8 @@ export default function GameView() {
 
     ctx.restore()
 
-    // Keep unvisited ground almost black, visited areas dim, and reveal a soft
-    // moving circle around the selected companion.
-    {
-      ctx.save()
-      ctx.fillStyle='rgba(3, 9, 13, .88)'
-      ctx.fillRect(0,0,width,height)
-      ctx.globalCompositeOperation='destination-out'
-      // Explored areas stay subdued, but retain enough light for trees, grass,
-      // rocks, and other natural details to remain recognizable.
-      ctx.globalAlpha=1
-      for(const key of current.exploredChunks??[]){
-        const [chunkX,chunkY]=key.split(',').map(Number)
-        if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
-        ctx.fillRect(offsetX+chunkX*12*TILE_W*scale,offsetY+chunkY*12*DEPTH_STEP*scale,12*TILE_W*scale,12*DEPTH_STEP*scale)
-      }
-      ctx.globalAlpha=1
-      const explorer=current.units.find(unit=>unit.id===current.selectedUnit)??current.units.find(unit=>unit.id==='aru')
-      if(explorer){
-        const visual=visualUnitsRef.current[explorer.id]??explorer
-        const cx=offsetX+(visual.x+.5)*TILE_W*scale,cy=offsetY+(visual.y+.5)*DEPTH_STEP*scale
-        // Give the companion enough light to see the surrounding vegetation,
-        // not just the ground immediately beneath their feet.
-        const radius=14.5*TILE_W*scale
-        const vision=ctx.createRadialGradient(cx,cy,28*scale,cx,cy,radius)
-        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.90,'rgba(0,0,0,.98)');vision.addColorStop(1,'rgba(0,0,0,0)')
-        ctx.fillStyle=vision;ctx.fillRect(0,0,width,height)
-      }
-      ctx.globalCompositeOperation='source-over'
-      ctx.restore()
-    }
-
-    // Repaint both companions above the darkness mask so exploration fog can
-    // never hide the player characters. Then reapply only nearby foreground
-    // tree crowns so the original behind-the-tree occlusion still works.
-    ctx.save()
-    ctx.translate(offsetX, offsetY)
-    ctx.scale(scale, scale)
-    for (const unit of sceneUnits) drawUnit(ctx, unit, unit.id === current.selectedUnit)
-    ctx.restore()
-
+    // The entire world remains visible; there is no exploration fog or vision mask.
+    // Draw only the foreground tree-canopy pass so companions can still pass behind trees.
     ctx.save()
     ctx.translate(offsetX, offsetY)
     ctx.scale(scale, scale)
@@ -1929,19 +1891,9 @@ export default function GameView() {
         miniCtx.strokeStyle = 'rgba(239,225,185,.82)'; miniCtx.lineWidth = 1
         miniCtx.strokeRect(.5, .5, miniWidth - 1, miniHeight - 1)
         miniCtx.drawImage(base.canvas,7,7,130,94)
-        const explored=new Set(current.exploredChunks??[])
-        miniCtx.fillStyle='rgba(4,10,11,.88)';miniCtx.fillRect(7,7,130,94)
-        miniCtx.globalCompositeOperation='destination-out'
-        for(const key of explored){
-          const [chunkX,chunkY]=key.split(',').map(Number)
-          if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
-          miniCtx.fillRect(7+chunkX*12/MAP_W*130,7+chunkY*12/MAP_H*94,12/MAP_W*130+1,12/MAP_H*94+1)
-        }
-        miniCtx.globalCompositeOperation='source-over'
-        // Resource markers and buildings outside visited chunks stay hidden.
-        // trees disappear and new buildings become visible without rebuilding terrain.
+        // The minimap shows the complete world and every resource/building at all times.
         for (const resource of current.nodes) {
-          if (resource.amount <= 0 || !explored.has(`${Math.floor(resource.x/12)},${Math.floor(resource.y/12)}`)) continue
+          if (resource.amount <= 0) continue
           const px = 7 + resource.x / MAP_W * 130
           const py = 7 + resource.y / MAP_H * 94
           if (resource.kind === 'tree') miniCtx.fillStyle = '#365b35'
@@ -1952,7 +1904,6 @@ export default function GameView() {
           miniCtx.fillRect(px, py, resource.kind === 'deer' ? 2 : 1.2, resource.kind === 'deer' ? 2 : 1.2)
         }
         for (const building of current.buildings) {
-          if (!explored.has(`${Math.floor(building.x/12)},${Math.floor(building.y/12)}`)) continue
           miniCtx.fillStyle = building.progress >= 100 ? '#f3d79a' : '#ba9864'
           const px = 7 + building.x / MAP_W * 130
           const py = 7 + building.y / MAP_H * 94

@@ -19,7 +19,7 @@ const assert = (condition, message) => {
 // Background props must not be culled when Aru or Ara approaches them.
 assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
 assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
-assert(viewSource.includes('const blendWidth = 18'), '서로 다른 바닥 재질 사이에 충분히 넓은 색상 전환을 적용')
+assert(viewSource.includes('const blendWidth = 14'), '서로 다른 바닥 재질 사이에 충분히 넓은 색상 전환을 적용')
 assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')

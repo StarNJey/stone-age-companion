@@ -420,7 +420,41 @@ export default function GameView() {
         ground.addColorStop(.16, baseColor)
         ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
         ctx.fillStyle = ground; ctx.fill()
-        // No tile borders or repeated top edges: the ground should read as one continuous place.
+        // Finish each ground tile with terrain-specific micro-texture. The marks are
+        // seed-locked and stay inside the tile, so the surface reads as material,
+        // not as a checkerboard of flat rectangles.
+        if (terrain !== 'water') {
+          const textureSeed = seeded(current.seed, x, y, 4101)
+          const fleckCount = terrain === 'forest' ? 7 : terrain === 'meadow' ? 5 : terrain === 'shore' ? 6 : terrain === 'hill' ? 4 : 3
+          const palettes = terrain === 'forest'
+            ? ['rgba(38,67,39,.16)', 'rgba(164,177,111,.18)', 'rgba(218,204,145,.12)']
+            : terrain === 'meadow'
+              ? ['rgba(220,207,139,.22)', 'rgba(82,117,57,.13)', 'rgba(247,230,170,.18)']
+              : terrain === 'shore'
+                ? ['rgba(112,91,62,.16)', 'rgba(240,222,176,.28)', 'rgba(255,246,216,.22)']
+                : terrain === 'hill'
+                  ? ['rgba(77,75,54,.16)', 'rgba(202,192,151,.24)', 'rgba(237,224,185,.14)']
+                  : ['rgba(73,102,59,.13)', 'rgba(194,207,145,.16)', 'rgba(230,226,174,.12)']
+          for (let mark = 0; mark < fleckCount; mark += 1) {
+            const rx = seeded(current.seed, x * 11 + mark, y * 7 + mark, 4102)
+            const ry = seeded(current.seed, x * 5 + mark, y * 13 + mark, 4103)
+            const px = p.x - 18 + rx * 36
+            const py = p.y - 10 + ry * 20
+            const radius = .65 + seeded(current.seed, x + mark, y - mark, 4104) * 1.5
+            ctx.fillStyle = palettes[mark % palettes.length]
+            ctx.beginPath()
+            ctx.ellipse(px, py, radius * (terrain === 'shore' ? 1.65 : 1.2), radius * .58, rx * Math.PI, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          if (terrain === 'forest' || terrain === 'meadow' || terrain === 'grass') {
+            const patch = seeded(current.seed, x, y, 4105)
+            if (patch > (terrain === 'forest' ? .35 : .72)) {
+              ctx.fillStyle = terrain === 'forest' ? 'rgba(34,65,37,.09)' : 'rgba(210,207,132,.11)'
+              ctx.beginPath(); ctx.ellipse(p.x + (patch - .5) * 17, p.y + (seeded(current.seed, x, y, 4106) - .5) * 13, 5 + patch * 4, 2.2 + patch, -.18, 0, Math.PI * 2); ctx.fill()
+            }
+          }
+        }
+        // No hard grid lines: neighboring terrain textures blend into one continuous floor.
         if (terrain === 'water') { ctx.strokeStyle = 'rgba(224,245,226,.035)'; ctx.lineWidth = .25; ctx.stroke() }
         if (terrain !== 'water' && seeded(current.seed, x, y, 2) > .57) {
           ctx.fillStyle = terrain === 'hill' ? 'rgba(230,218,166,.13)' : 'rgba(220,225,166,.14)'
@@ -515,7 +549,9 @@ export default function GameView() {
         ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
         ctx.fillStyle = 'rgba(17,29,21,.24)'
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
-        ctx.drawImage(treeArtForScenery, -43, -106, 86, 111)
+        const treeHeight = 111
+        const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.08
+        ctx.drawImage(treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight)
         ctx.restore()
       }
     }
@@ -636,7 +672,9 @@ export default function GameView() {
         if (treeArt?.complete && treeArt.naturalWidth > 0) {
           const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
           ctx.translate(sway, 0)
-          ctx.drawImage(treeArt, -52, -124, 104, 132)
+          const treeHeight = 132
+          const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
+          ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -843,7 +881,10 @@ export default function GameView() {
             // Only the leafy crown is redrawn; the trunk remains behind the character.
             const treeScale = worldPerspective(node.y)
             ctx.scale(treeScale, treeScale)
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, Math.round(treeArt.naturalHeight * .72), -52, -124, 104, 95)
+            const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
+            const crownHeight = 103
+            const crownWidth = crownHeight * treeArt.naturalWidth / crownSourceHeight * 1.08
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -crownWidth / 2, -132, crownWidth, crownHeight)
             ctx.restore()
           }
         }
@@ -861,7 +902,10 @@ export default function GameView() {
             ctx.save(); ctx.translate(p.x + sway, p.y - 3)
             const treeScale = worldPerspective(tree.y) * .82
             ctx.scale(treeScale, treeScale)
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, Math.round(treeArt.naturalHeight * .72), -43, -106, 86, 80)
+            const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
+            const crownHeight = 87
+            const crownWidth = crownHeight * treeArt.naturalWidth / crownSourceHeight * 1.08
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -crownWidth / 2, -114, crownWidth, crownHeight)
             ctx.restore()
           }
         }

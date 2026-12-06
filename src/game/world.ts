@@ -6,7 +6,7 @@ export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer'
 export type Point = { x: number; y: number }
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
-export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel'
+export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
 export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
@@ -173,9 +173,7 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
   return top + (bottom - top) * blendY
 }
 
-export function terrainAt(x: number, y: number, seed: number): Terrain {
-  // The river winds across the much larger map; the start clearing stays beside
-  // the central camp instead of remaining stranded at the old map corner.
+function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
   if (distance < 7.2) return 'water'
@@ -183,14 +181,34 @@ export function terrainAt(x: number, y: number, seed: number): Terrain {
   const localX = x - MAP_HOME_OFFSET_X
   const localY = y - MAP_HOME_OFFSET_Y
   const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
-  // Broad, low-frequency biome fields create large contiguous forest, meadow,
-  // and hill regions suitable for a map ten times wider and taller.
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
   if (!clearing && ((localX < 6 && localY < 8) || (localX > 19 && localY < 8) || hillNoise > 0.81)) return 'hill'
   const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
   if (!clearing && forestNoise > 0.73) return 'forest'
   if (smoothNoise(seed, x, y, 113, 24) > 0.72) return 'meadow'
   return 'grass'
+}
+
+const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shore']
+const terrainCache = new Map<number, Uint8Array>()
+
+export function terrainAt(x: number, y: number, seed: number): Terrain {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) {
+    return calculateTerrainAt(x, y, seed)
+  }
+  let grid = terrainCache.get(seed)
+  if (!grid) {
+    grid = new Uint8Array(MAP_W * MAP_H)
+    for (let row = 0; row < MAP_H; row += 1) {
+      for (let column = 0; column < MAP_W; column += 1) {
+        grid[row * MAP_W + column] = TERRAIN_VALUES.indexOf(calculateTerrainAt(column, row, seed))
+      }
+    }
+    terrainCache.set(seed, grid)
+    // Keep at most two explored worlds in memory.
+    if (terrainCache.size > 2) terrainCache.delete(terrainCache.keys().next().value as number)
+  }
+  return TERRAIN_VALUES[grid[y * MAP_W + x]] ?? 'grass'
 }
 
 function node(id: string, kind: ResourceKind, x: number, y: number, amount: number): ResourceNode {
@@ -212,12 +230,12 @@ function createNodes(seed: number): ResourceNode[] {
   for (let y = 1; y < MAP_H - 1; y += 1) {
     for (let x = 1; x < MAP_W - 1; x += 1) {
       const terrain = terrainAt(x, y, seed)
-      if (terrain === 'forest' && random01(seed, x, y, 201) > 0.43) nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 202) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.972 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass') && random01(seed, x, y, 205) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 4) nodes.push(node(`n${index++}`, 'deer', x, y, 1))
-      if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.962) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
-      if (terrain === 'water' && random01(seed, x, y, 208) > 0.75) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
-      if (terrain === 'shore' && random01(seed, x, y, 213) > 0.88) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
+      if (terrain === 'forest' && random01(seed, x, y, 201) > 0.68) nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 202) * 5)))
+      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.984 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
+      if ((terrain === 'meadow' || terrain === 'grass') && random01(seed, x, y, 205) > 0.992 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 4) nodes.push(node(`n${index++}`, 'deer', x, y, 1))
+      if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
+      if (terrain === 'water' && random01(seed, x, y, 208) > 0.88) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
+      if (terrain === 'shore' && random01(seed, x, y, 213) > 0.93) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
       if (terrain === 'hill' && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
       if (terrain === 'hill' && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
       if (terrain === 'hill' && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
@@ -557,20 +575,41 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
   { species: 'rabbit', label: '숲토끼', icon: '🐇', description: '풀숲 사이를 조심스럽게 오가는 작은 토끼' },
   { species: 'squirrel', label: '다람쥐', icon: '🐿️', description: '도토리를 모으며 나무와 바위 사이를 바쁘게 다니는 친구' },
   { species: 'bird', label: '강가의 새', icon: '🐦', description: '아침 강물 위를 날아가는 작은 새' },
+  { species: 'sparrow', label: '참새', icon: '🐦', description: '작은 부리로 씨앗을 쪼고 풀숲에 모여드는 동그란 새' },
+  { species: 'magpie', label: '까치', icon: '🐦‍⬛', description: '검고 흰 깃털과 긴 꼬리가 눈에 띄는 영리한 새' },
+  { species: 'duck', label: '청둥오리', icon: '🦆', description: '물가에서 헤엄치며 물풀과 작은 먹이를 찾는 오리' },
+  { species: 'kingfisher', label: '물총새', icon: '🐦', description: '푸른빛 깃털을 반짝이며 물가를 빠르게 스치는 새' },
   { species: 'butterfly', label: '나비', icon: '🦋', description: '따뜻한 날 꽃 주변을 오가는 나비' },
   { species: 'firefly', label: '반딧불이', icon: '✨', description: '여름 저녁 풀숲을 밝히는 작은 빛' },
+  { species: 'grasshopper', label: '메뚜기', icon: '🦗', description: '긴 뒷다리로 풀잎 사이를 폴짝 뛰어다니는 곤충' },
+  { species: 'ladybug', label: '무당벌레', icon: '🐞', description: '빨간 등껍질에 까만 점이 콕콕 박힌 작은 곤충' },
+  { species: 'stagBeetle', label: '사슴벌레', icon: '🪲', description: '나뭇가지에 앉아 집게처럼 생긴 큰 턱을 보여 주는 딱정벌레' },
+  { species: 'honeybee', label: '꿀벌', icon: '🐝', description: '꽃가루를 모으며 꽃 사이를 부지런히 오가는 벌' },
+  { species: 'rhinocerosBeetle', label: '장수풍뎅이', icon: '🪲', description: '반짝이는 단단한 등과 이마의 작은 뿔이 멋진 곤충' },
   { species: 'wildflower', label: '들꽃', icon: '🌼', description: '햇살이 잘 드는 초원에 피는 꽃' },
   { species: 'herb', label: '향기 풀', icon: '🌿', description: '강가와 숲 가장자리에서 자라는 풀' },
+  { species: 'sunflower', label: '해바라기', icon: '🌻', description: '노란 꽃잎을 활짝 펼치고 햇빛을 향하는 큰 꽃' },
+  { species: 'dandelion', label: '민들레', icon: '🌼', description: '노란 꽃이 지면 하얀 솜털 씨앗이 바람에 날아가는 풀꽃' },
+  { species: 'forsythia', label: '개나리', icon: '🌼', description: '봄이면 가느다란 가지마다 노란 꽃이 모여 피는 나무' },
+  { species: 'rose', label: '장미', icon: '🌹', description: '겹겹이 포개진 꽃잎과 은은한 향기를 가진 꽃' },
+  { species: 'venusFlytrap', label: '파리지옥', icon: '🌱', description: '잎 끝의 작은 덫을 닫아 곤충을 잡는 신기한 식물' },
+  { species: 'sundew', label: '끈끈이주걱', icon: '🌿', description: '잎에 맺힌 반짝이는 끈끈한 방울로 작은 곤충을 붙잡는 식물' },
   { species: 'fish', label: '강물의 물고기', icon: '🐟', description: '맑은 물속을 오가는 물고기' },
 ]
 
 function gardenSite(state: GameState, kind: GardenKind): Point | null {
   const hearth = state.buildings.find((building) => building.kind === 'campfire') ?? { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   let best: { point: Point; score: number } | null = null
+  const occupied = new Set([
+    ...state.buildings.map((item) => `${item.x},${item.y}`),
+    ...state.nodes.map((item) => `${item.x},${item.y}`),
+    ...state.units.map((item) => `${item.x},${item.y}`),
+    ...state.gardens.map((item) => `${item.x},${item.y}`),
+  ])
   for (let y = 1; y < MAP_H - 1; y += 1) for (let x = 1; x < MAP_W - 1; x += 1) {
     const terrain = terrainAt(x, y, state.seed)
     if (!passable(x, y, state)) continue
-    if (state.buildings.some((item) => item.x === x && item.y === y) || state.nodes.some((item) => item.x === x && item.y === y) || state.units.some((item) => item.x === x && item.y === y) || state.gardens.some((item) => item.x === x && item.y === y)) continue
+    if (occupied.has(`${x},${y}`)) continue
     if (kind === 'waterlily' && terrain !== 'shore') continue
     if (kind !== 'waterlily' && !['grass', 'meadow', 'shore'].includes(terrain)) continue
     const distance = Math.abs(x - hearth.x) + Math.abs(y - hearth.y)
@@ -1870,7 +1909,10 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
 }
 
 export function tickGame(state: GameState, speed = 1): GameState {
-  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes.map((item) => ({ ...item })), buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
+  // Resource nodes are immutable during almost every simulation tick. Keep the
+  // large array shared until a harvest actually changes one node.
+  let nodesCloned = false
+  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1
@@ -1926,7 +1968,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
         }
         continue
       }
-      const target = next.nodes.find((item) => item.id === unit.targetId)
+      let target = next.nodes.find((item) => item.id === unit.targetId)
       if (target && target.amount > 0 && distance(unit, target) <= 1) {
         unit.progress += 1
         if (unit.progress >= 3) {
@@ -1936,6 +1978,12 @@ export function tickGame(state: GameState, speed = 1): GameState {
             next = addLog(next, `${unit.name}이(가) 풀을 뜯는 사슴을 조용히 관찰했습니다. 사슴은 숲으로 돌아갔습니다.`)
             continue
           }
+          if (!nodesCloned) {
+            next.nodes = next.nodes.map((item) => item.id === target!.id ? { ...item } : item)
+            nodesCloned = true
+          }
+          target = next.nodes.find((item) => item.id === unit.targetId)
+          if (!target) continue
           target.amount = Math.max(0, target.amount - 1)
           const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind
           let yieldAmount = target.kind === 'fish' ? 3 : target.kind === 'berry' ? 2 : target.kind === 'tree' ? 2 : 1

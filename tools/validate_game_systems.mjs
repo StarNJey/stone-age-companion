@@ -505,7 +505,7 @@ assert(viewSource.includes('나무 · 바위 · 풀을 눌러 채집') && viewSo
 assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
 assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
 assert(viewSource.includes('아이 놀이 메뉴 열기') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 아이 놀이 메뉴에 유지')
-let natureCatalogTest = world.newGame(7766)
+let natureCatalogTest = { ...world.newGame(7766), tick: 10 }
 for (const species of newNatureSpecies) {
   natureCatalogTest = world.observeNature(natureCatalogTest, species)
 }

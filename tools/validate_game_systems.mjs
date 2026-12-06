@@ -398,6 +398,8 @@ for (const seed of [123, 12345, 31415, 2026, 55555]) {
   assert(transitions / comparisons < 0.32, `seed ${seed}: 지형은 한 칸씩 흩어지지 않고 연결된 영역을 형성`)
   assert((counts.get('forest') ?? 0) > 45, `seed ${seed}: 숲 지역이 충분히 생성`)
   assert((counts.get('hill') ?? 0) > 60, `seed ${seed}: 언덕 지역이 충분히 생성`)
+  assert((counts.get('hill') ?? 0) < 5000, `seed ${seed}: 언덕이 지도 절반을 덮지 않고 작은 자연 패치로 제한`)
+  assert((counts.get('desert') ?? 0) > 300 && (counts.get('desert') ?? 0) < 5000, `seed ${seed}: 진한 갈색 사막은 제한된 단일 생태 구역으로 생성`)
   assert((counts.get('meadow') ?? 0) > 10, `seed ${seed}: 초지 지역이 생성`)
   for (let y = world.MAP_HOME_OFFSET_Y + 7; y <= world.MAP_HOME_OFFSET_Y + 15; y += 1) {
     for (let x = world.MAP_HOME_OFFSET_X + 3; x <= world.MAP_HOME_OFFSET_X + 12; x += 1) {

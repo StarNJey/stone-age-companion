@@ -1,4 +1,4 @@
-export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shore' | 'hill'
+export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shallowWater' | 'shore' | 'hill' | 'desert'
 export type ResourceKind = 'tree' | 'berry' | 'deer' | 'stone' | 'fish' | 'clay' | 'copper' | 'tin' | 'iron' | 'fiber'
 export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'farm' | 'kiln' | 'bronze_workshop' | 'trade_post' | 'iron_furnace' | 'palisade' | 'watchtower' | 'training_yard' | 'dolmen'
 export type UnitId = string
@@ -6,7 +6,7 @@ export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer'
 export type Point = { x: number; y: number }
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
-export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew'
+export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
 export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
@@ -95,6 +95,8 @@ export type GameState = {
   natureDiscoveries: NatureDiscovery[]
   /** Building ids visited by the companions; optional for older saves. */
   visitedBuildings?: string[]
+  /** 12×12 map chunks seen by the selected companion; optional for older saves. */
+  exploredChunks?: string[]
   festivals: FestivalRecord[]
   companionActivities: CompanionActivity[]
   nodes: ResourceNode[]
@@ -178,21 +180,41 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
 function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
-  if (distance < 7.2) return 'water'
+  // Only the deepest middle of the river is impassable; the outer shelf is shallow and walkable.
+  if (distance < 3.8) return 'water'
+  if (distance < 7.2) return 'shallowWater'
   if (distance < 15.5) return 'shore'
+  // One bounded dryland region replaces scattered dark-brown patches.
+  const desertDistance = Math.pow((x - MAP_W * 0.16) / 25, 2) + Math.pow((y - MAP_H * 0.53) / 23, 2)
+  const desertEdge = (smoothNoise(seed, x, y, 131, 7) - 0.5) * 0.34
+  if (desertDistance < 1 + desertEdge) return 'desert'
   const localX = x - MAP_HOME_OFFSET_X
   const localY = y - MAP_HOME_OFFSET_Y
   const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
-  if (!clearing && ((localX < 6 && localY < 8) || (localX > 19 && localY < 8) || hillNoise > 0.81)) return 'hill'
+  if (!clearing && ((localX < 6 && localY < 8) || (localX > 19 && localY < 8) || hillNoise > 0.84)) return 'hill'
   const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
   if (!clearing && forestNoise > 0.73) return 'forest'
   if (smoothNoise(seed, x, y, 113, 24) > 0.72) return 'meadow'
   return 'grass'
 }
 
-const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shore']
+const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shallowWater', 'shore', 'desert']
 const terrainCache = new Map<number, Uint8Array>()
+
+const EXPLORATION_CHUNK_SIZE = 12
+
+function revealExploration(explored: string[] | undefined, point: Point, radius = 1): string[] {
+  const keys = new Set(explored ?? [])
+  const centerX = Math.floor(point.x / EXPLORATION_CHUNK_SIZE)
+  const centerY = Math.floor(point.y / EXPLORATION_CHUNK_SIZE)
+  for (let dy = -radius; dy <= radius; dy += 1) for (let dx = -radius; dx <= radius; dx += 1) {
+    if (dx * dx + dy * dy > radius * radius + 1) continue
+    const x = centerX + dx, y = centerY + dy
+    if (x >= 0 && y >= 0 && x <= Math.floor((MAP_W - 1) / EXPLORATION_CHUNK_SIZE) && y <= Math.floor((MAP_H - 1) / EXPLORATION_CHUNK_SIZE)) keys.add(`${x},${y}`)
+  }
+  return [...keys]
+}
 
 export function terrainAt(x: number, y: number, seed: number): Terrain {
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) {
@@ -250,7 +272,7 @@ function createNodes(seed: number): ResourceNode[] {
       const terrain = terrainAt(x, y, seed)
       if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
       if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
-      if (terrain === 'water' && random01(seed, x, y, 208) > 0.88) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
+      if (terrain === 'shallowWater' && random01(seed, x, y, 208) > 0.84) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
       if (terrain === 'shore' && random01(seed, x, y, 213) > 0.93) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
       if (terrain === 'hill' && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
       if (terrain === 'hill' && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
@@ -421,6 +443,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     gardens: [],
     natureDiscoveries: [],
     visitedBuildings: [],
+    exploredChunks: revealExploration([], MAP_HOME_CENTER, 1),
     festivals: [],
     companionActivities: [],
     nodes: createNodes(seed),
@@ -495,7 +518,7 @@ export function loadGame(): GameState {
     const loadedUnits = calmScene
       ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
-    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : revealExploration([], units.find((unit) => unit.id === parsed.selectedUnit) ?? units.find((unit) => unit.id === 'aru') ?? units[0] ?? MAP_HOME_CENTER, 1), festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -694,7 +717,13 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
   { species: 'rose', label: '장미', icon: '🌹', description: '겹겹이 포개진 꽃잎과 은은한 향기를 가진 꽃' },
   { species: 'venusFlytrap', label: '파리지옥', icon: '🌱', description: '잎 끝의 작은 덫을 닫아 곤충을 잡는 신기한 식물' },
   { species: 'sundew', label: '끈끈이주걱', icon: '🌿', description: '잎에 맺힌 반짝이는 끈끈한 방울로 작은 곤충을 붙잡는 식물' },
-  { species: 'fish', label: '강물의 물고기', icon: '🐟', description: '맑은 물속을 오가는 물고기' },
+  { species: 'cactus', label: '선인장', icon: '🌵', description: '물을 아껴 줄기 속에 저장하며 뜨거운 모래땅에서 자라는 식물' },
+  { species: 'scorpion', label: '전갈', icon: '🦂', description: '모래 아래 그늘에 숨어 천천히 움직이는 사막의 작은 사냥꾼' },
+  { species: 'desertFox', label: '사막 여우', icon: '🦊', description: '큰 귀로 작은 소리를 듣고 모래언덕을 조용히 걷는 여우' },
+  { species: 'oasis', label: '오아시스', icon: '🏝️', description: '사막 한가운데 샘물이 고여 작은 생명들이 모여드는 곳' },
+  { species: 'frog', label: '개구리', icon: '🐸', description: '얕은 물과 갈대 사이에서 폴짝 뛰며 지내는 작은 양서류' },
+  { species: 'lotus', label: '연꽃', icon: '🪷', description: '얕은 물 위에 둥근 잎을 띄우고 분홍 꽃을 피우는 수생식물' },
+  { species: 'fish', label: '강물의 물고기', icon: '🐟', description: '얕은 물속을 오가는 물고기' },
 ]
 
 function gardenSite(state: GameState, kind: GardenKind): Point | null {
@@ -743,7 +772,8 @@ export function canObserveNature(state: GameState, species: NatureSpecies): bool
   if (species === 'firefly') return (state.season === '여름' || state.season === '가을') && (phase === '저녁' || phase === '밤')
   if (species === 'bird') return phase === '아침' || phase === '낮'
   if (species === 'herb') return state.season !== '겨울'
-  if (species === 'fish') return phase !== '밤'
+  if (species === 'fish' || species === 'frog') return phase !== '밤'
+  if (species === 'lotus') return state.season === '봄' || state.season === '여름'
   return true
 }
 
@@ -1250,8 +1280,9 @@ function findPath(start: Point, goal: Point, state: GameState): Point[] {
       if (nextX < 0 || nextY < 0 || nextX >= MAP_W || nextY >= MAP_H) continue
       // Prevent a horizontal step from wrapping around at the edge of a row.
       if (Math.abs(nextX - x) + Math.abs(nextY - y) !== 1) continue
-      if (closed[nextIndex] || blocked[nextIndex] || terrainAt(nextX, nextY, state.seed) === 'water') continue
-      const tentative = gScore[currentIndex] + 1
+      const nextTerrain = terrainAt(nextX, nextY, state.seed)
+      if (closed[nextIndex] || blocked[nextIndex] || nextTerrain === 'water') continue
+      const tentative = gScore[currentIndex] + (nextTerrain === 'shallowWater' ? 2 : 1)
       if (tentative >= gScore[nextIndex]) continue
       cameFrom[nextIndex] = currentIndex
       gScore[nextIndex] = tentative
@@ -1333,7 +1364,8 @@ export function advanceCompanionMovement(state: GameState): GameState {
     }
   })
   if (!moved) return state
-  let next: GameState = { ...state, units }
+  const explorer = units.find((unit) => unit.id === state.selectedUnit) ?? units.find((unit) => unit.id === 'aru')
+  let next: GameState = { ...state, units, exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks }
   if (selectedPreviousPoint && (state.selectedUnit === 'aru' || state.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
     const buddyId = state.selectedUnit === 'aru' ? 'ara' : 'aru'
     const buddy = next.units.find((unit) => unit.id === buddyId)

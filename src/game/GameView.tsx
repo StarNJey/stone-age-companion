@@ -1946,9 +1946,13 @@ export default function GameView() {
           <strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong>
           <span>{game.season} · {dayPhase}</span>
           <div className="sky-status" aria-label={`${isNight ? '밤' : dayPhase} · ${weatherLabel}`}>
-            {isNight ? <Moon size={15} aria-hidden="true"/> : <Sun size={15} aria-hidden="true"/>}
-            {gameWeather === 'cloudy' && <Cloud size={15} aria-hidden="true"/>}
-            {gameWeather === 'rainy' && <CloudRain size={15} aria-hidden="true"/>}
+            {isNight
+              ? <Moon size={15} aria-hidden="true"/>
+              : gameWeather === 'sunny'
+                ? <Sun size={15} aria-hidden="true"/>
+                : gameWeather === 'cloudy'
+                  ? <Cloud size={15} aria-hidden="true"/>
+                  : <CloudRain size={15} aria-hidden="true"/>}
             <b>{isNight ? '밤' : dayPhase} · {weatherLabel}</b>
             {isNight && <Star size={11} aria-hidden="true" className="sky-star"/>}
           </div>

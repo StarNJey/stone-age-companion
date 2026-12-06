@@ -1009,3 +1009,195 @@
   .sky-status { gap: 4px; margin-top: 2px; padding: 4px 7px; }
   .sky-status b { font-size: 8px; }
 }
+
+
+/* Nature discovery card: a quiet, child-friendly encounter moment. */
+.parent-panel-open {
+  position: absolute;
+  z-index: 24;
+  top: 78px;
+  right: 12px;
+  width: min(330px, calc(100% - 24px));
+  padding: 18px;
+  border: 1px solid rgba(234, 218, 179, .34);
+  border-radius: 18px;
+  color: #f2e7d0;
+  background: rgba(42, 58, 43, .93);
+  box-shadow: 0 12px 34px rgba(18, 28, 20, .24);
+  backdrop-filter: blur(12px);
+}
+.parent-menu-copy {
+  margin: 12px 0 16px;
+  color: rgba(239, 231, 207, .78);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.parent-menu-return {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 12px;
+  border: 1px solid rgba(219, 209, 169, .28);
+  border-radius: 10px;
+  color: #fff0cf;
+  background: rgba(140, 157, 105, .32);
+  font-weight: 700;
+  cursor: pointer;
+}
+.nature-encounter-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(16, 27, 21, .50);
+  backdrop-filter: blur(4px);
+}
+.nature-encounter-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: min(540px, 100%);
+  max-height: min(88%, 440px);
+  overflow: auto;
+  padding: 22px 20px 18px;
+  border: 1px solid rgba(231, 213, 174, .65);
+  border-radius: 22px;
+  color: #453e2f;
+  background: linear-gradient(145deg, #fffaf0, #f1e7d0);
+  box-shadow: 0 22px 58px rgba(15, 24, 18, .34), inset 0 1px rgba(255,255,255,.9);
+}
+.nature-encounter-close {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid rgba(93, 83, 62, .16);
+  border-radius: 50%;
+  color: #6c624e;
+  background: rgba(255,255,255,.66);
+  cursor: pointer;
+}
+.nature-encounter-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 126px;
+  overflow: hidden;
+  border: 1px solid rgba(153, 155, 112, .25);
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 34%, #fff8d9 0 24%, transparent 25%), linear-gradient(145deg, #dbe6c8, #b9cfad);
+}
+.nature-encounter-emoji {
+  position: relative;
+  z-index: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 76px;
+  line-height: 1;
+  filter: drop-shadow(0 7px 4px rgba(53, 68, 44, .18));
+  animation: nature-discovery-pop 420ms cubic-bezier(.2,.8,.2,1) both;
+}
+.nature-encounter-ground {
+  position: absolute;
+  bottom: 20px;
+  width: 67px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(74, 98, 61, .18);
+  filter: blur(3px);
+}
+.nature-encounter-spark {
+  position: absolute;
+  color: #fff3bd;
+  text-shadow: 0 1px 4px rgba(148, 127, 60, .35);
+}
+.nature-encounter-spark.spark-one { top: 18px; left: 18px; font-size: 21px; }
+.nature-encounter-spark.spark-two { top: 28px; right: 19px; font-size: 16px; }
+.nature-encounter-copy { min-width: 0; padding-right: 4px; }
+.nature-encounter-kicker {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: #788b58;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.nature-encounter-copy h2 {
+  margin: 0 0 7px;
+  color: #394b37;
+  font-size: 23px;
+  line-height: 1.2;
+}
+.nature-encounter-description {
+  margin: 0;
+  color: #625c4d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.nature-encounter-greeting {
+  margin: 12px 0 8px;
+  padding: 9px 11px;
+  border-left: 3px solid #a5b581;
+  border-radius: 0 10px 10px 0;
+  color: #4d5540;
+  background: rgba(157, 177, 125, .17);
+}
+.nature-encounter-greeting strong { display: block; margin-bottom: 3px; color: #667b4d; font-size: 11px; }
+.nature-encounter-greeting p { margin: 0; font-size: 12px; line-height: 1.55; }
+.nature-encounter-copy > small {
+  display: block;
+  color: #8b8069;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.nature-encounter-done {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-width: 110px;
+  min-height: 36px;
+  padding: 0 18px;
+  border: 1px solid rgba(111, 134, 82, .38);
+  border-radius: 999px;
+  color: #fff8e8;
+  background: #718c5c;
+  box-shadow: 0 3px 8px rgba(74, 96, 57, .18);
+  font-weight: 750;
+  cursor: pointer;
+}
+@keyframes nature-discovery-pop {
+  0% { transform: translateY(8px) scale(.78); opacity: .2; }
+  70% { transform: translateY(-3px) scale(1.06); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@media (max-width: 560px) {
+  .parent-panel-open {
+    top: 58px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    padding: 13px;
+  }
+  .nature-encounter-backdrop { padding: 10px; }
+  .nature-encounter-card {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 10px;
+    padding: 34px 12px 12px;
+    border-radius: 17px;
+  }
+  .nature-encounter-art { min-height: 96px; border-radius: 13px; }
+  .nature-encounter-emoji { font-size: 54px; }
+  .nature-encounter-ground { bottom: 14px; width: 52px; }
+  .nature-encounter-copy h2 { font-size: 19px; }
+  .nature-encounter-description { font-size: 11px; }
+  .nature-encounter-greeting { margin: 8px 0 6px; padding: 7px 8px; }
+  .nature-encounter-greeting p { font-size: 11px; }
+  .nature-encounter-copy > small { font-size: 9px; }
+  .nature-encounter-done { min-height: 34px; }
+}

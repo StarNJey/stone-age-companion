@@ -578,6 +578,33 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   ctx.restore()
 }
 
+
+function materialCostText(cost: Partial<GameState['stock']> | undefined): string {
+  if (!cost) return ''
+  const labels: Record<string, string> = { wood: '나무', fiber: '풀', stone: '돌', food: '열매', grain: '곡물', clay: '점토', pottery: '토기', copper: '구리', tin: '주석', bronze: '청동', iron: '철', ironTools: '철 도구', hide: '가죽' }
+  return Object.entries(cost).filter(([, amount]) => (amount ?? 0) > 0).map(([key, amount]) => `${labels[key] ?? key} ${amount}`).join(' · ')
+}
+
+function buildingVisitText(kind: BuildingKind, characterId: 'aru' | 'ara', alreadyVisited: boolean): string {
+  const name = characterId === 'aru' ? '아루' : '아라'
+  if (alreadyVisited) return `${name}는 전에 왔던 곳을 다시 둘러봅니다. 익숙한 풍경이지만 오늘은 또 다른 작은 재미가 보여요.`
+  const stories: Record<BuildingKind, string> = {
+    campfire: '불씨가 타닥타닥 소리를 냅니다. 아루와 아라는 오늘 만난 친구 이야기를 나누며 따뜻하게 손을 녹입니다.',
+    hut: '움집 안은 따뜻하고 포근합니다. 바람 소리가 잦아들자 두 친구는 폭신한 풀자리에서 잠깐 쉬어 갑니다.',
+    storage: '잘 모아 둔 나무와 열매가 가지런히 놓여 있습니다. 아루와 아라는 함께 모은 재료를 정리하고 뿌듯해합니다.',
+    farm: '흙 사이로 새싹이 올라옵니다. 두 친구는 다음 계절에 어떤 열매가 열릴지 상상하며 물을 줍니다.',
+    kiln: '가마 안쪽에 따뜻한 열기가 남아 있습니다. 조심스럽게 구워진 토기를 살펴보며 손으로 톡톡 두드려 봅니다.',
+    bronze_workshop: '반짝이는 청동 도구가 햇살을 받아 빛납니다. 두 친구는 장인의 손길이 만들어 낸 멋진 무늬를 구경합니다.',
+    trade_post: '먼 곳에서 온 친구들이 남긴 작은 선물이 보입니다. 아루와 아라는 다음 만남을 기대하며 손을 흔듭니다.',
+    iron_furnace: '불빛 아래 단단한 도구가 만들어집니다. 두 친구는 새로운 기술이 신기해 한참 동안 구경합니다.',
+    palisade: '낮은 울타리 안에 꽃들이 모여 피었습니다. 두 친구는 꽃향기를 맡으며 나비를 찾아봅니다.',
+    watchtower: '강과 숲이 한눈에 들어옵니다. 바람 소리를 들으며 멀리 날아가는 새를 함께 바라봅니다.',
+    training_yard: '발자국 옆에 작은 돌멩이가 놓여 있습니다. 아루와 아라는 누가 더 멀리 굴릴지 놀이를 시작합니다.',
+    dolmen: '커다란 돌 아래 고요한 그늘이 드리웁니다. 두 친구는 오래전 이곳에 살았던 사람들을 생각하며 잠깐 조용히 앉아 있습니다.',
+  }
+  return stories[kind]
+}
+
 function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): string {
   const lines: Record<NatureSpecies, { aru: string; ara: string }> = {
     deer: { aru: '우와, 사슴이다! 안녕, 천천히 풀을 먹어. 우리는 멀리서 조용히 볼게!', ara: '어머, 사슴이야! 정말 우아하다. 놀라지 않게 살금살금 인사하자!' },
@@ -2290,33 +2317,34 @@ export default function GameView() {
   }
 
   function runSimpleBuild(kind: BuildingKind) {
-    // Child-facing decorating is an immediate, no-cost creative action. Era and
-    // construction requirements remain available in the parent management panel.
-    const relaxed = { ...game, creativeMode: true, era: '초기 철기' as GameState['era'], selectedUnit: game.selectedUnit }
-    if (!canBuild(relaxed, kind)) { setToast('이 장식은 지금 마을에 놓기 어려워요. 다른 자리를 살펴봐요.'); return }
-    const point = recommendBuildingSite(relaxed, kind)
-    if (!point) { setToast('마을에 새로 꾸밀 자리가 없어요. 주변을 조금 정리해 볼까요?'); return }
-    const next = placeBuilding(relaxed, kind, point)
-    const originalIds = new Set(game.buildings.map((building) => building.id))
-    const createdIds = new Set(next.buildings.filter((building) => !originalIds.has(building.id)).map((building) => building.id))
-    setGame({
-      ...next,
-      era: game.era,
-      creativeMode: game.creativeMode,
-      selectedUnit: game.selectedUnit,
-      stock: game.stock,
-      units: game.units,
-      buildings: next.buildings.map((building) => createdIds.has(building.id) ? { ...building, progress: 100 } : building),
-    })
+    const definition = BUILDINGS.find((item) => item.kind === kind)
+    if (!canBuild(game, kind)) {
+      if (definition && definition.unlock > (game.era === '신석기 정착기' ? 0 : game.era === '청동기' ? 1 : 2)) {
+        setToast('이 건물은 마을이 조금 더 자란 뒤에 만들 수 있어요.')
+      } else {
+        const missing = Object.entries(definition?.cost ?? {}).filter(([key, amount]) => (game.stock[key as keyof GameState['stock']] ?? 0) < (amount ?? 0))
+        setToast(missing.length ? `재료가 더 필요해요: ${missing.map(([key, amount]) => `${key === 'wood' ? '나무' : key === 'fiber' ? '풀' : key === 'stone' ? '돌' : key} ${Math.max(0, (amount ?? 0) - (game.stock[key as keyof GameState['stock']] ?? 0))}`).join(' · ')}. 주변에서 먼저 모아 봐요.` : '아직 만들 수 없는 건물이에요.')
+      }
+      return
+    }
+    const point = recommendBuildingSite(game, kind)
+    if (!point) { setToast('마을에 새로 만들 자리가 없어요. 주변을 조금 둘러봐요.'); return }
+    const next = placeBuilding(game, kind, point)
+    const placed = next.buildings.find((building) => !game.buildings.some((old) => old.id === building.id))
+    if (!placed) { setToast(next.log[0] ?? '이곳에는 건물을 만들 수 없어요.'); return }
+    setGame(next)
     setKidPanelOpen(false)
-    setToast(`${BUILDINGS.find((item) => item.kind === kind)?.name ?? '새 장식'}을(를) 마을에 놓았어요.`)
+    setToast(`${definition?.name ?? '건물'}을(를) 짓기 시작했어요. ${game.selectedUnit === 'ara' ? '아라' : '아루'}가 재료를 옮기며 천천히 완성할 거예요.`)
   }
 
   function plantSimpleGarden(kind: 'wildflower' | 'berry' | 'herb' | 'waterlily') {
-    const relaxed = game.creativeMode ? game : { ...game, creativeMode: true }
-    if (!canPlantGarden(relaxed, kind)) { setToast('정원을 만들 자리가 조금 더 필요해요.'); return }
-    const next = plantGarden(relaxed, kind)
-    setGame({ ...next, creativeMode: game.creativeMode })
+    if (!canPlantGarden(game, kind)) {
+      setToast('정원 재료가 부족하거나 마땅한 자리가 없어요. 풀과 열매를 먼저 모아 봐요.')
+      return
+    }
+    const next = plantGarden(game, kind)
+    if ((next.gardens?.length ?? 0) === (game.gardens?.length ?? 0)) { setToast(next.log[0] ?? '아직 정원을 만들 수 없어요.'); return }
+    setGame(next)
     setKidPanelOpen(false)
     setToast(next.log[0] ?? '작은 정원을 만들었어요!')
   }

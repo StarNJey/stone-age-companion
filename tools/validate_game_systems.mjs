@@ -25,6 +25,20 @@ assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('h
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
+assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
+const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
+assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
+const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }
+const treeRespawned = world.tickGame(treeRespawnProbe, 1)
+assert(treeRespawned.day === 6 && treeRespawned.nodes.find((node) => node.id === treeRespawnProbe.nodes.find((item) => item.kind === 'tree')?.id)?.amount > 0, '나무는 풀보다 느린 6일 주기로 재생')
+const stoneRespawnProbe = { ...economy, day: 11, tick: 12 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'stone')?.id ? { ...node, amount: 0 } : node) }
+const stoneRespawned = world.tickGame(stoneRespawnProbe, 1)
+assert(stoneRespawned.day === 12 && stoneRespawned.nodes.find((node) => node.id === stoneRespawnProbe.nodes.find((item) => item.kind === 'stone')?.id)?.amount > 0, '돌은 풀과 나무보다 느린 12일 주기로 재생')
+assert(viewSource.includes('className="stone-axe-panel"') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
+assert(viewSource.indexOf('// Keep unvisited ground almost black') < viewSource.indexOf('// Repaint both companions above the darkness mask') && viewSource.indexOf('// Repaint both companions above the darkness mask') < viewSource.indexOf('// Foreground canopy occlusion'), '캐릭터는 시야 음영 위에 다시 그려지고 전경 나무 수관만 마지막에 가림')
+
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
@@ -518,17 +532,39 @@ assert(economy.stock.wood < hutCost.wood && economy.stock.fiber < hutCost.fiber,
 assert(!world.canBuild(economy, 'hut'), '초기 재료로 움집 건설 차단')
 const fiberSource = economy.nodes.find((item) => item.kind === 'fiber' && item.amount > 0)
 assert(Boolean(fiberSource), '시작 마을 근처에 채집할 풀·섬유가 생성')
+assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
+const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
+assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
+let axeVillage = world.craftStoneAxe(economy)
+assert(axeVillage.stoneAxeDurability === world.STONE_AXE_MAX_DURABILITY && axeVillage.toolTutorialCompleted, '첫 돌도끼 제작은 튜토리얼을 완료하고 내구도 24를 설정')
+assert(axeVillage.stock.wood === economy.stock.wood - 2 && axeVillage.stock.stone === economy.stock.stone - 1 && axeVillage.stock.fiber === economy.stock.fiber - 1, '돌도끼는 나무 2·돌 1·풀 1을 소비')
 let fiberHarvest = {
-  ...economy,
+  ...axeVillage,
   calmScene: true,
   selectedUnit: 'aru',
-  units: economy.units.map((unit) => unit.id === 'aru'
+  units: axeVillage.units.map((unit) => unit.id === 'aru'
     ? { ...unit, x: fiberSource.x + 1, y: fiberSource.y, path: [], targetId: fiberSource.id, order: 'gather', progress: 0, companionTask: undefined }
     : unit),
 }
 const fiberBefore = fiberHarvest.stock.fiber
+const axeBefore = fiberHarvest.stoneAxeDurability
 fiberHarvest = world.tickGame(fiberHarvest, 3)
-assert(fiberHarvest.stock.fiber === fiberBefore + 1, '풀 자원 채집은 섬유 재고를 증가')
+assert(fiberHarvest.stock.fiber === fiberBefore + 3, '풀 자원 채집은 섬유 재고를 증가')
+assert(fiberHarvest.nodes.find((item) => item.id === fiberSource.id)?.amount === 0, '풀을 채집하면 해당 풀 오브젝트가 지도에서 사라짐')
+assert(fiberHarvest.stoneAxeDurability === axeBefore - 1, '풀 채집 한 번에 돌도끼 내구도가 1 감소')
+const depletedFiber = { ...fiberHarvest, day: 1, tick: world.TICKS_PER_DAY - 1 }
+const regrownFiber = world.tickGame(depletedFiber, 1)
+assert(regrownFiber.day === 2 && regrownFiber.nodes.find((item) => item.id === fiberSource.id)?.amount > 0, '풀은 이틀 뒤 먼저 다시 자람')
+const brokenAxe = { ...fiberHarvest, stoneAxeDurability: 1 }
+const brokenUnit = brokenAxe.units.find((unit) => unit.id === 'aru')
+const secondFiber = brokenAxe.nodes.find((item) => item.kind === 'fiber' && item.amount > 0 && item.id !== fiberSource.id)
+if (secondFiber) {
+  const brokenHarvest = world.tickGame({
+    ...brokenAxe,
+    units: brokenAxe.units.map((unit) => unit.id === 'aru' ? { ...unit, x: secondFiber.x + 1, y: secondFiber.y, path: [], targetId: secondFiber.id, order: 'gather', progress: 0 } : unit),
+  }, 3)
+  assert(brokenHarvest.stoneAxeDurability === 0 && brokenHarvest.log.some((entry) => entry.includes('돌도끼가 오래 사용되어 부러졌어요')), '마지막 내구도 사용 후 돌도끼가 부러지고 교체 안내')
+}
 let workInProgress = world.newGame(8822)
 const builderUnit = workInProgress.units.find((unit) => unit.id === 'aru')
 const unfinishedHut = { id: 'test-hut-in-progress', kind: 'hut', x: builderUnit.x + 1, y: builderUnit.y, progress: 0 }

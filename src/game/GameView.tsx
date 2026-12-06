@@ -125,33 +125,51 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
   ])
   const specs: Array<{ species: AmbientAnimal['species']; fur: string; accent: string }> = [
     { species: 'rabbit', fur: '#ded5c3', accent: '#c58f91' },
+    { species: 'rabbit', fur: '#eadfce', accent: '#c58f91' },
+    { species: 'rabbit', fur: '#cbbca8', accent: '#d09a9d' },
+    { species: 'rabbit', fur: '#e7d7c8', accent: '#bf858e' },
     { species: 'squirrel', fur: '#a96f42', accent: '#e2bd87' },
+    { species: 'squirrel', fur: '#bd8050', accent: '#edd0a1' },
   ]
+  const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
+  const rabbitPatches = [
+    findNatureAnchor(seed, { x: home.x + 17, y: home.y + 8 }, ['meadow', 'grass'], 24, 9001),
+    findNatureAnchor(seed, { x: MAP_W * .72, y: MAP_H * .66 }, ['meadow', 'grass'], 30, 9002),
+  ].filter((point): point is Point => Boolean(point))
+  const squirrelGroves = [
+    { x: home.x - 26, y: home.y - 21 },
+    { x: MAP_W * .73, y: MAP_H * .22 },
+  ]
+  const reservedTreeIds = new Set<string>()
   specs.forEach((spec, index) => {
     let chosen: Point | null = null
     let perchedOnTreeId: string | undefined
     if (spec.species === 'squirrel') {
-      const nearbyTrees = nodes.filter((node) =>
-        node.kind === 'tree' && node.amount > 0 &&
-        Math.hypot(node.x - (MAP_HOME_OFFSET_X + 8), node.y - (MAP_HOME_OFFSET_Y + 11)) < 34
-      )
-      const treeCandidates = nearbyTrees.length ? nearbyTrees : nodes.filter((node) => node.kind === 'tree' && node.amount > 0)
+      const grove = squirrelGroves[Math.floor((index - 4) / 2) % squirrelGroves.length]
+      const treeCandidates = nodes
+        .filter((node) => node.kind === 'tree' && node.amount > 0 && !reservedTreeIds.has(node.id))
+        .sort((a, b) => Math.hypot(a.x - grove.x, a.y - grove.y) - Math.hypot(b.x - grove.x, b.y - grove.y))
       if (!treeCandidates.length) return
-      const tree = treeCandidates[Math.floor(seeded(seed, 3, 7, 906) * treeCandidates.length)]
+      const shortlist = treeCandidates.slice(0, Math.min(5, treeCandidates.length))
+      const tree = shortlist[Math.floor(seeded(seed, index, 7, 906) * shortlist.length)]
       chosen = { x: tree.x, y: tree.y }
       perchedOnTreeId = tree.id
+      reservedTreeIds.add(tree.id)
     } else {
-      for (let attempt = 0; attempt < 240 && !chosen; attempt += 1) {
-        const nearVillage = index < 2
-        const x = nearVillage
-          ? MAP_HOME_OFFSET_X + 3 + Math.floor(seeded(seed, index * 31 + attempt, 17, 901) * 12)
-          : 2 + Math.floor(seeded(seed, index * 23 + attempt, 37, 903) * (MAP_W - 4))
-        const y = nearVillage
-          ? MAP_HOME_OFFSET_Y + 6 + Math.floor(seeded(seed, index * 19 + attempt, 29, 902) * 10)
-          : 2 + Math.floor(seeded(seed, index * 17 + attempt, 53, 904) * (MAP_H - 4))
+      const groupIndex = Math.floor(index / 2) % Math.max(1, rabbitPatches.length)
+      const anchor = rabbitPatches[groupIndex]
+      if (!anchor) return
+      const familyOffsets: Point[] = [
+        { x: -1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: -1 }, { x: 2, y: 0 },
+      ]
+      const offset = familyOffsets[index % 2]
+      for (let attempt = 0; attempt < familyOffsets.length && !chosen; attempt += 1) {
+        const nextOffset = familyOffsets[(index % 2 + attempt) % familyOffsets.length]
+        const x = anchor.x + nextOffset.x
+        const y = anchor.y + nextOffset.y
         const terrain = terrainAt(x, y, seed)
         const key = `${x},${y}`
-        if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || reserved.has(key)) continue
+        if ((terrain !== 'meadow' && terrain !== 'grass') || occupied.has(key) || reserved.has(key)) continue
         chosen = { x, y }
       }
     }
@@ -159,17 +177,20 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     reserved.add(`${chosen.x},${chosen.y}`)
     const waypoints: Point[] = [chosen]
     if (!perchedOnTreeId) {
-      for (let step = 0; step < 5; step += 1) {
-        let waypoint: Point | null = null
-        for (let attempt = 0; attempt < 40 && !waypoint; attempt += 1) {
-          const x = Math.max(1, Math.min(MAP_W - 2, chosen.x + Math.round((seeded(seed, index * 29 + step * 7 + attempt, 71, 921) - .5) * 5)))
-          const y = Math.max(1, Math.min(MAP_H - 2, chosen.y + Math.round((seeded(seed, index * 31 + step * 11 + attempt, 73, 923) - .5) * 5)))
-          const terrain = terrainAt(x, y, seed)
-          const key = `${x},${y}`
-          if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || (waypoints.length && Math.abs(x - waypoints[waypoints.length - 1].x) + Math.abs(y - waypoints[waypoints.length - 1].y) > 2)) continue
-          waypoint = { x, y }
-        }
-        if (waypoint) waypoints.push(waypoint)
+      const loop: Point[] = [
+        { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
+        { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 },
+      ]
+      const loopStart = Math.floor(seeded(seed, index, 21, 922) * loop.length)
+      for (let step = 1; step < loop.length; step += 1) {
+        const offset = loop[(loopStart + step) % loop.length]
+        const x = chosen.x + offset.x
+        const y = chosen.y + offset.y
+        const terrain = terrainAt(x, y, seed)
+        const key = `${x},${y}`
+        if ((terrain !== 'meadow' && terrain !== 'grass') || occupied.has(key)) continue
+        if (waypoints.length && Math.abs(x - waypoints[waypoints.length - 1].x) + Math.abs(y - waypoints[waypoints.length - 1].y) > 2) continue
+        waypoints.push({ x, y })
       }
       if (waypoints.length > 2) waypoints.push(...waypoints.slice(1, -1).reverse())
     }

@@ -44,13 +44,15 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
-function colorWithAlpha(color: string, alpha: number): string {
-  const value = color.startsWith('#') ? color.slice(1) : color
-  if (!/^[0-9a-fA-F]{6}$/.test(value)) return color
-  const red = Number.parseInt(value.slice(0, 2), 16)
-  const green = Number.parseInt(value.slice(2, 4), 16)
-  const blue = Number.parseInt(value.slice(4, 6), 16)
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`
+function mixHexColors(first: string, second: string, ratio = .5): string {
+  const channels = (color: string) => {
+    const value = color.startsWith('#') ? color.slice(1) : color
+    return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16))
+  }
+  const a = channels(first)
+  const b = channels(second)
+  const amount = Math.max(0, Math.min(1, ratio))
+  return `#${a.map((value, index) => Math.round(value + (b[index] - value) * amount).toString(16).padStart(2, '0')).join('')}`
 }
 function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
@@ -517,12 +519,11 @@ export default function GameView() {
           const neighborTerrain = terrainAt(x + 1, y, current.seed)
           if (neighborTerrain !== terrain) {
             const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x + 1, y), current.season)
-            const blendWidth = 10 + seeded(current.seed, x, y, 5201) * 8
+            const blendWidth = 8 + seeded(current.seed, x, y, 5201) * 5
             const gradient = ctx.createLinearGradient(tileRight - blendWidth, 0, tileRight + blendWidth, 0)
-            gradient.addColorStop(0, colorWithAlpha(neighborColor, 0))
-            gradient.addColorStop(.5, colorWithAlpha(neighborColor, .46))
-            gradient.addColorStop(.5001, colorWithAlpha(baseColor, .46))
-            gradient.addColorStop(1, colorWithAlpha(baseColor, 0))
+            gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(.5, mixHexColors(baseColor, neighborColor))
+            gradient.addColorStop(1, neighborColor)
             ctx.fillStyle = gradient
             ctx.fillRect(tileRight - blendWidth, tileTop, blendWidth * 2, DEPTH_STEP)
           }
@@ -532,12 +533,11 @@ export default function GameView() {
           const neighborTerrain = terrainAt(x, y + 1, current.seed)
           if (neighborTerrain !== terrain) {
             const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x, y + 1), current.season)
-            const blendWidth = 8 + seeded(current.seed, x, y, 5202) * 7
+            const blendWidth = 7 + seeded(current.seed, x, y, 5202) * 5
             const gradient = ctx.createLinearGradient(0, tileBottom - blendWidth, 0, tileBottom + blendWidth)
-            gradient.addColorStop(0, colorWithAlpha(neighborColor, 0))
-            gradient.addColorStop(.5, colorWithAlpha(neighborColor, .46))
-            gradient.addColorStop(.5001, colorWithAlpha(baseColor, .46))
-            gradient.addColorStop(1, colorWithAlpha(baseColor, 0))
+            gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(.5, mixHexColors(baseColor, neighborColor))
+            gradient.addColorStop(1, neighborColor)
             ctx.fillStyle = gradient
             ctx.fillRect(tileLeft, tileBottom - blendWidth, TILE_W, blendWidth * 2)
           }

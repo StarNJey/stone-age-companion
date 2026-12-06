@@ -69,6 +69,8 @@ export type Stock = { food: number; wood: number; stone: number; fiber: number; 
 export type Era = '신석기 정착기' | '청동기' | '초기 철기'
 export type GameState = {
   version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
+  /** Spatial layout revision; version 2 expands the world to 260×200 tiles. */
+  mapVersion?: number
   seed: number
   day: number
   season: '봄' | '여름' | '가을' | '겨울'
@@ -322,12 +324,19 @@ export function loadGame(): GameState {
     if (!raw) return newGame()
     const parsed = JSON.parse(raw) as GameState
     if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(parsed.version) || !Array.isArray(parsed.units) || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.buildings) || !parsed.stock) return newGame()
-    // Migrate prior saves without discarding any village, resource, or resident.
+    // Expand legacy map coordinates once, preserving the saved village and all progress.
+    const expandOldMap = parsed.mapVersion !== 2
+    const shiftPoint = <T extends Point>(point: T): T => expandOldMap
+      ? { ...point, x: point.x + MAP_HOME_OFFSET_X, y: point.y + MAP_HOME_OFFSET_Y }
+      : point
     const roleFor = (id: string): WorkerRole => id === 'aru' ? 'hunter' : id === 'ara' ? 'forager' : 'general'
     const units = parsed.units.map((unit) => {
       const ageDays = typeof unit.ageDays === 'number' ? unit.ageDays : (unit.id === 'aru' ? 520 : unit.id === 'ara' ? 500 : unit.id === 'player' ? 640 : 420)
       const lifeStage: LifeStage = unit.lifeStage ?? (ageDays >= 48 ? 'adult' : ageDays >= 24 ? 'adolescent' : 'child')
-      return { ...unit, role: unit.role ?? roleFor(unit.id), mood: typeof unit.mood === 'number' ? Math.max(0, Math.min(100, unit.mood)) : 72, ageDays, lifeStage, generation: unit.generation ?? (unit.id.startsWith('villager-') ? 1 : 0), parents: unit.parents ?? [] }
+      const migrated = { ...unit, role: unit.role ?? roleFor(unit.id), mood: typeof unit.mood === 'number' ? Math.max(0, Math.min(100, unit.mood)) : 72, ageDays, lifeStage, generation: unit.generation ?? (unit.id.startsWith('villager-') ? 1 : 0), parents: unit.parents ?? [] }
+      return expandOldMap
+        ? { ...shiftPoint(migrated), path: (migrated.path ?? []).map((point) => shiftPoint(point)), companionTaskTarget: migrated.companionTaskTarget ? shiftPoint(migrated.companionTaskTarget) : undefined }
+        : migrated
     })
     const stock = { ...parsed.stock, pottery: parsed.stock.pottery ?? 0, bronze: parsed.stock.bronze ?? 0, ironTools: parsed.stock.ironTools ?? 0 } as Stock
     const relationships: SocialBond[] = Array.isArray(parsed.relationships) ? parsed.relationships : [{ id: 'bond-aru-ara', a: 'aru', b: 'ara', kind: 'friend', affinity: 78, sinceDay: 1, lastInteractionDay: parsed.day ?? 1 }]
@@ -344,7 +353,7 @@ export function loadGame(): GameState {
       return { ...fallback, ...(saved ?? {}), specialtyType: saved?.specialtyType ?? fallback.specialtyType, relation: peacefulRelation, incidentCount: 0, lastIncidentDay: -99, lastCaravanDay: saved?.lastCaravanDay ?? -99, lastDiplomacyDay: saved?.lastDiplomacyDay ?? -99 }
     })
     const caravans: TradeCaravan[] = Array.isArray(parsed.caravans) ? parsed.caravans : []
-    const jointProjects: JointProject[] = Array.isArray(parsed.jointProjects) ? parsed.jointProjects : []
+    const jointProjects: JointProject[] = Array.isArray(parsed.jointProjects) ? parsed.jointProjects.map((project) => shiftPoint(project)) : []
     const territories: BorderTerritory[] = initialTerritories().map((fallback) => {
       const saved = Array.isArray(parsed.territories) ? parsed.territories.find((item) => item.id === fallback.id) : undefined
       return { ...fallback, ...(saved ?? {}), access: saved?.access === 'contested' ? 'shared' : (saved?.access ?? fallback.access), localInfluence: saved?.localInfluence ?? fallback.localInfluence, neighborInfluence: saved?.neighborInfluence ?? fallback.neighborInfluence, tension: 0, lastActionDay: saved?.lastActionDay ?? -99, lastIncidentDay: -99 }
@@ -359,12 +368,14 @@ export function loadGame(): GameState {
       regions: peninsulaFallback.regions.map((fallback) => ({ ...fallback, ...(savedPeninsula?.regions?.find((region) => region.id === fallback.id) ?? {}) })),
       expeditions: Array.isArray(savedPeninsula?.expeditions) ? savedPeninsula.expeditions : [],
     }
-    const nodes = parsed.nodes.map((item) => ({ ...item, territoryId: item.territoryId ?? territoryForPoint(item.x, item.y) }))
+    const nodes = parsed.nodes.map((item) => { const moved = shiftPoint(item); return { ...moved, territoryId: item.territoryId ?? territoryForPoint(moved.x, moved.y) } })
+    const buildings = parsed.buildings.map((building) => shiftPoint(building))
+    const gardens = Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...shiftPoint(garden), care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : []
     const calmScene = parsed.calmScene ?? true
     const loadedUnits = calmScene
       ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
-    return assignHouseholdHomes({ ...parsed, version: 16, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens: Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...garden, care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : [], natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -405,9 +416,13 @@ export function getLocalSpecialty(state: GameState): LocalSpecialty {
 
 export function caravanPosition(state: GameState, caravan: TradeCaravan): Point {
   const index = caravan.settlementId === 'riverfolk' ? 0 : caravan.settlementId === 'mountainfolk' ? 1 : 2
-  const starts: Point[] = [{ x: 25, y: 11 }, { x: 17, y: -1 }, { x: -1, y: 18 }]
+  const starts: Point[] = [
+    { x: MAP_W - 4, y: MAP_HOME_OFFSET_Y + 11 },
+    { x: MAP_HOME_OFFSET_X + 9, y: 2 },
+    { x: 3, y: MAP_HOME_OFFSET_Y + 18 },
+  ]
   const start = starts[index]
-  const post = state.buildings.find((building) => building.kind === 'trade_post' && building.progress >= 100) ?? state.buildings.find((building) => building.kind === 'campfire') ?? { x: 8, y: 11 }
+  const post = state.buildings.find((building) => building.kind === 'trade_post' && building.progress >= 100) ?? state.buildings.find((building) => building.kind === 'campfire') ?? { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   let progress = 0
   if (caravan.status === 'approaching') progress = Math.max(0, Math.min(1, (state.tick - caravan.startTick) / Math.max(1, caravan.arrivalTick - caravan.startTick)))
   else if (caravan.status === 'arrived') progress = 1

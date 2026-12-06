@@ -192,7 +192,7 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const localY = y - MAP_HOME_OFFSET_Y
   const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
-  if (!clearing && ((localX < 6 && localY < 8) || (localX > 19 && localY < 8) || hillNoise > 0.84)) return 'hill'
+  if (!clearing && hillNoise > 0.90) return 'hill'
   const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
   if (!clearing && forestNoise > 0.73) return 'forest'
   if (smoothNoise(seed, x, y, 113, 24) > 0.72) return 'meadow'

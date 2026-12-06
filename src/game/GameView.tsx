@@ -298,6 +298,39 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   ctx.restore()
 }
 
+type SkyPlayState = {
+  activeMs: number
+  nextMeteorAt: number
+  meteorPending: boolean
+  meteorStartAt: number | null
+}
+
+function readSkyPlayState(seed: number): SkyPlayState {
+  const empty: SkyPlayState = { activeMs: 0, nextMeteorAt: 60 * 60 * 1000, meteorPending: false, meteorStartAt: null }
+  if (typeof window === 'undefined') return empty
+  try {
+    const raw = window.localStorage.getItem(`${SAVE_KEY}:sky-play:${seed}`)
+    if (!raw) return empty
+    const saved = JSON.parse(raw) as Partial<SkyPlayState>
+    const activeMs = Number.isFinite(saved.activeMs) ? Math.max(0, saved.activeMs as number) : 0
+    return {
+      activeMs,
+      nextMeteorAt: Number.isFinite(saved.nextMeteorAt) && (saved.nextMeteorAt as number) > activeMs
+        ? saved.nextMeteorAt as number
+        : (Math.floor(activeMs / (60 * 60 * 1000)) + 1) * 60 * 60 * 1000,
+      meteorPending: Boolean(saved.meteorPending),
+      meteorStartAt: typeof saved.meteorStartAt === 'number' ? saved.meteorStartAt : null,
+    }
+  } catch {
+    return empty
+  }
+}
+
+function writeSkyPlayState(seed: number, state: SkyPlayState) {
+  if (typeof window === 'undefined') return
+  try { window.localStorage.setItem(`${SAVE_KEY}:sky-play:${seed}`, JSON.stringify(state)) } catch { /* Sky animation timing is optional save data. */ }
+}
+
 export default function GameView() {
   const [game, setGame] = useState<GameState>(() => {
     const loaded = loadGame()
@@ -332,12 +365,26 @@ export default function GameView() {
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
   const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
   const animationTimeRef = useRef(0)
-  const activePlayTimeRef = useRef(0)
+  const initialSkyPlayRef = useRef(readSkyPlayState(game.seed))
+  const skyPlaySeedRef = useRef(game.seed)
+  const activePlayTimeRef = useRef(initialSkyPlayRef.current.activeMs)
   const lastActiveFrameRef = useRef<number | null>(null)
-  const nextMeteorAtRef = useRef(60 * 60 * 1000)
-  const meteorPendingRef = useRef(false)
-  const meteorStartAtRef = useRef<number | null>(null)
+  const nextMeteorAtRef = useRef(initialSkyPlayRef.current.nextMeteorAt)
+  const meteorPendingRef = useRef(initialSkyPlayRef.current.meteorPending)
+  const meteorStartAtRef = useRef<number | null>(initialSkyPlayRef.current.meteorStartAt)
+  const lastSkySaveAtRef = useRef(initialSkyPlayRef.current.activeMs)
 
+  useEffect(() => {
+    if (skyPlaySeedRef.current === game.seed) return
+    const saved = readSkyPlayState(game.seed)
+    skyPlaySeedRef.current = game.seed
+    activePlayTimeRef.current = saved.activeMs
+    nextMeteorAtRef.current = saved.nextMeteorAt
+    meteorPendingRef.current = saved.meteorPending
+    meteorStartAtRef.current = saved.meteorStartAt
+    lastSkySaveAtRef.current = saved.activeMs
+    lastActiveFrameRef.current = null
+  }, [game.seed])
   useEffect(() => { stateRef.current = game; setSaveState(saveGame(game) ? 'saved' : 'error') }, [game])
   useEffect(() => { cameraZoomRef.current = cameraZoom }, [cameraZoom])
   useEffect(() => {
@@ -1270,13 +1317,25 @@ export default function GameView() {
         if (previousFrame !== null) activePlayTimeRef.current += Math.min(120, Math.max(0, now - previousFrame))
         lastActiveFrameRef.current = now
         animationTimeRef.current = now
+        let skyStateChanged = false
         while (activePlayTimeRef.current >= nextMeteorAtRef.current) {
           meteorPendingRef.current = true
           nextMeteorAtRef.current += 60 * 60 * 1000
+          skyStateChanged = true
         }
         if (meteorPendingRef.current && getDayPhase(latest.tick) === '밤') {
           meteorPendingRef.current = false
           meteorStartAtRef.current = activePlayTimeRef.current
+          skyStateChanged = true
+        }
+        if (skyStateChanged || activePlayTimeRef.current - lastSkySaveAtRef.current >= 30000) {
+          writeSkyPlayState(latest.seed, {
+            activeMs: activePlayTimeRef.current,
+            nextMeteorAt: nextMeteorAtRef.current,
+            meteorPending: meteorPendingRef.current,
+            meteorStartAt: meteorStartAtRef.current,
+          })
+          lastSkySaveAtRef.current = activePlayTimeRef.current
         }
       } else {
         lastActiveFrameRef.current = null

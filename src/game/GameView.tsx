@@ -843,7 +843,7 @@ function buildingVisitText(kind: BuildingKind, characterId: 'aru' | 'ara', alrea
 }
 
 function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): string {
-  const lines: Record<NatureSpecies, { aru: string; ara: string }> = {
+  const lines: Partial<Record<NatureSpecies, { aru: string; ara: string }>> = {
     deer: { aru: '우와, 사슴이다! 안녕, 천천히 풀을 먹어. 우리는 멀리서 조용히 볼게!', ara: '어머, 사슴이야! 정말 우아하다. 놀라지 않게 살금살금 인사하자!' },
     rabbit: { aru: '토끼야, 안녕! 귀가 쫑긋쫑긋 움직이는 게 정말 귀여워!', ara: '꺄, 숲토끼다! 폭신폭신해 보여. 맛있는 풀 많이 먹어!' },
     squirrel: { aru: '다람쥐 안녕! 도토리를 꼭 안고 있네. 볼이 통통해서 귀여워!', ara: '우와, 다람쥐다! 나무 위에서 만나다니 신기해. 반가워!' },
@@ -875,7 +875,9 @@ function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): str
     lotus: { aru: '연꽃이 물 위에 활짝 피었어. 잎이 둥글둥글하네!', ara: '분홍 꽃잎이 정말 예쁘다. 물 위에 작은 정원이야!' },
     fish: { aru: '물고기 안녕! 물속에서 반짝반짝 헤엄치는구나!', ara: '와, 물고기다! 맑은 물에서 꼬리를 살랑살랑 흔드네!' },
   }
-  return lines[species][characterId]
+  const entry = NATURE_GUIDE.find((item) => item.species === species)
+  const fallback = { aru: `처음 보는 ${entry?.label ?? '자연 친구'}다! 이렇게 가까이에서 만나다니 신기해.`, ara: `우와, ${entry?.label ?? '자연 친구'}야! 오늘 여기서 만난 일을 기억할게!` }
+  return (lines[species] ?? fallback)[characterId]
 }
 
 type SkyPlayState = {

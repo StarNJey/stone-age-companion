@@ -57,13 +57,16 @@ function drawTreeEdgeFoliage(
     : season === '겨울'
       ? ['#71805b', '#607451', '#82906a', '#879675']
       : ['#6f984c', '#588a42', '#7ba451', '#8ab35b']
-  // Add a small cluster beyond the tightly cropped right edge of the source art.
-  // It is drawn behind the tree image, so only the missing outer leaf silhouette shows.
+  // Rebuild a full, rounded outer crown beyond the tightly cropped right edge.
+  // The clusters overlap each other so the silhouette reads as one continuous canopy.
+  const edge = treeWidth / 2
   const clusters: Array<[number, number, number, number]> = [
-    [treeWidth * .48, -treeHeight * .70, 8.5, 10],
-    [treeWidth * .51, -treeHeight * .59, 10, 11],
-    [treeWidth * .49, -treeHeight * .48, 9, 10],
-    [treeWidth * .52, -treeHeight * .38, 7.5, 8],
+    [edge - 3, -treeHeight * .76, 13, 12],
+    [edge + 3, -treeHeight * .66, 16, 14],
+    [edge + 8, -treeHeight * .54, 18, 15],
+    [edge + 6, -treeHeight * .42, 16, 14],
+    [edge + 1, -treeHeight * .30, 14, 12],
+    [edge + 12, -treeHeight * .59, 10, 11],
   ]
   clusters.forEach(([x, y, rx, ry], index) => {
     const jitter = (seeded(seed, index, Math.floor(treeHeight), 8841) - .5) * 3
@@ -234,15 +237,20 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
   ctx.save()
   // The squirrel's anchor is the tree trunk, not an arbitrary ground tile.
-  ctx.translate(p.x + (perched ? 10 : 0), p.y + (perched ? -78 : hop))
+  const branchSway = perched ? Math.sin(time * .55) * .45 : 0
+  ctx.translate(p.x + (perched ? 12 + branchSway : 0), p.y + (perched ? -32 : hop))
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
   if (!perched && to.x < from.x) ctx.scale(-1, 1)
   if (perched) {
-    ctx.strokeStyle = '#5a3e2c'; ctx.lineWidth = 3; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(-10, 4); ctx.quadraticCurveTo(0, 1, 11, 4); ctx.stroke()
-    ctx.strokeStyle = 'rgba(219,181,123,.6)'; ctx.lineWidth = .8
-    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(8, 3); ctx.stroke()
+    // A branch grows out from the trunk to the squirrel's feet, so it reads
+    // as a real perch instead of an animal hovering in the crown.
+    ctx.strokeStyle = '#4e3829'; ctx.lineWidth = 5; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-15, 4); ctx.quadraticCurveTo(-5, -1, 13, 4); ctx.stroke()
+    ctx.strokeStyle = '#967047'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.moveTo(-11, 2); ctx.quadraticCurveTo(-1, -1, 10, 3); ctx.stroke()
+    ctx.strokeStyle = '#5c402e'; ctx.lineWidth = 1
+    ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(7, -3); ctx.stroke()
   } else {
     ctx.fillStyle = 'rgba(17,25,18,.27)'
     ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
@@ -991,7 +999,6 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -124, treeWidth, crownHeight)
             ctx.restore()
           }
@@ -1016,7 +1023,6 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -106, treeWidth, crownHeight)
             ctx.restore()
           }
@@ -1644,7 +1650,7 @@ export default function GameView() {
     const clickedAnimal = [...ambientAnimals].reverse().find((animal) => {
       const animalPosition = ambientAnimalPosition(animal, animationTimeRef.current)
       const animalPoint = iso(animalPosition.x, animalPosition.y)
-      const hitPoint = animal.perchedOnTreeId ? { x: animalPoint.x + 10, y: animalPoint.y - 78 } : animalPoint
+      const hitPoint = animal.perchedOnTreeId ? { x: animalPoint.x + 12, y: animalPoint.y - 32 } : animalPoint
       return Math.hypot(hitPoint.x - wx, hitPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')

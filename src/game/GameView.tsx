@@ -284,13 +284,19 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
   }
   if (sprite?.complete && sprite.naturalWidth > 0) {
-    const h = animal.species === 'rabbit' ? 42 : 46
+    const h = animal.species === 'rabbit' ? 57 : 63
     const w = h * sprite.naturalWidth / sprite.naturalHeight
+    ctx.save()
+    ctx.shadowColor = 'rgba(29,24,19,.36)'; ctx.shadowBlur = 7; ctx.shadowOffsetY = 3
     ctx.drawImage(sprite, -w / 2, -h + 4, w, h)
     ctx.restore()
-    return
-  }
-  if (animal.species === 'rabbit') {
+    // The tiny highlight and contact shading keep the original soft artwork
+    // dimensional instead of flattening it into a small floating cut-out.
+    ctx.fillStyle = 'rgba(255,245,221,.17)'
+    ctx.beginPath(); ctx.ellipse(-w * .17, -h * .58, w * .17, h * .11, -.32, Math.PI, Math.PI * 1.85); ctx.fill()
+    ctx.fillStyle = 'rgba(42,31,23,.12)'
+    ctx.beginPath(); ctx.ellipse(w * .10, -h * .13, w * .27, h * .065, .08, 0, Math.PI); ctx.fill()
+  } else if (animal.species === 'rabbit') {
     ctx.fillStyle = animal.fur
     ctx.beginPath(); ctx.ellipse(-1, -1, 7.4, 4.7, -.14, 0, Math.PI * 2); ctx.fill()
     ctx.beginPath(); ctx.ellipse(5, -5.1, 4.5, 4, .12, 0, Math.PI * 2); ctx.fill()
@@ -879,7 +885,7 @@ export default function GameView() {
     }
     visibleNodes.sort((a, b) => a.y - b.y)
     const perchedTreeIds = new Set(ambientAnimals.map((animal) => animal.perchedOnTreeId).filter((id): id is string => Boolean(id)))
-    const scenicTreePoints: Point[] = []
+    const scenicTreePoints = scenicTreeMarkers.filter((tree) => tree.x >= renderMinX - 2 && tree.x <= renderMaxX + 2 && tree.y >= renderMinY - 10 && tree.y <= renderMaxY + 2)
 
     // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
     // deliberately subtle; the eye should read one continuous garden, not a board.
@@ -980,33 +986,13 @@ export default function GameView() {
     // These details are deterministic for a world seed and remain purely visual.
     const scenicTreeKeys = new Set(scenicTreePoints.map((tree) => `${tree.x},${tree.y}`))
     const treeArtForScenery = worldArtRef.current.tree
-    const flowerArtForScenery = worldArtRef.current.flower
     const rockArtForScenery = worldArtRef.current.rock
     for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
       for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
         const key = `${x},${y}`
         const terrain = terrainAt(x, y, current.seed)
-        const roll = seeded(current.seed, x, y, 1221)
-        if (terrain === 'forest' && !occupiedTiles.has(key) && !occupiedTreeTiles.has(key) && roll > .86) {
-          scenicTreePoints.push({ x, y })
-        }
         if (!occupiedTiles.has(key)) {
           const p = iso(x, y)
-          const detailRoll = seeded(current.seed, x, y, 1222)
-          if (current.season !== '겨울' && flowerArtForScenery?.complete && flowerArtForScenery.naturalWidth > 0 &&
-            ((terrain === 'meadow' && detailRoll > .80) || (terrain === 'grass' && detailRoll > .997))) {
-            const h = 25 + seeded(current.seed, x, y, 1223) * 8
-            const w = h * flowerArtForScenery.naturalWidth / flowerArtForScenery.naturalHeight
-            const sway = Math.sin(animationTimeRef.current / 1850 + x * .8 + y * .6) * .018
-            ctx.save()
-            ctx.translate(p.x, p.y + 2)
-            const perspective = worldPerspective(y)
-            ctx.scale(perspective, perspective)
-            ctx.rotate(sway)
-            ctx.globalAlpha = .88
-            ctx.drawImage(flowerArtForScenery, -w / 2, -h + 3, w, h)
-            ctx.restore()
-          }
           if (rockArtForScenery?.complete && rockArtForScenery.naturalWidth > 0 &&
             (terrain === 'shore' || terrain === 'hill') && seeded(current.seed, x, y, 1224) > .94) {
             const size = 17 + seeded(current.seed, x, y, 1225) * 7
@@ -1044,7 +1030,7 @@ export default function GameView() {
 
     // Small butterflies drift over meadows in spring and summer; they can be approached and observed.
     if (current.season === '봄' || current.season === '여름') {
-      for (let i = 0; i < 1; i += 1) {
+      for (let i = 0; i < 3; i += 1) {
         const butterfly = ambientButterflyPosition(current.seed, i, animationTimeRef.current)
         if (!butterfly) continue
         const { x: bx, y: by } = butterfly.screen
@@ -1053,7 +1039,7 @@ export default function GameView() {
         ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(phase) * .22)
         const butterflyArt = worldArtRef.current.butterfly
         if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
-          const h = 22; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
+          const h = 27; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
           ctx.drawImage(butterflyArt, -w / 2, -h / 2, w, h)
         } else {
           ctx.fillStyle = ['#d8bd8e', '#c99eaa', '#b9b68a', '#b6a7ce'][i % 4]
@@ -1080,14 +1066,19 @@ export default function GameView() {
 
     // Small birds glide above the river during morning and daytime.
     if (dayPhase === '아침' || dayPhase === '낮') {
-      for (let i = 0; i < 1; i += 1) {
+      for (let i = 0; i < 3; i += 1) {
         const bird = ambientBirdPosition(current.seed, i, animationTimeRef.current)
         const { x, y } = bird.screen
         const wing = Math.sin(bird.phase) * 1.7
         const birdArt = worldArtRef.current.bird
         if (birdArt?.complete && birdArt.naturalWidth > 0) {
-          const h = 18; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
-          ctx.drawImage(birdArt, x - w / 2, y - h / 2, w, h)
+          const h = 27 + (i % 2) * 4; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
+          ctx.save()
+          ctx.translate(x, y + Math.sin(bird.phase * .7) * 1.6)
+          ctx.rotate(Math.sin(bird.phase) * .07)
+          ctx.shadowColor = 'rgba(22,31,26,.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
+          ctx.drawImage(birdArt, -w / 2, -h / 2, w, h)
+          ctx.restore()
         } else {
           ctx.strokeStyle = 'rgba(247,241,218,.78)'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'
           ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.quadraticCurveTo(x - 1, y - 3 - wing, x, y); ctx.quadraticCurveTo(x + 2, y - 3 + wing, x + 4, y); ctx.stroke()
@@ -1255,24 +1246,7 @@ export default function GameView() {
 
     for (const marker of natureMarkers) {
       if (marker.x < renderMinX || marker.x > renderMaxX || marker.y < renderMinY || marker.y > renderMaxY) continue
-      depthItems.push({ depth: marker.y, order: 1.7, draw: () => {
-        const entry = NATURE_GUIDE.find((item) => item.species === marker.species)
-        if (!entry) return
-        const p = iso(marker.x, marker.y)
-        const isPlant = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew'].includes(marker.species)
-        const size = isPlant ? 21 : 22
-        ctx.save()
-        ctx.translate(p.x, p.y - 8)
-        const perspective = worldPerspective(marker.y)
-        ctx.scale(perspective, perspective)
-        ctx.fillStyle = isPlant ? 'rgba(255,242,207,.76)' : 'rgba(242,247,223,.72)'
-        ctx.beginPath(); ctx.ellipse(0, 0, 13, 10, 0, 0, Math.PI * 2); ctx.fill()
-        ctx.shadowColor = 'rgba(26,34,20,.3)'; ctx.shadowBlur = 3
-        ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        ctx.fillText(entry.icon, 0, 0)
-        ctx.restore()
-      } })
+      depthItems.push({ depth: marker.y, order: 1.7, draw: () => drawNatureMarker(ctx, marker, worldArtRef.current, animationTimeRef.current, current.season) })
     }
 
     for (const building of current.buildings) {

@@ -24,7 +24,7 @@ function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
   if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
   if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
-  if (terrain === 'desert') return variation > .5 ? '#b68b5a' : '#a77a4c'
+  if (terrain === 'desert') return variation > .5 ? '#856143' : '#735039'
   if (season === '겨울') {
     if (terrain === 'shore') return variation > .5 ? '#d1c6aa' : '#c5b99d'
     if (terrain === 'forest') return variation > .5 ? '#84977a' : '#758a70'
@@ -37,7 +37,7 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   }
   if (terrain === 'shore') return variation > .5 ? '#d1b883' : '#c3a875'
   if (terrain === 'forest') return variation > .5 ? '#71945b' : '#64864f'
-  if (terrain === 'hill') return variation > .5 ? '#aaa47a' : '#9b966e'
+  if (terrain === 'hill') return variation > .5 ? '#98a476' : '#899563'
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }

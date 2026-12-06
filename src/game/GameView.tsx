@@ -726,11 +726,11 @@ export default function GameView() {
         if (terrain === 'forest') {
           if (roll < .11) kind = 'fern'
           else if (roll < .19) kind = 'shrub'
-          else if (roll < .24) kind = 'mushrooms'
+          else if (roll < .24 && current.season !== '겨울') kind = 'mushrooms'
           else if (roll < .27) kind = 'stump'
         } else if (terrain === 'meadow') {
           if (roll < .075) kind = 'shrub'
-          else if (roll < .13) kind = 'mushrooms'
+          else if (roll < .13 && current.season !== '겨울') kind = 'mushrooms'
           else if (roll < .17) kind = 'fern'
         } else if (terrain === 'grass') {
           if (roll < .055) kind = 'shrub'

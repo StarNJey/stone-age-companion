@@ -30,7 +30,7 @@ assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).in
 assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
 assert(viewSource.includes('perchedOnTreeId') && viewSource.includes('perchedTreeIds.has(node.id)'), '다람쥐는 실제 나무에 앉고 해당 나무 수관이 다람쥐를 덮지 않음')
 assert(viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * .78'), '나무 우측 잎 확장과 동일 비율의 전경 수관')
-assert(viewSource.includes('nextMeteorAtRef = useRef(60 * 60 * 1000)'), '유성은 실제 플레이 시간 한 시간 단위로 예약')
+assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 assert(viewSource.includes('edge + 18') && viewSource.includes('drawTreeEdgeFoliage'), '나무 우측 잎의 외곽을 실제 렌더링 영역 안에서 보강')
 assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('animal.perchedOnTreeId'), '다람쥐는 나무 줄기와 연결된 가지 위치에 고정')

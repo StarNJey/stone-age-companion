@@ -649,6 +649,7 @@ export default function GameView() {
 
     // Fill the clearing and forest edges with the existing approved environment art.
     // These details are deterministic for a world seed and remain purely visual.
+    const scenicTreeKeys = new Set(scenicTreePoints.map((tree) => `${tree.x},${tree.y}`))
     const treeArtForScenery = worldArtRef.current.tree
     const flowerArtForScenery = worldArtRef.current.flower
     const rockArtForScenery = worldArtRef.current.rock
@@ -916,7 +917,7 @@ export default function GameView() {
       for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
         const key = `${x},${y}`
         if (occupiedTiles.has(key)) continue
-        if (scenicTreePoints.some((tree) => Math.abs(tree.x - x) <= .8 && Math.abs(tree.y - y) <= .8)) continue
+        if (scenicTreeKeys.has(key)) continue
         // Keep this layout independent of character positions. Culling props near
         // moving units makes bushes and logs blink out, then pop back into view.
         const terrain = terrainAt(x, y, current.seed)

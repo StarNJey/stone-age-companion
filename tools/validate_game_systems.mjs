@@ -37,6 +37,9 @@ assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes
 assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
 assert(source.includes('let queueIndex = 0'), '대형 맵 길찾기는 선형 큐 인덱스를 사용')
+assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
+assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐는 나무 줄기에서 뻗은 가지 위에 앉음')
+assert(!viewSource.slice(viewSource.indexOf('// Foreground canopy occlusion'), viewSource.indexOf('// No raid markers')).includes('drawTreeEdgeFoliage'), '나무가 가까워져도 우측 잎이 이중으로 그려지거나 크기가 달라지지 않음')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)

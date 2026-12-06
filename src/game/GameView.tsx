@@ -822,9 +822,9 @@ export default function GameView() {
       const mobileScale = Math.max(1.38, Math.min(1.62, width / 390 * 1.52))
       // A medium-wide follow camera keeps both companions and their surroundings visible.
       scale = (desktop ? 1.48 : mobileScale) * cameraZoom
-      offsetX = width * .5 - focusPoint.x * scale
+      offsetX = width * .5 - focusPoint.x * scale + cameraPanRef.current.x
       // Keep the companion slightly below center so nearby terrain remains visible in front.
-      offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale
+      offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale + cameraPanRef.current.y
     }
 
     const worldLeft = -offsetX / scale
@@ -1155,10 +1155,16 @@ export default function GameView() {
         const grazing = Math.sin(deerTime * .42) > .48
         const step = Math.sin(deerTime * 3.2) * (grazing ? .25 : 1.05)
         const headDip = grazing ? 4 + Math.max(0, Math.sin(deerTime * 2.1)) * 1.7 : Math.sin(deerTime * .8) * .45
-        ctx.fillStyle = 'rgba(25,35,26,.3)'; ctx.beginPath(); ctx.ellipse(0, 7, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(25,35,26,.3)'; ctx.beginPath(); ctx.ellipse(0, 8, 15, 5.2, 0, 0, Math.PI * 2); ctx.fill()
         const deerArt = worldArtRef.current.deer
         if (deerArt?.complete && deerArt.naturalWidth > 0) {
-          ctx.drawImage(deerArt, -22, -34 + headDip * .25, 44, 39)
+          const deerH = 55
+          const deerW = deerH * deerArt.naturalWidth / deerArt.naturalHeight
+          ctx.save(); ctx.shadowColor = 'rgba(27,25,20,.3)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2
+          ctx.drawImage(deerArt, -deerW / 2, -deerH + 5 + headDip * .25, deerW, deerH)
+          ctx.restore()
+          ctx.strokeStyle = 'rgba(255,238,205,.26)'; ctx.lineWidth = 1.1
+          ctx.beginPath(); ctx.ellipse(-deerW * .13, -deerH * .56 + headDip * .25, deerW * .18, deerH * .1, -.35, Math.PI, Math.PI * 1.8); ctx.stroke()
         } else {
           ctx.fillStyle = '#a77c4c'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 4.6, -.15, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.arc(8, -3 + headDip, 3, 0, Math.PI * 2); ctx.fill()
@@ -1178,6 +1184,19 @@ export default function GameView() {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
           ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-1,-7); ctx.lineTo(3,-4); ctx.closePath(); ctx.fill()
         }
+      } else if (node.kind === 'fiber') {
+        const sway = Math.sin(animationTimeRef.current / 820 + node.x * .7 + node.y) * .8
+        const grassColors = ['#6e944b', '#9eb56b', '#4f7b45', '#b2bd78']
+        ctx.lineCap = 'round'
+        for (let blade = 0; blade < 7; blade += 1) {
+          const bx = -10 + blade * 3.1
+          const height = 8 + seeded(current.seed, node.x + blade, node.y, 7721) * 10
+          ctx.strokeStyle = grassColors[blade % grassColors.length]
+          ctx.lineWidth = blade % 3 === 0 ? 2.1 : 1.35
+          ctx.beginPath(); ctx.moveTo(bx, 5); ctx.quadraticCurveTo(bx - 2 + sway, -height * .55, bx + (blade - 3) * .9 + sway, -height); ctx.stroke()
+        }
+        ctx.fillStyle = 'rgba(225,208,146,.8)'
+        for (const [x, y] of [[-5,-9],[4,-12],[8,-6]] as number[][]) { ctx.beginPath(); ctx.arc(x, y, 1.15, 0, Math.PI * 2); ctx.fill() }
       } else if (node.kind === 'fish') {
         ctx.fillStyle = 'rgba(206,228,205,.7)'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(-10,-3); ctx.lineTo(-10,3); ctx.closePath(); ctx.fill()
       }

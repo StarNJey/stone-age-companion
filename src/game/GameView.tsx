@@ -1495,7 +1495,6 @@ export default function GameView() {
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -124, treeWidth, crownHeight)
-             drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
             ctx.restore()
           }
         }
@@ -1520,7 +1519,6 @@ export default function GameView() {
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -106, treeWidth, crownHeight)
-             drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
             ctx.restore()
           }
         }

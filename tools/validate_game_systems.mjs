@@ -547,6 +547,12 @@ for (const kind of ['tree', 'stone']) {
   const noToolOrder = world.orderGather(economy, 'aru', requiredNode.id)
   assert(noToolOrder.units.find((unit) => unit.id === 'aru')?.order !== 'gather', `${kind} 채집은 돌도끼 없이 시작할 수 없음`)
 }
+assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
+const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
+assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
+let axeVillage = world.craftStoneAxe(economy)
+assert(axeVillage.stoneAxeDurability === world.STONE_AXE_MAX_DURABILITY && axeVillage.toolTutorialCompleted, '첫 돌도끼 제작은 튜토리얼을 완료하고 내구도 24를 설정')
+assert(axeVillage.stock.wood === economy.stock.wood - 2 && axeVillage.stock.stone === economy.stock.stone - 1 && axeVillage.stock.fiber === economy.stock.fiber - 1, '돌도끼는 나무 2·돌 1·풀 1을 소비')
 const treeTarget = axeVillage.nodes.find((item) => item.kind === 'tree' && item.amount > 0)
 const treeBefore = axeVillage.stock.wood
 const treeHarvest = world.tickGame({
@@ -563,13 +569,6 @@ const stoneHarvest = world.tickGame({
   units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: stoneTarget.x - 1, y: stoneTarget.y, targetId: stoneTarget.id, order: 'gather', progress: 0, path: [] } : unit),
 }, 3)
 assert(stoneHarvest.nodes.find((item) => item.id === stoneTarget.id)?.amount === 0 && stoneHarvest.stock.stone === stoneBefore + 2, '돌을 채집하면 돌 노두가 사라지고 돌 2개를 얻음')
-
-assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
-const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
-assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
-let axeVillage = world.craftStoneAxe(economy)
-assert(axeVillage.stoneAxeDurability === world.STONE_AXE_MAX_DURABILITY && axeVillage.toolTutorialCompleted, '첫 돌도끼 제작은 튜토리얼을 완료하고 내구도 24를 설정')
-assert(axeVillage.stock.wood === economy.stock.wood - 2 && axeVillage.stock.stone === economy.stock.stone - 1 && axeVillage.stock.fiber === economy.stock.fiber - 1, '돌도끼는 나무 2·돌 1·풀 1을 소비')
 let fiberHarvest = {
   ...axeVillage,
   calmScene: true,

@@ -376,7 +376,7 @@ export default function GameView() {
       // A medium-wide follow camera keeps both companions and their surroundings visible.
       scale = (desktop ? 1.48 : mobileScale) * cameraZoom
       offsetX = width * .5 - focusPoint.x * scale
-      // Place the protagonist slightly below center, as in a close life-sim camera.
+      // Keep the companion slightly below center so nearby terrain remains visible in front.
       offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale
     }
 
@@ -473,7 +473,7 @@ export default function GameView() {
           const p = iso(x, y)
           const detailRoll = seeded(current.seed, x, y, 1222)
           if (current.season !== '겨울' && flowerArtForScenery?.complete && flowerArtForScenery.naturalWidth > 0 &&
-            ((terrain === 'meadow' && detailRoll > .68) || (terrain === 'grass' && detailRoll > .997))) {
+            ((terrain === 'meadow' && detailRoll > .80) || (terrain === 'grass' && detailRoll > .997))) {
             const h = 25 + seeded(current.seed, x, y, 1223) * 8
             const w = h * flowerArtForScenery.naturalWidth / flowerArtForScenery.naturalHeight
             const sway = Math.sin(animationTimeRef.current / 1850 + x * .8 + y * .6) * .018

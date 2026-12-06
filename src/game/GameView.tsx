@@ -2168,6 +2168,42 @@ export default function GameView() {
       setToast(`${clickedUnit.name} 선택됨 · ${clickedUnit.order === 'idle' ? '대기 중' : clickedUnit.order === 'hunt' ? '동물 친구 구경 중' : clickedUnit.order === 'build' ? '건설 중' : '작업 중'}`)
       return
     }
+    const clickedBuilding = [...current.buildings].reverse().find((building) => {
+      const p = iso(building.x, building.y)
+      return Math.hypot(p.x - wx, p.y - 18 - wy) < (building.kind === 'hut' ? 48 : 38)
+    })
+    if (clickedBuilding) {
+      if (clickedBuilding.progress < 100) {
+        setToast('아직 만들고 있어요. 재료를 옮기고 차근차근 완성하고 있어요.')
+        return
+      }
+      const active = current.units.find((unit) => unit.id === current.selectedUnit)
+      if (!active) return
+      const alreadyVisited = (current.visitedBuildings ?? []).includes(clickedBuilding.id)
+      const distance = Math.abs(active.x - clickedBuilding.x) + Math.abs(active.y - clickedBuilding.y)
+      if (distance <= 2.2) {
+        if (!alreadyVisited) setGame(recordBuildingVisit(current, clickedBuilding.id))
+        setBuildingEncounter({ buildingId: clickedBuilding.id, kind: clickedBuilding.kind, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyVisited })
+        return
+      }
+      const candidates = [
+        { x: clickedBuilding.x + 1, y: clickedBuilding.y }, { x: clickedBuilding.x - 1, y: clickedBuilding.y },
+        { x: clickedBuilding.x, y: clickedBuilding.y + 1 }, { x: clickedBuilding.x, y: clickedBuilding.y - 1 },
+      ].sort((a, b) => (Math.abs(a.x - active.x) + Math.abs(a.y - active.y)) - (Math.abs(b.x - active.x) + Math.abs(b.y - active.y)))
+      let route: GameState | null = null
+      for (const target of candidates) {
+        const attempt = steerUnit(current, active.id, target)
+        if (attempt !== current && (attempt.units.find((unit) => unit.id === active.id)?.path.length ?? 0) > 0) { route = attempt; break }
+      }
+      if (route) {
+        pendingBuildingVisitRef.current = { buildingId: clickedBuilding.id, characterId: active.id === 'ara' ? 'ara' : 'aru', expiresAt: Date.now() + 45000 }
+        setGame(route)
+        setToast(`${BUILDINGS.find((item) => item.kind === clickedBuilding.kind)?.name ?? '건물'}까지 걸어가고 있어요.`)
+      } else {
+        setToast('건물까지 갈 길을 찾지 못했어요.')
+      }
+      return
+    }
     const clickedAnimal = [...ambientAnimals].reverse().find((animal) => {
       const animalPosition = ambientAnimalPosition(animal, animationTimeRef.current)
       const animalPoint = iso(animalPosition.x, animalPosition.y)
@@ -2175,11 +2211,11 @@ export default function GameView() {
       return Math.hypot(hitPoint.x - wx, hitPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')
-      ? Array.from({ length: 1 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 12)
+      ? Array.from({ length: 3 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 17)
       : undefined
     const currentPhase = getDayPhase(current.tick)
     const clickedBird = !clickedAnimal && !clickedButterfly && (currentPhase === '아침' || currentPhase === '낮')
-      ? Array.from({ length: 1 }, (_, index) => ambientBirdPosition(current.seed, index, animationTimeRef.current)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
+      ? Array.from({ length: 3 }, (_, index) => ambientBirdPosition(current.seed, index, animationTimeRef.current)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 20)
       : undefined
     const clickedFirefly = !clickedAnimal && !clickedButterfly && !clickedBird && (current.season === '여름' || current.season === '가을') && (currentPhase === '저녁' || currentPhase === '밤')
       ? Array.from({ length: 1 }, (_, index) => ambientFireflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientFirefly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 14)
@@ -2236,13 +2272,17 @@ export default function GameView() {
     }
     pendingAnimalObservationRef.current = null
     const clickedNode = [...current.nodes].reverse().find((node) => {
-      if (node.amount <= 0) return false
+      if (node.amount <= 0 || node.kind === 'deer' || node.kind === 'fish') return false
       const p = iso(node.x, node.y)
-      return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : 20)
+      return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : node.kind === 'fiber' ? 22 : 20)
     })
     if (clickedNode) {
-      const label = clickedNode.kind === 'tree' ? '나무' : clickedNode.kind === 'stone' ? '돌멩이' : clickedNode.kind === 'berry' ? '열매' : '자연물'
-      setToast(`${label}을 가까이에서 살펴봐요.`)
+      const labels: Record<ResourceKind, string> = {
+        tree: '나무', berry: '열매', deer: '사슴', stone: '돌', fish: '물고기',
+        clay: '점토', copper: '구리', tin: '주석', iron: '철광석', fiber: '풀·섬유',
+      }
+      setGame(orderGather(current, current.selectedUnit, clickedNode.id))
+      setToast(`${selectedUnit.name}가 ${labels[clickedNode.kind]}을(를) 모으러 가요.`)
       return
     }
     setGame((prev) => orderMove(prev, prev.selectedUnit, point))

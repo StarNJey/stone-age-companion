@@ -550,6 +550,17 @@ for (const kind of ['tree', 'stone']) {
 assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
 const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
 assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
+const legacyToolSave = { ...economy, stoneAxeDurability: undefined, stoneAxeCraftCount: undefined, toolTutorialCompleted: undefined, stock: { ...economy.stock, wood: 0, stone: 0, fiber: 0 } }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacyToolSave), setItem: () => {} } }
+const migratedToolSave = world.loadGame()
+assert(migratedToolSave.stock.wood >= 2 && migratedToolSave.stock.stone >= 1 && migratedToolSave.stock.fiber >= 1 && migratedToolSave.stoneAxeDurability === 0, '구버전 저장에도 첫 돌도끼 제작용 재료를 한 번 지급')
+const noToolTree = economy.nodes.find((node) => node.kind === 'tree' && node.amount > 0)
+const noToolTick = world.tickGame({
+  ...economy,
+  calmScene: true,
+  units: economy.units.map((unit) => unit.id === 'aru' ? { ...unit, x: noToolTree.x - 1, y: noToolTree.y, targetId: noToolTree.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(noToolTick.nodes.find((node) => node.id === noToolTree.id)?.amount > 0 && noToolTick.stock.wood === economy.stock.wood, '자동·이전 명령도 도끼 없이 실제 채집을 할 수 없음')
 let axeVillage = world.craftStoneAxe(economy)
 assert(axeVillage.stoneAxeDurability === world.STONE_AXE_MAX_DURABILITY && axeVillage.toolTutorialCompleted, '첫 돌도끼 제작은 튜토리얼을 완료하고 내구도 24를 설정')
 assert(axeVillage.stock.wood === economy.stock.wood - 2 && axeVillage.stock.stone === economy.stock.stone - 1 && axeVillage.stock.fiber === economy.stock.fiber - 1, '돌도끼는 나무 2·돌 1·풀 1을 소비')

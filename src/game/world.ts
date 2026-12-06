@@ -107,14 +107,20 @@ export type GameState = {
   companionAutonomy?: boolean
 }
 
-export const MAP_W = 26
-export const MAP_H = 20
+export const MAP_W = 260
+export const MAP_H = 200
 export const TILE_W = 46
 export const TILE_H = 26
+// Keep the starting camp centered when expanding legacy 26×20 worlds to the
+// larger exploration map. The old camp reference tile remains (8, 11).
+export const MAP_HOME_OFFSET_X = Math.floor(MAP_W / 2) - 8
+export const MAP_HOME_OFFSET_Y = Math.floor(MAP_H / 2) - 11
+export const MAP_HOME_CENTER = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
 export const SAVE_KEY = 'stone-age-companion:han peninsula game:v1'
 export const TICKS_PER_DAY = 42
 export const DAYS_PER_SEASON = 7
 export type DayPhase = '새벽' | '아침' | '낮' | '저녁' | '밤'
+export type Weather = 'sunny' | 'cloudy' | 'rainy'
 
 export function getDayPhase(tick: number): DayPhase {
   const hour = ((tick % TICKS_PER_DAY) / TICKS_PER_DAY) * 24
@@ -138,6 +144,15 @@ function random01(seed: number, x: number, y: number, salt = 0): number {
   return n / 4294967295
 }
 
+export function getWeatherForDay(seed: number, day: number): Weather {
+  // A predictable seven-day rhythm guarantees that every weather mood appears
+  // regularly, while the seed varies which day of the cycle starts with rain.
+  const cycleDay = ((Math.floor(day) - 1 + Math.abs(seed % 7)) % 7 + 7) % 7
+  if (cycleDay === 0 || cycleDay === 5) return 'rainy'
+  if (cycleDay === 2 || cycleDay === 3) return 'cloudy'
+  return 'sunny'
+}
+
 function smoothNoise(seed: number, x: number, y: number, salt: number, scale: number): number {
   const sampleX = x / scale
   const sampleY = y / scale
@@ -157,18 +172,22 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
 }
 
 export function terrainAt(x: number, y: number, seed: number): Terrain {
-  const river = 15 + Math.round(Math.sin(y * 0.38) * 2.2 + Math.sin(y * 0.17) * 1.3)
+  // The river winds across the much larger map; the start clearing stays beside
+  // the central camp instead of remaining stranded at the old map corner.
+  const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
-  if (distance < 0.72) return 'water'
-  if (distance < 1.55) return 'shore'
-  const clearing = Math.hypot(x - 7.5, y - 11) < 4.8
-  // Low-frequency noise makes terrain form connected natural regions instead
-  // of isolated one-tile speckles. The river and the starting clearing remain fixed.
-  const hillNoise = smoothNoise(seed, x, y, 29, 5.0)
-  if (!clearing && ((x < 6 && y < 8) || (x > 19 && y < 8) || hillNoise > 0.81)) return 'hill'
-  const forestNoise = smoothNoise(seed, x, y, 71, 4.8) + smoothNoise(seed, x - 2, y + 2, 17, 5.6) * 0.30
+  if (distance < 7.2) return 'water'
+  if (distance < 15.5) return 'shore'
+  const localX = x - MAP_HOME_OFFSET_X
+  const localY = y - MAP_HOME_OFFSET_Y
+  const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
+  // Broad, low-frequency biome fields create large contiguous forest, meadow,
+  // and hill regions suitable for a map ten times wider and taller.
+  const hillNoise = smoothNoise(seed, x, y, 29, 28)
+  if (!clearing && ((localX < 6 && localY < 8) || (localX > 19 && localY < 8) || hillNoise > 0.81)) return 'hill'
+  const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
   if (!clearing && forestNoise > 0.73) return 'forest'
-  if (smoothNoise(seed, x, y, 113, 4.0) > 0.72) return 'meadow'
+  if (smoothNoise(seed, x, y, 113, 24) > 0.72) return 'meadow'
   return 'grass'
 }
 
@@ -177,9 +196,11 @@ function node(id: string, kind: ResourceKind, x: number, y: number, amount: numb
 }
 
 function territoryForPoint(x: number, y: number): string | undefined {
-  if (x <= 6 && y <= 7) return 'northeast-hills'
-  if (x <= 7 && y >= 13) return 'south-coast'
-  if ((x >= 13 && x <= 18 && y <= 15) || (x >= 19 && y <= 15)) return 'west-river'
+  const localX = x - MAP_HOME_OFFSET_X
+  const localY = y - MAP_HOME_OFFSET_Y
+  if (localX <= 6 && localY <= 7) return 'northeast-hills'
+  if (localX <= 7 && localY >= 13) return 'south-coast'
+  if ((localX >= 13 && localX <= 18 && localY <= 15) || (localX >= 19 && localY <= 15)) return 'west-river'
   return undefined
 }
 
@@ -190,8 +211,8 @@ function createNodes(seed: number): ResourceNode[] {
     for (let x = 1; x < MAP_W - 1; x += 1) {
       const terrain = terrainAt(x, y, seed)
       if (terrain === 'forest' && random01(seed, x, y, 201) > 0.43) nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 202) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.972 && Math.hypot(x - 7.5, y - 11) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass') && random01(seed, x, y, 205) > 0.987 && Math.hypot(x - 7.5, y - 11) > 4) nodes.push(node(`n${index++}`, 'deer', x, y, 1))
+      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.972 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
+      if ((terrain === 'meadow' || terrain === 'grass') && random01(seed, x, y, 205) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 4) nodes.push(node(`n${index++}`, 'deer', x, y, 1))
       if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.962) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
       if (terrain === 'water' && random01(seed, x, y, 208) > 0.75) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
       if (terrain === 'shore' && random01(seed, x, y, 213) > 0.88) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
@@ -201,11 +222,16 @@ function createNodes(seed: number): ResourceNode[] {
     }
   }
   // Ensure the first camp has nearby, reachable food and timber.
-  nodes.push(node(`n${index++}`, 'berry', 4, 10, 8), node(`n${index++}`, 'berry', 11, 13, 7))
-  nodes.push(node(`n${index++}`, 'tree', 4, 7, 10), node(`n${index++}`, 'tree', 10, 7, 9), node(`n${index++}`, 'tree', 5, 14, 8))
-  nodes.push(node(`n${index++}`, 'deer', 3, 6, 1), node(`n${index++}`, 'deer', 11, 5, 1))
-  nodes.push(node(`n${index++}`, 'stone', 3, 4, 9), node(`n${index++}`, 'stone', 8, 4, 8), node(`n${index++}`, 'clay', 13, 11, 7))
-  nodes.push(node(`n${index++}`, 'copper', 2, 2, 7), node(`n${index++}`, 'copper', 4, 3, 6), node(`n${index++}`, 'tin', 5, 2, 5), node(`n${index++}`, 'iron', 1, 3, 8))
+  const atHome = (x: number, y: number) => ({ x: x + MAP_HOME_OFFSET_X, y: y + MAP_HOME_OFFSET_Y })
+  const add = (kind: ResourceKind, x: number, y: number, amount: number) => {
+    const point = atHome(x, y)
+    nodes.push(node(`n${index++}`, kind, point.x, point.y, amount))
+  }
+  add('berry', 4, 10, 8); add('berry', 11, 13, 7)
+  add('tree', 4, 7, 10); add('tree', 10, 7, 9); add('tree', 5, 14, 8)
+  add('deer', 3, 6, 1); add('deer', 11, 5, 1)
+  add('stone', 3, 4, 9); add('stone', 8, 4, 8); add('clay', 13, 11, 7)
+  add('copper', 2, 2, 7); add('copper', 4, 3, 6); add('tin', 5, 2, 5); add('iron', 1, 3, 8)
   return nodes.map((item) => ({ ...item, territoryId: territoryForPoint(item.x, item.y) }))
 }
 
@@ -245,6 +271,7 @@ function addMilestone(state: GameState, title: string, description: string, cate
 export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameState {
   return {
     version: 16,
+    mapVersion: 2,
     seed,
     day: 1,
     season: '봄',
@@ -253,9 +280,9 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     knowledge: 0,
     stock: { food: 52, wood: 34, stone: 20, fiber: 14, hide: 3, grain: 10, clay: 5, pottery: 0, copper: 0, tin: 0, bronze: 0, iron: 0, ironTools: 0 },
     units: [
-      { id: 'player', name: '나', color: '#e3c08a', x: 8, y: 11, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: false, role: 'general', mood: 76, ageDays: 640, lifeStage: 'adult', generation: 0, parents: [] },
-      { id: 'aru', name: '아루', color: '#8eb1a0', x: 7, y: 11, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: true, role: 'hunter', mood: 78, ageDays: 520, lifeStage: 'adult', generation: 0, parents: [] },
-      { id: 'ara', name: '아라', color: '#c99b9b', x: 8, y: 12, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: true, role: 'forager', mood: 80, ageDays: 500, lifeStage: 'adult', generation: 0, parents: [] }
+      { id: 'player', name: '나', color: '#e3c08a', ...{ x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: false, role: 'general', mood: 76, ageDays: 640, lifeStage: 'adult', generation: 0, parents: [] },
+      { id: 'aru', name: '아루', color: '#8eb1a0', x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 11, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: true, role: 'hunter', mood: 78, ageDays: 520, lifeStage: 'adult', generation: 0, parents: [] },
+      { id: 'ara', name: '아라', color: '#c99b9b', x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 12, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: true, role: 'forager', mood: 80, ageDays: 500, lifeStage: 'adult', generation: 0, parents: [] }
     ],
     relationships: [{ id: 'bond-aru-ara', a: 'aru', b: 'ara', kind: 'friend', affinity: 82, sinceDay: 1, lastInteractionDay: 1 }],
     households: [],
@@ -277,7 +304,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     festivals: [],
     companionActivities: [],
     nodes: createNodes(seed),
-    buildings: [{ id: 'b0', kind: 'campfire', x: 7, y: 12, progress: 100 }],
+    buildings: [{ id: 'b0', kind: 'campfire', x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 12, progress: 100 }],
     tick: 0,
     log: ['강가의 작은 야영지에서 새로운 삶이 시작됐습니다.', '아루와 아라에게 일을 맡기고 첫 움집을 지어 보세요.'],
     selectedUnit: 'aru',

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
+import { Music2, Volume2, VolumeX } from 'lucide-react'
+import { startStarRouteBgm, type BgmController } from './bgm'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
@@ -918,6 +920,10 @@ export default function GameView() {
       : loaded
   })
   const [paused, setPaused] = useState(false)
+  const [bgmEnabled, setBgmEnabled] = useState(false)
+  const [bgmStarting, setBgmStarting] = useState(false)
+  const [bgmPanelOpen, setBgmPanelOpen] = useState(false)
+  const [bgmVolume, setBgmVolume] = useState(.24)
   const [kidTab, setKidTab] = useState<'friends' | 'decorate' | 'discover'>('friends')
   const [kidPanelOpen, setKidPanelOpen] = useState(false)
   const [mapOverview, setMapOverview] = useState(false)
@@ -927,6 +933,7 @@ export default function GameView() {
   const [buildingEncounter, setBuildingEncounter] = useState<BuildingEncounter | null>(null)
   const [stickOffset, setStickOffset] = useState({ x: 0, y: 0 })
   const [cameraPanVersion, setCameraPanVersion] = useState(0)
+  const bgmControllerRef = useRef<BgmController | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const minimapBaseRef = useRef<{ seed: number; season: GameState['season']; canvas: HTMLCanvasElement } | null>(null)
@@ -938,6 +945,8 @@ export default function GameView() {
   const cameraZoomRef = useRef(1)
   const canvasPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStartRef = useRef({ distance: 0, zoom: 1, centerX: 0, centerY: 0, panX: 0, panY: 0 })
+  useEffect(() => { bgmControllerRef.current?.setVolume(bgmVolume) }, [bgmVolume])
+  useEffect(() => () => { bgmControllerRef.current?.stop(); bgmControllerRef.current = null }, [])
   const cameraPanRef = useRef({ x: 0, y: 0 })
   const cameraDragRef = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
   const keysPressedRef = useRef(new Set<string>())
@@ -2438,6 +2447,26 @@ export default function GameView() {
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
   }
 
+  async function toggleGameBgm() {
+    if (bgmStarting) return
+    if (bgmEnabled) {
+      bgmControllerRef.current?.stop()
+      bgmControllerRef.current = null
+      setBgmEnabled(false)
+      return
+    }
+    setBgmStarting(true)
+    try {
+      const controller = await startStarRouteBgm(bgmVolume)
+      bgmControllerRef.current = controller
+      setBgmEnabled(true)
+    } catch {
+      setToast('이 브라우저에서는 배경 음악을 재생할 수 없어요.')
+    } finally {
+      setBgmStarting(false)
+    }
+  }
+
   function adjustCameraZoom(delta: number) {
     // Use a proportional step so zoom remains controllable even at the new very-low minimum.
     const factor = delta < 0 ? .84 : 1.19
@@ -2719,7 +2748,20 @@ export default function GameView() {
             {isNight && <Star size={11} aria-hidden="true" className="sky-star"/>}
           </div>
         </div>
-        <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button></div>
+        <div className="game-controls">
+          <div className="bgm-control">
+            <button type="button" onClick={() => { void toggleGameBgm() }} title={bgmEnabled ? '배경 음악 끄기' : '배경 음악 켜기'} aria-label={bgmEnabled ? '배경 음악 끄기' : '배경 음악 켜기'} aria-pressed={bgmEnabled} disabled={bgmStarting}>
+              {bgmEnabled ? <Volume2 size={17}/> : <Music2 size={17}/>}
+            </button>
+            <button type="button" onClick={() => setBgmPanelOpen((open) => !open)} title="배경 음악 음량 조절" aria-label="배경 음악 음량 조절" aria-expanded={bgmPanelOpen}>
+              {bgmVolume === 0 ? <VolumeX size={16}/> : <Volume2 size={16}/>}
+            </button>
+            {bgmPanelOpen && <div className="bgm-volume-panel">
+              <label htmlFor="game-bgm-volume"><strong>별빛 항로</strong><b>{Math.round(bgmVolume * 100)}%</b></label>
+              <input id="game-bgm-volume" type="range" min="0" max=".6" step=".01" value={bgmVolume} onChange={(event) => setBgmVolume(Number(event.target.value))}/>
+              <small>편안한 낮은 음역 · 반복 재생</small>
+            </div>}
+          </div><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button></div>
       </div>
       {(game.stoneAxeDurability ?? 0) > 0
         ? <div className="stone-axe-status" aria-label={`돌도끼 내구도 ${game.stoneAxeDurability} / ${STONE_AXE_MAX_DURABILITY}`}>

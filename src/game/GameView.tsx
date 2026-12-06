@@ -424,7 +424,6 @@ export default function GameView() {
         // seed-locked and stay inside the tile, so the surface reads as material,
         // not as a checkerboard of flat rectangles.
         if (terrain !== 'water') {
-          const textureSeed = seeded(current.seed, x, y, 4101)
           const fleckCount = terrain === 'forest' ? 7 : terrain === 'meadow' ? 5 : terrain === 'shore' ? 6 : terrain === 'hill' ? 4 : 3
           const palettes = terrain === 'forest'
             ? ['rgba(38,67,39,.16)', 'rgba(164,177,111,.18)', 'rgba(218,204,145,.12)']

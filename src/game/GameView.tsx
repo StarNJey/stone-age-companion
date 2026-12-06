@@ -660,6 +660,7 @@ export default function GameView() {
   const [natureEncounter, setNatureEncounter] = useState<NatureEncounter | null>(null)
   const [buildingEncounter, setBuildingEncounter] = useState<BuildingEncounter | null>(null)
   const [stickOffset, setStickOffset] = useState({ x: 0, y: 0 })
+  const [cameraPanVersion, setCameraPanVersion] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const layoutRef = useRef<Layout>(emptyLayout)
@@ -714,6 +715,26 @@ export default function GameView() {
     return () => window.removeEventListener('pagehide', saveLatest)
   }, [])
   useEffect(() => { cameraZoomRef.current = cameraZoom }, [cameraZoom])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
+      const key = event.key.toLowerCase()
+      if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) return
+      event.preventDefault()
+      keysPressedRef.current.add(key)
+    }
+    const onKeyUp = (event: KeyboardEvent) => keysPressedRef.current.delete(event.key.toLowerCase())
+    const clearKeys = () => keysPressedRef.current.clear()
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', clearKeys)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearKeys)
+    }
+  }, [])
   useEffect(() => {
     if (showParentPanel || game.calmScene !== false) return
     setGame((prev) => prev.calmScene !== false ? prev : ({
@@ -1548,7 +1569,62 @@ export default function GameView() {
     vignette.addColorStop(0, 'rgba(8,16,11,0)')
     vignette.addColorStop(1, phase === '밤' ? 'rgba(7,13,20,.34)' : 'rgba(11,20,13,.24)')
     ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height)
-  }, [ambientAnimals, cameraZoom, mapOverview, natureMarkers, villageRoads])
+
+    // Opaque lower-left minimap: terrain is cached by world and season, then update
+    // companion markers and the current camera viewport on every frame.
+    const minimap = minimapRef.current
+    if (minimap) {
+      const miniWidth = 144, miniHeight = 108
+      const miniDpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (minimap.width !== miniWidth * miniDpr || minimap.height !== miniHeight * miniDpr) {
+        minimap.width = miniWidth * miniDpr
+        minimap.height = miniHeight * miniDpr
+      }
+      let base = minimapBaseRef.current
+      if (!base || base.seed !== current.seed || base.season !== current.season) {
+        const baseCanvas = document.createElement('canvas')
+        baseCanvas.width = 130; baseCanvas.height = 100
+        const baseCtx = baseCanvas.getContext('2d')
+        if (baseCtx) {
+          for (let my = 0; my < 100; my += 1) for (let mx = 0; mx < 130; mx += 1) {
+            const terrain = terrainAt(Math.min(MAP_W - 1, mx * 2), Math.min(MAP_H - 1, my * 2), current.seed)
+            baseCtx.fillStyle = tileColor(terrain, .75, current.season)
+            baseCtx.fillRect(mx, my, 1, 1)
+          }
+          for (const resource of current.nodes) if (resource.kind === 'tree' && resource.amount > 0) {
+            baseCtx.fillStyle = '#365b35'
+            baseCtx.fillRect(Math.floor(resource.x / MAP_W * 130), Math.floor(resource.y / MAP_H * 100), 1, 1)
+          }
+          for (const building of current.buildings) {
+            baseCtx.fillStyle = building.progress >= 100 ? '#f3d79a' : '#ba9864'
+            baseCtx.fillRect(Math.floor(building.x / MAP_W * 130) - 1, Math.floor(building.y / MAP_H * 100) - 1, 3, 3)
+          }
+          base = { seed: current.seed, season: current.season, canvas: baseCanvas }
+          minimapBaseRef.current = base
+        }
+      }
+      const miniCtx = minimap.getContext('2d')
+      if (miniCtx && base) {
+        miniCtx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0)
+        miniCtx.clearRect(0, 0, miniWidth, miniHeight)
+        miniCtx.fillStyle = 'rgba(23,34,27,.98)'; miniCtx.fillRect(0, 0, miniWidth, miniHeight)
+        miniCtx.strokeStyle = 'rgba(239,225,185,.82)'; miniCtx.lineWidth = 1
+        miniCtx.strokeRect(.5, .5, miniWidth - 1, miniHeight - 1)
+        miniCtx.drawImage(base.canvas, 7, 7, 130, 94)
+        for (const companion of current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')) {
+          miniCtx.fillStyle = companion.id === 'aru' ? '#fff1c7' : '#ecacb0'
+          miniCtx.beginPath(); miniCtx.arc(7 + companion.x / MAP_W * 130, 7 + companion.y / MAP_H * 94, 2.5, 0, Math.PI * 2); miniCtx.fill()
+        }
+        const left = Math.max(0, Math.min(1, worldLeft / MAP_W))
+        const top = Math.max(0, Math.min(1, worldTop / MAP_H))
+        const viewW = Math.min(1, width / scale / (TILE_W * MAP_W))
+        const viewH = Math.min(1, height / scale / (DEPTH_STEP * MAP_H))
+        miniCtx.fillStyle = 'rgba(255,246,216,.12)'; miniCtx.strokeStyle = '#fff6d8'; miniCtx.lineWidth = 1.35
+        miniCtx.fillRect(7 + left * 130, 7 + top * 94, Math.max(3, viewW * 130), Math.max(3, viewH * 94))
+        miniCtx.strokeRect(7 + left * 130, 7 + top * 94, Math.max(3, viewW * 130), Math.max(3, viewH * 94))
+      }
+    }
+  }, [ambientAnimals, cameraZoom, cameraPanVersion, mapOverview, natureMarkers, scenicTreeMarkers, villageRoads])
 
   useEffect(() => {
     drawWorld()
@@ -1570,8 +1646,25 @@ export default function GameView() {
       if (now - lastPaint < paintInterval) return
       lastPaint = now
       const latest = stateRef.current
-      const activePlay = !paused && !kidPanelOpen && !mapOverview && !showParentPanel && document.visibilityState === 'visible'
+      const activePlay = !paused && !kidPanelOpen && !mapOverview && !showParentPanel && !natureEncounter && !buildingEncounter && document.visibilityState === 'visible'
       if (activePlay) {
+        const pressed = keysPressedRef.current
+        let moveX = (pressed.has('d') || pressed.has('arrowright') ? 1 : 0) - (pressed.has('a') || pressed.has('arrowleft') ? 1 : 0)
+        let moveY = (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0) - (pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
+        if (Math.hypot(moveX, moveY) < .2) {
+          const stick = joystickRef.current
+          if (Math.hypot(stick.x, stick.y) > .25) { moveX = stick.x; moveY = stick.y }
+        }
+        if ((Math.abs(moveX) > .25 || Math.abs(moveY) > .25) && now - lastKeyboardStepRef.current > 155) {
+          const active = latest.units.find((unit) => unit.id === latest.selectedUnit)
+          if (active && (active.order === 'idle' || active.order === 'move')) {
+            const target = { x: active.x + Math.sign(moveX), y: active.y + Math.sign(moveY) }
+            if (target.x >= 1 && target.y >= 1 && target.x < MAP_W - 1 && target.y < MAP_H - 1) {
+              setGame((state) => steerUnit(state, state.selectedUnit, target))
+              lastKeyboardStepRef.current = now
+            }
+          }
+        }
         const previousFrame = lastActiveFrameRef.current
         if (previousFrame !== null) activePlayTimeRef.current += Math.min(120, Math.max(0, now - previousFrame))
         lastActiveFrameRef.current = now
@@ -1609,7 +1702,21 @@ export default function GameView() {
         if (Math.abs(dx) < .02) visual.x = unit.x
         if (Math.abs(dy) < .02) visual.y = unit.y
       }
-      const pendingObservation = pendingAnimalObservationRef.current
+      const pendingBuilding = pendingBuildingVisitRef.current
+       if (pendingBuilding) {
+         const building = latest.buildings.find((item) => item.id === pendingBuilding.buildingId)
+         const active = latest.units.find((unit) => unit.id === pendingBuilding.characterId)
+         if (!building || Date.now() > pendingBuilding.expiresAt) {
+           pendingBuildingVisitRef.current = null
+           setToast('건물에 가는 길을 잠시 찾지 못했어요.')
+         } else if (active && Math.abs(active.x - building.x) + Math.abs(active.y - building.y) <= 2.2 && active.path.length === 0) {
+           pendingBuildingVisitRef.current = null
+           const alreadyVisited = (latest.visitedBuildings ?? []).includes(building.id)
+           setBuildingEncounter({ buildingId: building.id, kind: building.kind, characterId: pendingBuilding.characterId, alreadyVisited })
+           if (!alreadyVisited) setGame((state) => recordBuildingVisit(state, building.id))
+         }
+       }
+       const pendingObservation = pendingAnimalObservationRef.current
       if (pendingObservation) {
         const active = latest.units.find((unit) => unit.id === latest.selectedUnit)
         if (Date.now() > pendingObservation.expiresAt) {
@@ -1636,7 +1743,7 @@ export default function GameView() {
     }
     frame = window.requestAnimationFrame(animate)
     return () => { observer.disconnect(); window.cancelAnimationFrame(frame) }
-  }, [drawWorld, paused, kidPanelOpen, mapOverview, showParentPanel])
+  }, [drawWorld, paused, kidPanelOpen, mapOverview, showParentPanel, natureEncounter, buildingEncounter])
 
   function drawBuilding(ctx: CanvasRenderingContext2D, building: Building) {
     const current = stateRef.current

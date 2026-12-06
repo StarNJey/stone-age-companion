@@ -977,3 +977,35 @@
 }
 .game-title-block { backdrop-filter: blur(7px); }
 .kid-toast { display: none; }
+
+
+/* Live sky/weather status and expanded-map camera controls. */
+.sky-status {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 5px 8px;
+  border: 1px solid rgba(247,232,194,.28);
+  border-radius: 999px;
+  color: #fff0cb;
+  background: rgba(24,39,34,.68);
+  box-shadow: 0 3px 12px rgba(15,25,19,.12);
+  backdrop-filter: blur(8px);
+}
+.sky-status b {
+  color: rgba(255,247,225,.94);
+  font-size: 9px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.sky-status .sky-star {
+  color: #f5d68e;
+  fill: rgba(245,214,142,.42);
+}
+@media (max-width: 760px) {
+  .sky-status { gap: 4px; margin-top: 2px; padding: 4px 7px; }
+  .sky-status b { font-size: 8px; }
+}

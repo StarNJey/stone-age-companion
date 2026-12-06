@@ -1311,7 +1311,7 @@
 @media (max-width: 760px) {
   .game-minimap {
     left: 9px;
-    bottom: 8px;
+    bottom: 66px;
     width: 126px;
     height: 94px;
     border-radius: 11px;
@@ -1319,7 +1319,7 @@
   .mobile-joystick {
     display: block;
     left: 11px;
-    bottom: 112px;
+    bottom: 168px;
     width: 88px;
     height: 88px;
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
 import {
   BUILDINGS, MAP_H, MAP_W, TILE_W, TRADE_OFFERS, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
@@ -372,8 +372,9 @@ export default function GameView() {
       const focusUnit = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
       const focusVisual = focusUnit ? (visualUnitsRef.current[focusUnit.id] ?? focusUnit) : { x: 8, y: 11 }
       const focusPoint = iso(focusVisual.x, focusVisual.y)
-      const mobileScale = Math.max(2.12, Math.min(2.30, width / 390 * 2.20))
-      scale = (desktop ? 2.02 : mobileScale) * cameraZoom
+      const mobileScale = Math.max(1.38, Math.min(1.62, width / 390 * 1.52))
+      // A medium-wide follow camera keeps both companions and their surroundings visible.
+      scale = (desktop ? 1.48 : mobileScale) * cameraZoom
       offsetX = width * .5 - focusPoint.x * scale
       // Place the protagonist slightly below center, as in a close life-sim camera.
       offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale
@@ -391,6 +392,15 @@ export default function GameView() {
       ctx.beginPath()
       ctx.rect(p.x - TILE_W / 2 - 1.15, p.y - DEPTH_STEP / 2 - 1.15, TILE_W + 2.3, DEPTH_STEP + 2.3)
     }
+    // Scenic trees and small natural details are presentation-only: they do not
+    // create harvest nodes, block paths, or change the saved game state.
+    const occupiedTiles = new Set([
+      ...current.nodes.map((item) => `${item.x},${item.y}`),
+      ...current.buildings.map((item) => `${item.x},${item.y}`),
+      ...(current.gardens ?? []).map((item) => `${item.x},${item.y}`),
+    ])
+    const occupiedTreeTiles = new Set(current.nodes.filter((item) => item.kind === 'tree' && item.amount > 0).map((item) => `${item.x},${item.y}`))
+    const scenicTreePoints: Point[] = []
 
     // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
     // deliberately subtle; the eye should read one continuous garden, not a board.
@@ -443,6 +453,67 @@ export default function GameView() {
           ctx.fillStyle = 'rgba(238,239,220,.46)'; ctx.beginPath(); ctx.arc(p.x - 5, p.y - 2, 1.8, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.arc(p.x + 4, p.y + 2, 1.1, 0, Math.PI * 2); ctx.fill()
         }
+      }
+    }
+
+    // Fill the clearing and forest edges with the existing approved environment art.
+    // These details are deterministic for a world seed and remain purely visual.
+    const treeArtForScenery = worldArtRef.current.tree
+    const flowerArtForScenery = worldArtRef.current.flower
+    const rockArtForScenery = worldArtRef.current.rock
+    for (let y = 1; y < MAP_H - 1; y += 1) {
+      for (let x = 1; x < MAP_W - 1; x += 1) {
+        const key = `${x},${y}`
+        const terrain = terrainAt(x, y, current.seed)
+        const roll = seeded(current.seed, x, y, 1221)
+        if (terrain === 'forest' && !occupiedTreeTiles.has(key) && roll > .82) {
+          scenicTreePoints.push({ x, y })
+        }
+        if (!occupiedTiles.has(key)) {
+          const p = iso(x, y)
+          const detailRoll = seeded(current.seed, x, y, 1222)
+          if (flowerArtForScenery?.complete && flowerArtForScenery.naturalWidth > 0 &&
+            ((terrain === 'meadow' && detailRoll > .50) || (terrain === 'grass' && detailRoll > .997))) {
+            const h = 25 + seeded(current.seed, x, y, 1223) * 8
+            const w = h * flowerArtForScenery.naturalWidth / flowerArtForScenery.naturalHeight
+            const sway = Math.sin(animationTimeRef.current / 1850 + x * .8 + y * .6) * .018
+            ctx.save()
+            ctx.translate(p.x, p.y + 2)
+            const perspective = worldPerspective(y)
+            ctx.scale(perspective, perspective)
+            ctx.rotate(sway)
+            ctx.globalAlpha = .88
+            ctx.drawImage(flowerArtForScenery, -w / 2, -h + 3, w, h)
+            ctx.restore()
+          }
+          if (rockArtForScenery?.complete && rockArtForScenery.naturalWidth > 0 &&
+            (terrain === 'shore' || terrain === 'hill') && seeded(current.seed, x, y, 1224) > .94) {
+            const size = 17 + seeded(current.seed, x, y, 1225) * 7
+            const w = size * rockArtForScenery.naturalWidth / rockArtForScenery.naturalHeight
+            ctx.save()
+            ctx.translate(p.x + (seeded(current.seed, x, y, 1226) - .5) * 12, p.y + 3)
+            const perspective = worldPerspective(y)
+            ctx.scale(perspective, perspective)
+            ctx.globalAlpha = .84
+            ctx.drawImage(rockArtForScenery, -w / 2, -size * .62, w, size * .62)
+            ctx.restore()
+          }
+        }
+      }
+    }
+    if (treeArtForScenery?.complete && treeArtForScenery.naturalWidth > 0) {
+      for (const tree of scenicTreePoints) {
+        const p = iso(tree.x, tree.y)
+        const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
+        ctx.save()
+        ctx.translate(p.x + sway, p.y - 3)
+        const perspective = worldPerspective(tree.y) * .82
+        ctx.scale(perspective, perspective)
+        ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
+        ctx.fillStyle = 'rgba(17,29,21,.24)'
+        ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.drawImage(treeArtForScenery, -43, -106, 86, 111)
+        ctx.restore()
       }
     }
 
@@ -717,6 +788,24 @@ export default function GameView() {
             const treeScale = worldPerspective(node.y)
             ctx.scale(treeScale, treeScale)
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, Math.round(treeArt.naturalHeight * .72), -52, -124, 104, 95)
+            ctx.restore()
+          }
+        }
+        const drawnScenicCanopies = new Set<string>()
+        for (const unit of sceneUnits) {
+          const visual = visualUnitsRef.current[unit.id] ?? unit
+          for (const tree of scenicTreePoints) {
+            const dx = Math.abs(tree.x - visual.x)
+            const dy = tree.y - visual.y
+            const key = `${tree.x},${tree.y}`
+            if (drawnScenicCanopies.has(key) || dy <= .25 || dy > 3 || dx > 1.15) continue
+            drawnScenicCanopies.add(key)
+            const p = iso(tree.x, tree.y - .04)
+            const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * .75
+            ctx.save(); ctx.translate(p.x + sway, p.y - 3)
+            const treeScale = worldPerspective(tree.y) * .82
+            ctx.scale(treeScale, treeScale)
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, Math.round(treeArt.naturalHeight * .72), -43, -106, 86, 80)
             ctx.restore()
           }
         }
@@ -1069,11 +1158,15 @@ export default function GameView() {
     // from merging into one silhouette; it disappears while they walk together.
     const pairOffset = !moving ? (unit.id === 'aru' ? -.22 : unit.id === 'ara' ? .22 : 0) : 0
     const p = iso(visual.x + pairOffset, visual.y)
-    const bob = moving ? Math.sin(animationTimeRef.current / 520 + (unit.id === 'ara' ? 1 : 0)) * .24 : Math.sin(animationTimeRef.current / 2800 + unit.x) * .07
+    const bob = moving ? Math.sin(animationTimeRef.current / 520 + (unit.id === 'ara' ? 1 : 0)) * .34 : Math.sin(animationTimeRef.current / 2500 + unit.x) * .42
+    const idleSway = !moving && (unit.id === 'aru' || unit.id === 'ara')
+      ? Math.sin(animationTimeRef.current / 3100 + (unit.id === 'ara' ? 1.4 : 0)) * .009
+      : 0
     ctx.save(); ctx.translate(p.x, p.y + bob)
     const depthScale = worldPerspective(visual.y)
     const facing = unit.id === 'aru' || unit.id === 'ara' ? (facingRef.current[unit.id] ?? 1) : 1
     ctx.scale(facing * depthScale, depthScale)
+    ctx.rotate(idleSway)
     if (unit.id !== 'aru' && unit.id !== 'ara' && (unit.ageDays ?? 420) < 48) ctx.scale((unit.ageDays ?? 420) < 24 ? .72 : .86, (unit.ageDays ?? 420) < 24 ? .72 : .86)
     const contactShadow = ctx.createRadialGradient(0, 6, 2, 0, 7, 28)
     contactShadow.addColorStop(0, 'rgba(12,22,17,.30)'); contactShadow.addColorStop(1, 'rgba(12,22,17,0)')
@@ -1087,8 +1180,8 @@ export default function GameView() {
     if (unit.id === 'aru' || unit.id === 'ara') {
       // Both siblings share one pose-selection and rendering pipeline. Ara's
       // pose files can be added later without changing the renderer.
-      const idlePoses = ['idle', 'look-left', 'idle', 'look-right', 'idle']
-      const idlePose = idlePoses[Math.floor(animationTimeRef.current / 11200) % idlePoses.length]
+      const idlePoses = ['idle', 'look-left', 'idle', 'look-right', 'idle', 'confident']
+      const idlePose = idlePoses[Math.floor(animationTimeRef.current / 7800) % idlePoses.length]
       const spriteKey = moving
         ? (Math.floor(animationTimeRef.current / 700) % 2 === 0 ? 'walk-a' : 'walk-b')
         : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
@@ -1107,6 +1200,9 @@ export default function GameView() {
         const w = h * sprite.naturalWidth / sprite.naturalHeight
         ctx.save()
         ctx.shadowColor = 'rgba(8,15,10,.42)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4
+        const breath = moving ? 1 : 1 + Math.sin(animationTimeRef.current / 1850 + (unit.id === 'ara' ? 1.2 : 0)) * .006
+        ctx.translate(Math.sin(animationTimeRef.current / 2300 + (unit.id === 'ara' ? .8 : 0)) * (moving ? .12 : .32), 0)
+        ctx.scale(1, breath)
         ctx.drawImage(sprite, -w / 2, -h + 6, w, h)
         ctx.restore()
         labelY = -h - 6
@@ -1192,7 +1288,7 @@ export default function GameView() {
     const [a, b] = [...pointers.values()]
     const start = pinchStartRef.current
     if (start.distance <= 0) return
-    const nextZoom = Math.max(.90, Math.min(1.18, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
+    const nextZoom = Math.max(.72, Math.min(1.48, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
     cameraZoomRef.current = nextZoom
     setCameraZoom(nextZoom)
     suppressCanvasTapUntilRef.current = Date.now() + 500
@@ -1204,6 +1300,23 @@ export default function GameView() {
     pointers.delete(event.pointerId)
     if (pointers.size < 2) pinchStartRef.current.distance = 0
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Ignore a lost pointer capture. */ }
+  }
+
+  function adjustCameraZoom(delta: number) {
+    const nextZoom = Math.max(.72, Math.min(1.48, Math.round((cameraZoomRef.current + delta) * 100) / 100))
+    cameraZoomRef.current = nextZoom
+    setCameraZoom(nextZoom)
+  }
+
+  function resetCameraZoom() {
+    cameraZoomRef.current = 1
+    setCameraZoom(1)
+  }
+
+  function handleCanvasWheel(event: ReactWheelEvent<HTMLCanvasElement>) {
+    if (mapOverview) return
+    event.preventDefault()
+    adjustCameraZoom(event.deltaY < 0 ? .08 : -.08)
   }
 
   function updateStickPosition(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1483,14 +1596,14 @@ export default function GameView() {
 
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
-      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onClick={handleCanvasClick} aria-label="마을 지도. 친구를 누르면 선택되고, 두 손가락으로 확대하거나 축소할 수 있어요." />
+      <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 친구를 누르면 선택되고, 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
       {!showParentPanel && !mapOverview && <div className="move-stick" role="group" aria-label="이동 방향 패드" onPointerDown={handleStickPointerDown} onPointerMove={updateStickPosition} onPointerUp={finishStickPointer} onPointerCancel={finishStickPointer}>
         <span className="move-stick-base"><span className="move-stick-knob" ref={stickKnobRef}/></span>
         <small>이동</small>
       </div>}
       <div className="game-topline">
         <div className="game-title-block"><span className="game-eyebrow">서두르지 않아도 되는 곳</span><strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong><span>{game.season} · {getDayPhase(game.tick)}</span></div>
-        <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
+        <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
       {showParentPanel && <div className="resource-bar">
         <ResourceChip icon="🍎" label="식량" value={Math.floor(game.stock.food)}/>

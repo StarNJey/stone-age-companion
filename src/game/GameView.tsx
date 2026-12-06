@@ -393,7 +393,9 @@ export default function GameView() {
     const poly = (x: number, y: number) => {
       const p = iso(x, y)
       ctx.beginPath()
-      ctx.rect(p.x - TILE_W / 2 - .25, p.y - DEPTH_STEP / 2 - .25, TILE_W + .5, DEPTH_STEP + .5)
+      // Deliberately overlap neighboring ground fills. Sub-pixel gaps can appear
+      // when the camera scale and device-pixel ratio are fractional.
+      ctx.rect(p.x - TILE_W / 2 - 1.6, p.y - DEPTH_STEP / 2 - 1.6, TILE_W + 3.2, DEPTH_STEP + 3.2)
     }
     // Scenic trees and small natural details are presentation-only: they do not
     // create harvest nodes, block paths, or change the saved game state.
@@ -460,6 +462,46 @@ export default function GameView() {
     groundLighting.addColorStop(1, 'rgba(20,31,24,.075)')
     ctx.fillStyle = groundLighting
     ctx.fillRect(0, 0, MAP_W * TILE_W, MAP_H * DEPTH_STEP)
+
+    // Feather material transitions across shared tile edges. Base colors are flat
+    // and deterministic; only unlike neighboring terrain types receive this narrow
+    // continuous blend, so grass-to-earth boundaries never leave a hairline gap.
+    const blendWidth = 6
+    for (let y = 0; y < MAP_H; y += 1) {
+      for (let x = 0; x < MAP_W; x += 1) {
+        const terrain = terrainAt(x, y, current.seed)
+        const point = iso(x, y)
+        const baseColor = tileColor(terrain, .75, current.season)
+        const left = point.x - TILE_W / 2
+        const right = point.x + TILE_W / 2
+        const top = point.y - DEPTH_STEP / 2
+        const bottom = point.y + DEPTH_STEP / 2
+
+        if (x + 1 < MAP_W) {
+          const nextTerrain = terrainAt(x + 1, y, current.seed)
+          if (nextTerrain !== terrain) {
+            const nextColor = tileColor(nextTerrain, .75, current.season)
+            const gradient = ctx.createLinearGradient(right - blendWidth, 0, right + blendWidth, 0)
+            gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(1, nextColor)
+            ctx.fillStyle = gradient
+            ctx.fillRect(right - blendWidth, top - 1.6, blendWidth * 2, DEPTH_STEP + 3.2)
+          }
+        }
+
+        if (y + 1 < MAP_H) {
+          const nextTerrain = terrainAt(x, y + 1, current.seed)
+          if (nextTerrain !== terrain) {
+            const nextColor = tileColor(nextTerrain, .75, current.season)
+            const gradient = ctx.createLinearGradient(0, bottom - blendWidth, 0, bottom + blendWidth)
+            gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(1, nextColor)
+            ctx.fillStyle = gradient
+            ctx.fillRect(left - 1.6, bottom - blendWidth, TILE_W + 3.2, blendWidth * 2)
+          }
+        }
+      }
+    }
 
     // Fill the clearing and forest edges with the existing approved environment art.
     // These details are deterministic for a world seed and remain purely visual.
@@ -725,7 +767,8 @@ export default function GameView() {
         const key = `${x},${y}`
         if (occupiedTiles.has(key)) continue
         if (scenicTreePoints.some((tree) => Math.abs(tree.x - x) <= .8 && Math.abs(tree.y - y) <= .8)) continue
-        if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue
+        // Keep this layout independent of character positions. Culling props near
+        // moving units makes bushes and logs blink out, then pop back into view.
         const terrain = terrainAt(x, y, current.seed)
         const roll = seeded(current.seed, x, y, 3301)
         let kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | undefined

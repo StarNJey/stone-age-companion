@@ -6,7 +6,7 @@ export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer'
 export type Point = { x: number; y: number }
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
-export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus'
+export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
 export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
@@ -97,6 +97,12 @@ export type GameState = {
   visitedBuildings?: string[]
   /** 12×12 map chunks seen by the selected companion; optional for older saves. */
   exploredChunks?: string[]
+  /** Remaining uses of the currently carried stone axe. */
+  stoneAxeDurability?: number
+  /** Number of stone axes made by this community. */
+  stoneAxeCraftCount?: number
+  /** First-tool tutorial is completed after the first stone axe is made. */
+  toolTutorialCompleted?: boolean
   festivals: FestivalRecord[]
   companionActivities: CompanionActivity[]
   nodes: ResourceNode[]
@@ -123,6 +129,8 @@ export const MAP_HOME_OFFSET_X = Math.floor(MAP_W / 2) - 8
 export const MAP_HOME_OFFSET_Y = Math.floor(MAP_H / 2) - 11
 export const MAP_HOME_CENTER = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
 export const SAVE_KEY = 'stone-age-companion:han peninsula game:v1'
+export const STONE_AXE_MAX_DURABILITY = 24
+export const STONE_AXE_COST: Partial<Stock> = { wood: 2, stone: 1, fiber: 1 }
 export const TICKS_PER_DAY = 42
 export const DAYS_PER_SEASON = 7
 export type DayPhase = '새벽' | '아침' | '낮' | '저녁' | '밤'
@@ -442,6 +450,9 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     natureDiscoveries: [],
     visitedBuildings: [],
     exploredChunks: revealExploration([], MAP_HOME_CENTER, 1),
+    stoneAxeDurability: 0,
+    stoneAxeCraftCount: 0,
+    toolTutorialCompleted: false,
     festivals: [],
     companionActivities: [],
     nodes: createNodes(seed),
@@ -478,6 +489,14 @@ export function loadGame(): GameState {
         : migrated
     })
     const stock = { ...parsed.stock, pottery: parsed.stock.pottery ?? 0, bronze: parsed.stock.bronze ?? 0, ironTools: parsed.stock.ironTools ?? 0 } as Stock
+    const hasStoneAxeState = Number.isFinite(parsed.stoneAxeDurability)
+    // Saves created before the stone-axe tutorial receive one small starter kit.
+    // It is granted once during migration, so the first tool is never a soft lock.
+    if (!hasStoneAxeState) {
+      stock.wood = Math.max(stock.wood, STONE_AXE_COST.wood ?? 0)
+      stock.stone = Math.max(stock.stone, STONE_AXE_COST.stone ?? 0)
+      stock.fiber = Math.max(stock.fiber, STONE_AXE_COST.fiber ?? 0)
+    }
     const relationships: SocialBond[] = Array.isArray(parsed.relationships) ? parsed.relationships : [{ id: 'bond-aru-ara', a: 'aru', b: 'ara', kind: 'friend', affinity: 78, sinceDay: 1, lastInteractionDay: parsed.day ?? 1 }]
     const households: Household[] = Array.isArray(parsed.households) ? parsed.households.map((household) => ({ ...household, production: household.production ?? { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0 } })) : []
     const neighborFallbacks: NeighborSettlement[] = [
@@ -516,7 +535,7 @@ export function loadGame(): GameState {
     const loadedUnits = calmScene
       ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
-    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : revealExploration([], units.find((unit) => unit.id === parsed.selectedUnit) ?? units.find((unit) => unit.id === 'aru') ?? units[0] ?? MAP_HOME_CENTER, 1), festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, stoneAxeDurability: hasStoneAxeState ? Math.max(0, Math.min(STONE_AXE_MAX_DURABILITY, parsed.stoneAxeDurability ?? 0)) : 0, stoneAxeCraftCount: Math.max(0, parsed.stoneAxeCraftCount ?? 0), toolTutorialCompleted: Boolean(parsed.toolTutorialCompleted), calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : revealExploration([], units.find((unit) => unit.id === parsed.selectedUnit) ?? units.find((unit) => unit.id === 'aru') ?? units[0] ?? MAP_HOME_CENTER, 1), festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -1375,10 +1394,27 @@ export function advanceCompanionMovement(state: GameState): GameState {
   return next
 }
 
+export function canCraftStoneAxe(state: GameState): boolean {
+  return (state.stoneAxeDurability ?? 0) <= 0 && Object.entries(STONE_AXE_COST).every(([key, value]) => (state.stock[key as keyof Stock] ?? 0) >= (value ?? 0))
+}
+
+export function craftStoneAxe(state: GameState): GameState {
+  if ((state.stoneAxeDurability ?? 0) > 0) return addLog(state, '아직 사용할 수 있는 돌도끼가 있어요.')
+  if (!canCraftStoneAxe(state)) return addLog(state, '돌도끼를 만들려면 나무 2개, 돌 1개, 풀·섬유 1개가 필요해요.')
+  const stock = { ...state.stock }
+  for (const [key, value] of Object.entries(STONE_AXE_COST)) stock[key as keyof Stock] -= value ?? 0
+  return addLog({ ...state, stock, stoneAxeDurability: STONE_AXE_MAX_DURABILITY, stoneAxeCraftCount: (state.stoneAxeCraftCount ?? 0) + 1, toolTutorialCompleted: true }, `돌도끼를 만들었어요! ${STONE_AXE_MAX_DURABILITY}번 정도 나무·풀·돌을 채집할 수 있어요.`)
+}
+
+function requiresStoneAxe(kind: ResourceKind): boolean {
+  return kind === 'tree' || kind === 'fiber' || kind === 'stone'
+}
+
 export function orderGather(state: GameState, unitId: UnitId, nodeId: string): GameState {
   const target = state.nodes.find((item) => item.id === nodeId && item.amount > 0)
   const unit = state.units.find((item) => item.id === unitId)
   if (!target || !unit) return state
+  if (requiresStoneAxe(target.kind) && (state.stoneAxeDurability ?? 0) <= 0) return addLog(state, '나무·풀·돌을 채집하려면 먼저 돌도끼를 만들어야 해요. 화면 위의 돌도끼 만들기를 눌러 보세요.')
   if ((unit.ageDays ?? 420) < 48) return addLog(state, `${unit.name}은(는) 아직 어려서 작업할 수 없습니다.`)
   const path = routeAdjacent(unit, target, state)
   if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')
@@ -1832,12 +1868,13 @@ function updateCaravanTimeline(state: GameState): GameState {
 function regrowNaturalResources(state: GameState): GameState {
   const nodes = state.nodes.map((item) => {
     if (item.amount >= item.max) return item
-    let recover = 0
-    if ((item.kind === 'berry' || item.kind === 'fish') && state.day % 2 === 0) recover = 1
-    else if (item.kind === 'tree' && state.day % 6 === 0) recover = 1
-    else if ((item.kind === 'stone' || item.kind === 'clay') && state.day % 10 === 0) recover = 1
-    if (!recover) return item
-    return { ...item, amount: Math.min(item.max, item.amount + recover) }
+    const interval = item.kind === 'fiber' ? 2 : item.kind === 'tree' ? 6 : item.kind === 'stone' ? 12 : item.kind === 'clay' ? 10 : 2
+    if (state.day % interval !== 0) return item
+    // A completely harvested patch returns as a fresh resource node on its
+    // habitat's regrowth cycle. Grass returns first, trees later, stone last.
+    if (item.amount <= 0 && ['fiber', 'tree', 'stone'].includes(item.kind)) return { ...item, amount: item.max }
+    const recover = (item.kind === 'berry' || item.kind === 'fish') ? 1 : item.kind === 'fiber' ? 2 : item.kind === 'tree' ? 1 : item.kind === 'stone' ? 1 : item.kind === 'clay' ? 1 : 0
+    return recover > 0 ? { ...item, amount: Math.min(item.max, item.amount + recover) } : item
   })
   return { ...state, nodes }
 }
@@ -2219,9 +2256,10 @@ export function tickGame(state: GameState, speed = 1): GameState {
           }
           target = next.nodes.find((item) => item.id === unit.targetId)
           if (!target) continue
-          target.amount = Math.max(0, target.amount - 1)
+          const usesStoneAxe = requiresStoneAxe(target.kind)
+          target.amount = usesStoneAxe ? 0 : Math.max(0, target.amount - 1)
           const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' || target.kind === 'deer' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind === 'copper' ? 'copper' : target.kind === 'tin' ? 'tin' : target.kind === 'iron' ? 'iron' : target.kind === 'fiber' ? 'fiber' : 'food'
-          let yieldAmount = target.kind === 'fish' ? 3 : target.kind === 'berry' ? 2 : target.kind === 'tree' ? 2 : 1
+          let yieldAmount = target.kind === 'fish' ? 3 : target.kind === 'berry' ? 2 : target.kind === 'tree' ? 4 : target.kind === 'fiber' ? 3 : target.kind === 'stone' ? 2 : 1
           if (unit.role === 'hunter' && target.kind === 'fish') yieldAmount += 2
           if (unit.role === 'forager' && (target.kind === 'berry' || target.kind === 'fish')) yieldAmount += 1
           if (unit.role === 'craftsman' && ['stone', 'clay', 'copper', 'tin', 'iron'].includes(target.kind)) yieldAmount += 1
@@ -2234,9 +2272,10 @@ export function tickGame(state: GameState, speed = 1): GameState {
           if (territory?.access === 'neighbor') next.territories = next.territories.map((item) => item.id === territory.id ? { ...item, localInfluence: Math.min(100, item.localInfluence + 1) } : item)
           if (next.era === '초기 철기' && next.stock.ironTools >= 3 && ['tree', 'stone', 'iron', 'copper'].includes(target.kind)) yieldAmount += 1
           next.stock[key] += yieldAmount
-          
+          if (usesStoneAxe) next.stoneAxeDurability = Math.max(0, (next.stoneAxeDurability ?? 0) - 1)
           if (['berry', 'fish', 'tree', 'stone'].includes(target.kind)) next.knowledge += 1
-          if (target.amount <= 0) { unit.targetId = null; unit.order = 'idle' }
+          if (target.amount <= 0) { unit.targetId = null; unit.order = 'idle'; unit.progress = 0 }
+          if (usesStoneAxe && next.stoneAxeDurability === 0) next = addLog(next, '돌도끼가 오래 사용되어 부러졌어요. 나무 2개·돌 1개·풀 1개로 새 돌도끼를 만들 수 있어요.')
         }
       } else if (target && target.amount <= 0) { unit.targetId = null; unit.order = 'idle' }
     }

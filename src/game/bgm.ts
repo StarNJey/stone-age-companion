@@ -52,7 +52,7 @@ function addVoice(
   const isFlute = kind === 'panflute'
   const isPad = kind === 'strings'
   const cutoff = kind === 'dulcimer' ? 3400 : isFlute ? 2450 : isPad ? 1550 : 360
-  const peak = (isPlute(kind) ? .043 : isFlute ? .052 : isPad ? .012 : .046) * Math.min(1, velocity / 68)
+  const peak = (isPluck ? .043 : isFlute ? .052 : isPad ? .012 : .046) * Math.min(1, velocity / 68)
 
   const filter = context.createBiquadFilter()
   filter.type = 'lowpass'
@@ -105,9 +105,6 @@ function addVoice(
   }
 }
 
-function isPlute(kind: VoiceKind): boolean {
-  return kind === 'dulcimer'
-}
 
 function schedulePhrase(context: AudioContext, bus: AudioNode, phraseStart: number): void {
   for (let bar = 0; bar < BARS; bar += 1) {

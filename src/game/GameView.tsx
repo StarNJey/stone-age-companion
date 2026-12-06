@@ -449,6 +449,129 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
   return points
 }
 
+
+function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season']) {
+  const p = iso(marker.x, marker.y)
+  const species = marker.species
+  const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew']
+  const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher']
+  const insectSpecies: NatureSpecies[] = ['butterfly', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle']
+  ctx.save()
+  ctx.translate(p.x, p.y - 6)
+  const perspective = worldPerspective(marker.y)
+  ctx.scale(perspective, perspective)
+  const sway = Math.sin(time / 1750 + marker.x * .8 + marker.y) * .7
+  ctx.fillStyle = 'rgba(22,32,22,.24)'
+  ctx.beginPath(); ctx.ellipse(0, 5, plantSpecies.includes(species) ? 11 : 13, 4, 0, 0, Math.PI * 2); ctx.fill()
+
+  if (birdSpecies.includes(species)) {
+    const bird = art.bird
+    if (bird?.complete && bird.naturalWidth > 0) {
+      const h = species === 'magpie' ? 34 : species === 'kingfisher' ? 31 : 27
+      const w = h * bird.naturalWidth / bird.naturalHeight
+      ctx.save()
+      ctx.translate(sway, species === 'kingfisher' ? -4 : -2)
+      ctx.rotate(species === 'magpie' ? -.08 : .04)
+      ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
+      ctx.drawImage(bird, -w / 2, -h + 3, w, h)
+      ctx.restore()
+      ctx.strokeStyle = '#75583b'; ctx.lineWidth = 2; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
+      ctx.strokeStyle = 'rgba(232,206,157,.8)'; ctx.lineWidth = .7
+      ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(-2, -1); ctx.lineTo(5, 1); ctx.stroke()
+    }
+  } else if (species === 'duck') {
+    const body = ctx.createRadialGradient(-5, -16, 1, 0, -10, 19)
+    body.addColorStop(0, '#f0e3bb'); body.addColorStop(.62, '#c5b17f'); body.addColorStop(1, '#806c4c')
+    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, -10, 13, 8, -.1, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#9b6a35'; ctx.beginPath(); ctx.arc(8, -21, 6, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#e2b95d'; ctx.beginPath(); ctx.moveTo(12, -21); ctx.lineTo(19, -19); ctx.lineTo(12, -17); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#231f1a'; ctx.beginPath(); ctx.arc(10, -22, 1, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-5, -14, 5, 2.1, -.3, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#986c39'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(-4, 2); ctx.moveTo(5, -3); ctx.lineTo(6, 2); ctx.stroke()
+  } else if (insectSpecies.includes(species)) {
+    const wing = 3.2 + Math.abs(Math.sin(time / 140 + marker.x)) * 1.1
+    const shellColor = species === 'ladybug' ? '#d85d4c' : species === 'honeybee' ? '#e4ba55' : species === 'grasshopper' ? '#85a85c' : species === 'stagBeetle' ? '#70513d' : species === 'rhinocerosBeetle' ? '#675448' : '#d2a5b5'
+    ctx.save()
+    ctx.globalAlpha = .82
+    ctx.fillStyle = 'rgba(247,244,218,.92)'
+    ctx.beginPath(); ctx.ellipse(-4, -12, wing + 1, 3, -.48, 0, Math.PI * 2); ctx.ellipse(4, -12, wing + 1, 3, .48, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+    const shell = ctx.createRadialGradient(-3, -17, 1, 0, -12, 12)
+    shell.addColorStop(0, species === 'ladybug' ? '#ffb5a0' : '#e7d49b')
+    shell.addColorStop(.46, shellColor)
+    shell.addColorStop(1, '#473e32')
+    ctx.fillStyle = shell
+    ctx.beginPath(); ctx.ellipse(0, -12, species === 'grasshopper' ? 8 : 7, 5.2, species === 'grasshopper' ? -.24 : .08, 0, Math.PI * 2); ctx.fill()
+    if (species === 'ladybug') {
+      ctx.fillStyle = '#3b3029'
+      for (const [x, y] of [[-3,-14],[2,-14],[-1,-10]] as number[][]) { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill() }
+      ctx.strokeStyle = '#4d342c'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0,-17); ctx.lineTo(0,-7); ctx.stroke()
+    } else if (species === 'honeybee') {
+      ctx.strokeStyle = '#51402e'; ctx.lineWidth = 2
+      for (const x of [-2, 3]) { ctx.beginPath(); ctx.moveTo(x, -16); ctx.lineTo(x + 1, -8); ctx.stroke() }
+      ctx.fillStyle = '#332b26'; ctx.beginPath(); ctx.arc(6, -13, 2.2, 0, Math.PI * 2); ctx.fill()
+    } else if (species === 'stagBeetle' || species === 'rhinocerosBeetle') {
+      ctx.strokeStyle = '#4f3a2c'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(1,-16); ctx.quadraticCurveTo(2,-23,5,-23); ctx.moveTo(1,-16); ctx.quadraticCurveTo(5,-21,7,-20)
+      ctx.stroke()
+    } else if (species === 'grasshopper') {
+      ctx.strokeStyle = '#577747'; ctx.lineWidth = 1.7
+      ctx.beginPath(); ctx.moveTo(-2,-9); ctx.lineTo(-8,-3); ctx.lineTo(-11,1); ctx.moveTo(2,-9); ctx.lineTo(7,-2); ctx.lineTo(11,1); ctx.stroke()
+    }
+    ctx.fillStyle = '#28251f'; ctx.beginPath(); ctx.arc(6, -14, .8, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#64503c'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-2,-16); ctx.quadraticCurveTo(-5,-22,-7,-21); ctx.moveTo(2,-16); ctx.quadraticCurveTo(5,-22,7,-21); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,244,207,.62)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.arc(-2,-14,3,3.5,5.3); ctx.stroke()
+  } else if (plantSpecies.includes(species)) {
+    const stalk = ctx.createLinearGradient(-2, -5, 2, 3)
+    stalk.addColorStop(0, '#9fb36d'); stalk.addColorStop(1, '#486d40')
+    ctx.strokeStyle = stalk; ctx.lineWidth = species === 'sunflower' || species === 'forsythia' ? 2.2 : 1.6
+    ctx.beginPath(); ctx.moveTo(0, 4); ctx.quadraticCurveTo(-2, -10, sway, -20); ctx.stroke()
+    ctx.fillStyle = '#719b55'
+    ctx.beginPath(); ctx.ellipse(-5, -7, 5, 2.4, -.45, 0, Math.PI * 2); ctx.ellipse(5, -11, 5.5, 2.5, .45, 0, Math.PI * 2); ctx.fill()
+    if (species === 'venusFlytrap') {
+      ctx.fillStyle = '#71984f'
+      ctx.beginPath(); ctx.moveTo(-1,-12); ctx.quadraticCurveTo(-13,-21,-9,-26); ctx.quadraticCurveTo(0,-27,1,-17); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#d97c70'; ctx.beginPath(); ctx.ellipse(-5,-22,4,2.2,-.28,0,Math.PI*2); ctx.fill()
+      ctx.strokeStyle = '#516d3f'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(-9,-25); ctx.lineTo(-12,-28); ctx.moveTo(-5,-26); ctx.lineTo(-4,-30); ctx.moveTo(-1,-23); ctx.lineTo(2,-26); ctx.stroke()
+    } else if (species === 'sundew') {
+      ctx.strokeStyle = '#8aab69'; ctx.lineWidth = 1.1
+      for (let i = -2; i <= 2; i += 1) { ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(i*3,-17-Math.abs(i)); ctx.stroke(); ctx.fillStyle = '#d87b78'; ctx.beginPath(); ctx.arc(i*3,-18-Math.abs(i),1.5,0,Math.PI*2); ctx.fill() }
+    } else if (species === 'rose') {
+      const colors = ['#d98088','#b95765','#eaa3a1','#9d4355']
+      for (let petal = 0; petal < 8; petal += 1) {
+        const a = petal / 8 * Math.PI * 2
+        ctx.fillStyle = colors[petal % colors.length]
+        ctx.beginPath(); ctx.ellipse(Math.cos(a)*3,-21+Math.sin(a)*3,3.3,4.2,a,0,Math.PI*2); ctx.fill()
+      }
+      ctx.fillStyle = '#e8c47d'; ctx.beginPath(); ctx.arc(0,-21,2.2,0,Math.PI*2); ctx.fill()
+    } else if (species === 'dandelion') {
+      ctx.fillStyle = '#f7df8b'
+      for (let petal = 0; petal < 10; petal += 1) { const a = petal/10*Math.PI*2; ctx.beginPath(); ctx.ellipse(Math.cos(a)*4,-20+Math.sin(a)*4,2.1,3,a,0,Math.PI*2); ctx.fill() }
+      ctx.fillStyle = '#d5a94f'; ctx.beginPath(); ctx.arc(0,-20,2.5,0,Math.PI*2); ctx.fill()
+    } else {
+      const petalColor = species === 'sunflower' ? '#e7b84e' : species === 'forsythia' ? '#eacb62' : species === 'rose' ? '#c66b73' : '#e9c3a5'
+      const petals = species === 'sunflower' ? 14 : species === 'forsythia' ? 9 : 8
+      for (let petal = 0; petal < petals; petal += 1) {
+        const a = petal / petals * Math.PI * 2
+        ctx.fillStyle = petalColor
+        ctx.beginPath(); ctx.ellipse(Math.cos(a)*4,-20+Math.sin(a)*4,2.4,4,a,0,Math.PI*2); ctx.fill()
+      }
+      ctx.fillStyle = species === 'sunflower' ? '#65452d' : '#d3a54d'
+      ctx.beginPath(); ctx.arc(0,-20,3.1,0,Math.PI*2); ctx.fill()
+      if (species === 'sunflower') {
+        ctx.fillStyle = '#d7b47c'
+        for (let i=0;i<7;i+=1){const a=i/7*Math.PI*2;ctx.beginPath();ctx.arc(Math.cos(a)*1.9,-20+Math.sin(a)*1.9,.55,0,Math.PI*2);ctx.fill()}
+      }
+    }
+  } else {
+    ctx.fillStyle = '#6b9652'
+    ctx.beginPath(); ctx.ellipse(-4,-2,5,2,.4,0,Math.PI*2); ctx.ellipse(4,-4,5,2,-.4,0,Math.PI*2); ctx.fill()
+  }
+  ctx.restore()
+}
+
 function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): string {
   const lines: Record<NatureSpecies, { aru: string; ara: string }> = {
     deer: { aru: '우와, 사슴이다! 안녕, 천천히 풀을 먹어. 우리는 멀리서 조용히 볼게!', ara: '어머, 사슴이야! 정말 우아하다. 놀라지 않게 살금살금 인사하자!' },

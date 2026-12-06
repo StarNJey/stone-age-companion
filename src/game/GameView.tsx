@@ -428,46 +428,6 @@ export default function GameView() {
         ground.addColorStop(.16, baseColor)
         ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
         ctx.fillStyle = ground; ctx.fill()
-        // Feather only the borders where the material changes. Each neighboring
-        // tile blends toward the same shared boundary color, avoiding hard rectangular
-        // patches while preserving clear water, sand, grass, woodland, and hill regions.
-        const tileLeft = p.x - TILE_W / 2
-        const tileRight = p.x + TILE_W / 2
-        const tileTop = p.y - DEPTH_STEP / 2
-        const tileBottom = p.y + DEPTH_STEP / 2
-        const edgeNeighbors = [
-          { x: x - 1, y, side: 'left' as const },
-          { x: x + 1, y, side: 'right' as const },
-          { x, y: y - 1, side: 'top' as const },
-          { x, y: y + 1, side: 'bottom' as const },
-        ]
-        for (let edgeIndex = 0; edgeIndex < edgeNeighbors.length; edgeIndex += 1) {
-          const edge = edgeNeighbors[edgeIndex]
-          if (edge.x < 0 || edge.x >= MAP_W || edge.y < 0 || edge.y >= MAP_H) continue
-          const neighborTerrain = terrainAt(edge.x, edge.y, current.seed)
-          if (neighborTerrain === terrain) continue
-          const neighborColor = tileColor(neighborTerrain, seeded(current.seed, edge.x, edge.y), current.season)
-          const blendColor = colorWithAlpha(neighborColor, .46)
-          const blendWidth = 10 + seeded(current.seed, x, y, 5101 + edgeIndex) * 8
-          let blend: CanvasGradient
-          if (edge.side === 'left') {
-            blend = ctx.createLinearGradient(tileLeft, 0, tileLeft + blendWidth, 0)
-            blend.addColorStop(0, blendColor); blend.addColorStop(1, colorWithAlpha(neighborColor, 0))
-            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileTop, blendWidth, DEPTH_STEP)
-          } else if (edge.side === 'right') {
-            blend = ctx.createLinearGradient(tileRight - blendWidth, 0, tileRight, 0)
-            blend.addColorStop(0, colorWithAlpha(neighborColor, 0)); blend.addColorStop(1, blendColor)
-            ctx.fillStyle = blend; ctx.fillRect(tileRight - blendWidth, tileTop, blendWidth, DEPTH_STEP)
-          } else if (edge.side === 'top') {
-            blend = ctx.createLinearGradient(0, tileTop, 0, tileTop + blendWidth)
-            blend.addColorStop(0, blendColor); blend.addColorStop(1, colorWithAlpha(neighborColor, 0))
-            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileTop, TILE_W, blendWidth)
-          } else {
-            blend = ctx.createLinearGradient(0, tileBottom - blendWidth, 0, tileBottom)
-            blend.addColorStop(0, colorWithAlpha(neighborColor, 0)); blend.addColorStop(1, blendColor)
-            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileBottom - blendWidth, TILE_W, blendWidth)
-          }
-        }
         // Finish each ground tile with terrain-specific micro-texture. The marks are
         // seed-locked and stay inside the tile, so the surface reads as material,
         // not as a checkerboard of flat rectangles.
@@ -536,6 +496,51 @@ export default function GameView() {
         if (current.season === '겨울' && terrain !== 'water' && seeded(current.seed, x, y, 92) > .78) {
           ctx.fillStyle = 'rgba(238,239,220,.46)'; ctx.beginPath(); ctx.arc(p.x - 5, p.y - 2, 1.8, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.arc(p.x + 4, p.y + 2, 1.1, 0, Math.PI * 2); ctx.fill()
+        }
+      }
+    }
+
+    // Blend each shared boundary once, after all floor tiles are painted. The
+    // gradient changes overlay color at its midpoint so both sides meet at the
+    // same mixed color without drawing four independent effects per tile.
+    for (let y = 0; y < MAP_H; y += 1) {
+      for (let x = 0; x < MAP_W; x += 1) {
+        const terrain = terrainAt(x, y, current.seed)
+        const baseColor = tileColor(terrain, seeded(current.seed, x, y), current.season)
+        const p = iso(x, y)
+        const tileLeft = p.x - TILE_W / 2
+        const tileRight = p.x + TILE_W / 2
+        const tileTop = p.y - DEPTH_STEP / 2
+        const tileBottom = p.y + DEPTH_STEP / 2
+
+        if (x + 1 < MAP_W) {
+          const neighborTerrain = terrainAt(x + 1, y, current.seed)
+          if (neighborTerrain !== terrain) {
+            const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x + 1, y), current.season)
+            const blendWidth = 10 + seeded(current.seed, x, y, 5201) * 8
+            const gradient = ctx.createLinearGradient(tileRight - blendWidth, 0, tileRight + blendWidth, 0)
+            gradient.addColorStop(0, colorWithAlpha(neighborColor, 0))
+            gradient.addColorStop(.5, colorWithAlpha(neighborColor, .46))
+            gradient.addColorStop(.5001, colorWithAlpha(baseColor, .46))
+            gradient.addColorStop(1, colorWithAlpha(baseColor, 0))
+            ctx.fillStyle = gradient
+            ctx.fillRect(tileRight - blendWidth, tileTop, blendWidth * 2, DEPTH_STEP)
+          }
+        }
+
+        if (y + 1 < MAP_H) {
+          const neighborTerrain = terrainAt(x, y + 1, current.seed)
+          if (neighborTerrain !== terrain) {
+            const neighborColor = tileColor(neighborTerrain, seeded(current.seed, x, y + 1), current.season)
+            const blendWidth = 8 + seeded(current.seed, x, y, 5202) * 7
+            const gradient = ctx.createLinearGradient(0, tileBottom - blendWidth, 0, tileBottom + blendWidth)
+            gradient.addColorStop(0, colorWithAlpha(neighborColor, 0))
+            gradient.addColorStop(.5, colorWithAlpha(neighborColor, .46))
+            gradient.addColorStop(.5001, colorWithAlpha(baseColor, .46))
+            gradient.addColorStop(1, colorWithAlpha(baseColor, 0))
+            ctx.fillStyle = gradient
+            ctx.fillRect(tileLeft, tileBottom - blendWidth, TILE_W, blendWidth * 2)
+          }
         }
       }
     }

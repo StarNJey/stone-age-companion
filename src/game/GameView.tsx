@@ -78,11 +78,13 @@ function drawTreeEdgeFoliage(
 }
 
 
-function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number) {
+function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number, scale = 1) {
   // Extend the stone silhouette just beyond the source image so its right rim
-  // reads as a rounded contour rather than a straight crop.
+  // reads as a rounded contour rather than a straight crop. The same shape is
+  // scaled for small scenic stones and full-size harvestable rocks.
   const shade = seeded(seed, 4, 8, 8831)
   ctx.save()
+  ctx.scale(scale, scale)
   ctx.fillStyle = 'rgba(49,57,50,.34)'
   ctx.beginPath()
   ctx.moveTo(13, -12); ctx.quadraticCurveTo(20, -16, 24, -10)
@@ -778,6 +780,7 @@ export default function GameView() {
             const perspective = worldPerspective(y)
             ctx.scale(perspective, perspective)
             ctx.globalAlpha = .84
+            drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)
             ctx.drawImage(rockArtForScenery, -w / 2, -size * .62, w, size * .62)
             ctx.restore()
           }

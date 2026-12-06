@@ -1982,18 +1982,44 @@ export default function GameView() {
   }
 
   function handleCanvasPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if (event.pointerType !== 'touch') return
+    if (event.pointerType !== 'touch') {
+      cameraDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+      try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Optional capture. */ }
+      return
+    }
     const pointers = canvasPointersRef.current
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Pointer capture is optional on older mobile browsers. */ }
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Optional capture. */ }
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
-      pinchStartRef.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: cameraZoomRef.current }
+      pinchStartRef.current = {
+        distance: Math.hypot(a.x - b.x, a.y - b.y),
+        zoom: cameraZoomRef.current,
+        centerX: (a.x + b.x) / 2,
+        centerY: (a.y + b.y) / 2,
+        panX: cameraPanRef.current.x,
+        panY: cameraPanRef.current.y,
+      }
       suppressCanvasTapUntilRef.current = Date.now() + 500
     }
   }
 
   function handleCanvasPointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const drag = cameraDragRef.current
+    if (drag && drag.pointerId === event.pointerId) {
+      const dx = event.clientX - drag.x
+      const dy = event.clientY - drag.y
+      if (Math.hypot(event.clientX - (drag.x - (drag.moved ? 0 : dx)), event.clientY - (drag.y - (drag.moved ? 0 : dy))) > 3 || drag.moved) {
+        drag.moved = true
+        cameraPanRef.current.x += dx
+        cameraPanRef.current.y += dy
+        setCameraPanVersion((version) => version + 1)
+        suppressCanvasTapUntilRef.current = Date.now() + 500
+      }
+      drag.x = event.clientX
+      drag.y = event.clientY
+      return
+    }
     const pointers = canvasPointersRef.current
     if (!pointers.has(event.pointerId)) return
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -2001,18 +2027,75 @@ export default function GameView() {
     const [a, b] = [...pointers.values()]
     const start = pinchStartRef.current
     if (start.distance <= 0) return
+    const centerX = (a.x + b.x) / 2
+    const centerY = (a.y + b.y) / 2
     const nextZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(1.48, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
     cameraZoomRef.current = nextZoom
+    cameraPanRef.current = { x: start.panX + centerX - start.centerX, y: start.panY + centerY - start.centerY }
     setCameraZoom(nextZoom)
+    setCameraPanVersion((version) => version + 1)
     suppressCanvasTapUntilRef.current = Date.now() + 500
   }
 
   function handleCanvasPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const drag = cameraDragRef.current
+    if (drag && drag.pointerId === event.pointerId) {
+      if (drag.moved) suppressCanvasTapUntilRef.current = Date.now() + 500
+      cameraDragRef.current = null
+      try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
+      return
+    }
     const pointers = canvasPointersRef.current
     if (pointers.size >= 2) suppressCanvasTapUntilRef.current = Date.now() + 500
     pointers.delete(event.pointerId)
     if (pointers.size < 2) pinchStartRef.current.distance = 0
-    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Ignore a lost pointer capture. */ }
+    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
+  }
+
+  function handleMinimapClick(event: ReactMouseEvent<HTMLCanvasElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left - 7) / 130)) * MAP_W
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top - 7) / 94)) * MAP_H
+    const width = layoutRef.current.width
+    const height = layoutRef.current.height
+    const scale = layoutRef.current.scale
+    const focus = stateRef.current.units.find((unit) => unit.id === stateRef.current.selectedUnit) ?? stateRef.current.units[0]
+    if (!focus || !width || !height || !scale) return
+    cameraPanRef.current.x = (focus.x - x) * TILE_W * scale
+    cameraPanRef.current.y = (focus.y - y) * DEPTH_STEP * scale + height * .64 - height * .64
+    setMapOverview(false)
+    setCameraPanVersion((version) => version + 1)
+  }
+
+  function handleJoystickPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    joystickRef.current = { pointerId: event.pointerId, x: 0, y: 0 }
+    setStickOffset({ x: 0, y: 0 })
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* Optional capture. */ }
+  }
+
+  function handleJoystickPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (joystickRef.current.pointerId !== event.pointerId) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const radius = Math.min(rect.width, rect.height) * .34
+    const rawX = event.clientX - (rect.left + rect.width / 2)
+    const rawY = event.clientY - (rect.top + rect.height / 2)
+    const length = Math.hypot(rawX, rawY)
+    const ratio = length > radius ? radius / length : 1
+    const x = rawX * ratio
+    const y = rawY * ratio
+    joystickRef.current = { pointerId: event.pointerId, x: x / radius, y: y / radius }
+    setStickOffset({ x, y })
+  }
+
+  function handleJoystickPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (joystickRef.current.pointerId !== event.pointerId) return
+    joystickRef.current = { pointerId: null, x: 0, y: 0 }
+    setStickOffset({ x: 0, y: 0 })
+    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
   }
 
   function adjustCameraZoom(delta: number) {
@@ -2025,7 +2108,9 @@ export default function GameView() {
 
   function resetCameraZoom() {
     cameraZoomRef.current = 1
+    cameraPanRef.current = { x: 0, y: 0 }
     setCameraZoom(1)
+    setCameraPanVersion((version) => version + 1)
   }
 
   function handleCanvasWheel(event: ReactWheelEvent<HTMLCanvasElement>) {

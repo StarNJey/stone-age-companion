@@ -1337,7 +1337,7 @@ export default function GameView() {
       const visibleTileCount = visibleColumns * visibleRows
       // When fully zoomed out, fewer animation frames keep the 52,000-tile map
       // comfortable on phones while close-up walking remains smooth.
-      const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 120 : visibleTileCount > 6500 ? 72 : 48
+      const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32
       if (now - lastPaint < paintInterval) return
       lastPaint = now
       const latest = stateRef.current

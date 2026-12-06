@@ -565,7 +565,7 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
 ]
 
 function gardenSite(state: GameState, kind: GardenKind): Point | null {
-  const hearth = state.buildings.find((building) => building.kind === 'campfire') ?? { x: 8, y: 11 }
+  const hearth = state.buildings.find((building) => building.kind === 'campfire') ?? { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   let best: { point: Point; score: number } | null = null
   for (let y = 1; y < MAP_H - 1; y += 1) for (let x = 1; x < MAP_W - 1; x += 1) {
     const terrain = terrainAt(x, y, state.seed)
@@ -1826,7 +1826,7 @@ export function canPrepareFestival(state: GameState): boolean {
 
 export function prepareFestival(state: GameState): GameState {
   if (!canPrepareFestival(state)) return addLog(state, '아루와 아라가 다른 일을 마치거나 축제 준비가 끝나면 다시 부탁해 주세요.')
-  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100) ?? { x: 7, y: 12 }
+  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100) ?? { x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 12 }
   let next = state
   const offsets = [{ x: 1, y: 1 }, { x: -1, y: 1 }]
   for (const [index, id] of (['aru', 'ara'] as const).entries()) {

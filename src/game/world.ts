@@ -138,16 +138,37 @@ function random01(seed: number, x: number, y: number, salt = 0): number {
   return n / 4294967295
 }
 
+function smoothNoise(seed: number, x: number, y: number, salt: number, scale: number): number {
+  const sampleX = x / scale
+  const sampleY = y / scale
+  const x0 = Math.floor(sampleX)
+  const y0 = Math.floor(sampleY)
+  const rawX = sampleX - x0
+  const rawY = sampleY - y0
+  const blendX = rawX * rawX * (3 - 2 * rawX)
+  const blendY = rawY * rawY * (3 - 2 * rawY)
+  const topLeft = random01(seed, x0, y0, salt)
+  const topRight = random01(seed, x0 + 1, y0, salt)
+  const bottomLeft = random01(seed, x0, y0 + 1, salt)
+  const bottomRight = random01(seed, x0 + 1, y0 + 1, salt)
+  const top = topLeft + (topRight - topLeft) * blendX
+  const bottom = bottomLeft + (bottomRight - bottomLeft) * blendX
+  return top + (bottom - top) * blendY
+}
+
 export function terrainAt(x: number, y: number, seed: number): Terrain {
   const river = 15 + Math.round(Math.sin(y * 0.38) * 2.2 + Math.sin(y * 0.17) * 1.3)
   const distance = Math.abs(x - river)
   if (distance < 0.72) return 'water'
   if (distance < 1.55) return 'shore'
   const clearing = Math.hypot(x - 7.5, y - 11) < 4.8
-  if (!clearing && ((x < 6 && y < 8) || (x > 19 && y < 8) || random01(seed, x, y, 29) > 0.78)) return 'hill'
-  const forestNoise = random01(seed, x, y, 71) + random01(seed, x - 2, y + 2, 17) * 0.38
-  if (!clearing && forestNoise > 0.74) return 'forest'
-  if (random01(seed, x, y, 113) > 0.84) return 'meadow'
+  // Low-frequency noise makes terrain form connected natural regions instead
+  // of isolated one-tile speckles. The river and the starting clearing remain fixed.
+  const hillNoise = smoothNoise(seed, x, y, 29, 3.6)
+  if (!clearing && ((x < 6 && y < 8) || (x > 19 && y < 8) || hillNoise > 0.79)) return 'hill'
+  const forestNoise = smoothNoise(seed, x, y, 71, 3.1) + smoothNoise(seed, x - 2, y + 2, 17, 3.8) * 0.30
+  if (!clearing && forestNoise > 0.70) return 'forest'
+  if (smoothNoise(seed, x, y, 113, 2.5) > 0.68) return 'meadow'
   return 'grass'
 }
 

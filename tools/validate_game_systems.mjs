@@ -25,17 +25,7 @@ assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('h
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
-assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
-assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
-assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
-const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
-assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
-const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }
-const treeRespawned = world.tickGame(treeRespawnProbe, 1)
-assert(treeRespawned.day === 6 && treeRespawned.nodes.find((node) => node.id === treeRespawnProbe.nodes.find((item) => item.kind === 'tree')?.id)?.amount > 0, '나무는 풀보다 느린 6일 주기로 재생')
-const stoneRespawnProbe = { ...economy, day: 11, tick: 12 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'stone')?.id ? { ...node, amount: 0 } : node) }
-const stoneRespawned = world.tickGame(stoneRespawnProbe, 1)
-assert(stoneRespawned.day === 12 && stoneRespawned.nodes.find((node) => node.id === stoneRespawnProbe.nodes.find((item) => item.kind === 'stone')?.id)?.amount > 0, '돌은 풀과 나무보다 느린 12일 주기로 재생')
+
 assert(viewSource.includes('className="stone-axe-panel"') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
 assert(viewSource.indexOf('// Keep unvisited ground almost black') < viewSource.indexOf('// Repaint both companions above the darkness mask') && viewSource.indexOf('// Repaint both companions above the darkness mask') < viewSource.indexOf('// Foreground canopy occlusion'), '캐릭터는 시야 음영 위에 다시 그려지고 전경 나무 수관만 마지막에 가림')
 
@@ -535,6 +525,17 @@ assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.inclu
 
 // Materials and construction must be earned, and the build must take time.
 let economy = world.newGame(8821)
+assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
+const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
+assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
+const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }
+const treeRespawned = world.tickGame(treeRespawnProbe, 1)
+assert(treeRespawned.day === 6 && treeRespawned.nodes.find((node) => node.id === treeRespawnProbe.nodes.find((item) => item.kind === 'tree')?.id)?.amount > 0, '나무는 풀보다 느린 6일 주기로 재생')
+const stoneRespawnProbe = { ...economy, day: 11, tick: 12 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'stone')?.id ? { ...node, amount: 0 } : node) }
+const stoneRespawned = world.tickGame(stoneRespawnProbe, 1)
+assert(stoneRespawned.day === 12 && stoneRespawned.nodes.find((node) => node.id === stoneRespawnProbe.nodes.find((item) => item.kind === 'stone')?.id)?.amount > 0, '돌은 풀과 나무보다 느린 12일 주기로 재생')
 const hutCost = world.BUILDINGS.find((item) => item.kind === 'hut').cost
 assert(economy.stock.wood < hutCost.wood && economy.stock.fiber < hutCost.fiber, '새 마을 시작 재료만으로는 움집을 즉시 건설할 수 없음')
 assert(!world.canBuild(economy, 'hut'), '초기 재료로 움집 건설 차단')

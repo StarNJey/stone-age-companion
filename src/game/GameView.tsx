@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2, Sun, Moon, Cloud, CloudRain, Star } from 'lucide-react'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, TRADE_OFFERS, Weather, getWeatherForDay, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
-  getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
-  type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, SAVE_KEY
+  getCommunityMood, getDayPhase, getWeatherForDay, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
+  type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, type Weather, SAVE_KEY
 } from './world'
 import './game.css'
 
@@ -20,6 +20,7 @@ const buildingNames: Record<BuildingKind, string> = { campfire: '모닥불', hut
 // projection rather than diamond-shaped strategy-game isometric tiles. This gives
 // the scene a cozy 2.5D life-sim feel while keeping movement and pathfinding 2D.
 const DEPTH_STEP = TILE_W * .78
+const MIN_CAMERA_ZOOM = .02
 function worldPerspective(y: number) {
   const depth = Math.max(0, Math.min(1, y / Math.max(1, MAP_H - 1)))
   return .86 + depth * .28
@@ -449,6 +450,15 @@ export default function GameView() {
       offsetY = height * (desktop ? .64 : .65) - focusPoint.y * scale
     }
 
+    const worldLeft = -offsetX / scale
+    const worldRight = (width - offsetX) / scale
+    const worldTop = -offsetY / scale
+    const worldBottom = (height - offsetY) / scale
+    // Include several rows above the screen because tree canopies are much taller than their tile.
+    const renderMinX = Math.max(0, Math.floor(worldLeft / TILE_W) - 4)
+    const renderMaxX = Math.min(MAP_W - 1, Math.ceil(worldRight / TILE_W) + 4)
+    const renderMinY = Math.max(0, Math.floor(worldTop / DEPTH_STEP) - 9)
+    const renderMaxY = Math.min(MAP_H - 1, Math.ceil(worldBottom / DEPTH_STEP) + 4)
     const layout = { scale, offsetX, offsetY, width, height }
     layoutRef.current = layout
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -471,14 +481,17 @@ export default function GameView() {
       ...(current.gardens ?? []).map((item) => `${item.x},${item.y}`),
     ])
     const occupiedTreeTiles = new Set(current.nodes.filter((item) => item.kind === 'tree' && item.amount > 0).map((item) => `${item.x},${item.y}`))
+    const visibleNodes = current.nodes.filter((item) => item.x >= renderMinX && item.x <= renderMaxX && item.y >= renderMinY && item.y <= renderMaxY).sort((a, b) => a.y - b.y)
+    const perchedTreeIds = new Set(ambientAnimals.map((animal) => animal.perchedOnTreeId).filter((id): id is string => Boolean(id)))
     const scenicTreePoints: Point[] = []
 
     // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
     // deliberately subtle; the eye should read one continuous garden, not a board.
-    for (let sum = 0; sum < MAP_W + MAP_H - 1; sum += 1) {
-      for (let y = 0; y < MAP_H; y += 1) {
+    for (let sum = renderMinX + renderMinY; sum <= renderMaxX + renderMaxY; sum += 1) {
+      const startY = Math.max(renderMinY, sum - renderMaxX)
+      const endY = Math.min(renderMaxY, sum - renderMinX)
+      for (let y = startY; y <= endY; y += 1) {
         const x = sum - y
-        if (x < 0 || x >= MAP_W) continue
         const terrain = terrainAt(x, y, current.seed)
         const p = iso(x, y)
         poly(x, y)
@@ -527,12 +540,12 @@ export default function GameView() {
     groundLighting.addColorStop(.52, 'rgba(255,255,255,0)')
     groundLighting.addColorStop(1, 'rgba(20,31,24,.075)')
     ctx.fillStyle = groundLighting
-    ctx.fillRect(0, 0, MAP_W * TILE_W, MAP_H * DEPTH_STEP)
+    ctx.fillRect(renderMinX * TILE_W - TILE_W, renderMinY * DEPTH_STEP - DEPTH_STEP * 2, (renderMaxX - renderMinX + 3) * TILE_W, (renderMaxY - renderMinY + 5) * DEPTH_STEP)
 
     // Blend unlike ground materials across a broad transition zone, not a sharp edge.
     const blendWidth = 14
-    for (let y = 0; y < MAP_H; y += 1) {
-      for (let x = 0; x < MAP_W; x += 1) {
+    for (let y = renderMinY; y <= renderMaxY; y += 1) {
+      for (let x = renderMinX; x <= renderMaxX; x += 1) {
         const terrain = terrainAt(x, y, current.seed)
         const point = iso(x, y)
         const baseColor = tileColor(terrain, .75, current.season)
@@ -572,8 +585,8 @@ export default function GameView() {
     const treeArtForScenery = worldArtRef.current.tree
     const flowerArtForScenery = worldArtRef.current.flower
     const rockArtForScenery = worldArtRef.current.rock
-    for (let y = 1; y < MAP_H - 1; y += 1) {
-      for (let x = 1; x < MAP_W - 1; x += 1) {
+    for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
+      for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
         const key = `${x},${y}`
         const terrain = terrainAt(x, y, current.seed)
         const roll = seeded(current.seed, x, y, 1221)
@@ -732,7 +745,7 @@ export default function GameView() {
     }
 
     // Resources.
-    for (const node of current.nodes.slice().sort((a, b) => a.y - b.y)) {
+    for (const node of visibleNodes) {
       if (node.amount <= 0) continue
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') continue
       if (node.kind === 'iron' && current.era !== '초기 철기') continue
@@ -826,8 +839,8 @@ export default function GameView() {
     // Decorative forest props are generated from the world seed, not saved as
     // game objects. They only occupy empty natural tiles and never block movement.
     const scenicProps: Array<{ x: number; y: number; kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' }> = []
-    for (let y = 1; y < MAP_H - 1; y += 1) {
-      for (let x = 1; x < MAP_W - 1; x += 1) {
+    for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
+      for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
         const key = `${x},${y}`
         if (occupiedTiles.has(key)) continue
         if (scenicTreePoints.some((tree) => Math.abs(tree.x - x) <= .8 && Math.abs(tree.y - y) <= .8)) continue
@@ -878,6 +891,7 @@ export default function GameView() {
     }
 
     for (const building of current.buildings) {
+      if (building.x < renderMinX || building.x > renderMaxX || building.y < renderMinY || building.y > renderMaxY) continue
       depthItems.push({ depth: building.y, order: 0, draw: () => {
         drawBuilding(ctx, building, buildingNames[building.kind])
         if (showParentPanel && building.kind === 'hut' && building.progress >= 100 && building.householdId) {
@@ -889,6 +903,7 @@ export default function GameView() {
     }
 
     for (const garden of (current.gardens ?? [])) {
+      if (garden.x < renderMinX || garden.x > renderMaxX || garden.y < renderMinY || garden.y > renderMaxY) continue
       depthItems.push({ depth: garden.y, order: 1, draw: () => {
         const p = iso(garden.x, garden.y)
         const bloom = .45 + garden.growth / 180
@@ -944,8 +959,8 @@ export default function GameView() {
         const drawnTreeCanopies = new Set<string>()
         for (const unit of sceneUnits) {
           const visual = visualUnitsRef.current[unit.id] ?? unit
-          for (const node of current.nodes) {
-            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id)) continue
+          for (const node of visibleNodes) {
+            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id) || perchedTreeIds.has(node.id)) continue
             const dx = Math.abs(node.x - visual.x)
             const dy = node.y - visual.y
             if (dy <= .25 || dy > 3 || dx > 1.15) continue
@@ -1441,7 +1456,7 @@ export default function GameView() {
     const [a, b] = [...pointers.values()]
     const start = pinchStartRef.current
     if (start.distance <= 0) return
-    const nextZoom = Math.max(.72, Math.min(1.48, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
+    const nextZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(1.48, start.zoom * Math.hypot(a.x - b.x, a.y - b.y) / start.distance))
     cameraZoomRef.current = nextZoom
     setCameraZoom(nextZoom)
     suppressCanvasTapUntilRef.current = Date.now() + 500
@@ -1456,7 +1471,7 @@ export default function GameView() {
   }
 
   function adjustCameraZoom(delta: number) {
-    const nextZoom = Math.max(.72, Math.min(1.48, Math.round((cameraZoomRef.current + delta) * 100) / 100))
+    const nextZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(1.48, Math.round((cameraZoomRef.current + delta) * 100) / 100))
     cameraZoomRef.current = nextZoom
     setCameraZoom(nextZoom)
   }

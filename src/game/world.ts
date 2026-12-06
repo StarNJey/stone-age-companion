@@ -767,6 +767,46 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
   { species: 'frog', label: '개구리', icon: '🐸', description: '얕은 물과 갈대 사이에서 폴짝 뛰며 지내는 작은 양서류' },
   { species: 'lotus', label: '연꽃', icon: '🪷', description: '얕은 물 위에 둥근 잎을 띄우고 분홍 꽃을 피우는 수생식물' },
   { species: 'fish', label: '강물의 물고기', icon: '🐟', description: '얕은 물속을 오가는 물고기' },
+  { species: 'trout', label: '산천어', icon: '🐟', description: '차고 맑은 얕은 물에서 빠르게 헤엄치는 물고기' },
+  { species: 'carp', label: '잉어', icon: '🐠', description: '물풀 사이를 느긋하게 헤엄치는 큰 물고기' },
+  { species: 'catfish', label: '메기', icon: '🐟', description: '물 밑바닥을 살피며 수염으로 먹이를 찾는 물고기' },
+  { species: 'eel', label: '장어', icon: '🐍', description: '길고 매끈한 몸으로 물속을 구불구불 움직이는 물고기' },
+  { species: 'minnow', label: '피라미', icon: '🐟', description: '작은 무리를 지어 은빛으로 반짝이며 헤엄치는 물고기' },
+  { species: 'loach', label: '미꾸라지', icon: '🐟', description: '얕은 강바닥의 모래와 진흙 사이를 누비는 물고기' },
+  { species: 'salmon', label: '연어', icon: '🐟', description: '물살을 거슬러 오르는 힘찬 물고기' },
+  { species: 'heron', label: '왜가리', icon: '🪶', description: '긴 다리로 물가에 서서 작은 물고기를 기다리는 새' },
+  { species: 'egret', label: '백로', icon: '🕊️', description: '하얀 깃털을 고르게 다듬으며 물가를 걷는 새' },
+  { species: 'crane', label: '두루미', icon: '🪽', description: '긴 목과 다리로 얕은 물가를 천천히 거니는 새' },
+  { species: 'owl', label: '수리부엉이', icon: '🦉', description: '숲 그늘에서 커다란 눈으로 주변을 살피는 새' },
+  { species: 'woodpecker', label: '딱따구리', icon: '🐦', description: '나무줄기를 톡톡 두드려 작은 벌레를 찾는 새' },
+  { species: 'pheasant', label: '꿩', icon: '🪶', description: '숲 가장자리에서 긴 꼬리를 흔들며 걷는 새' },
+  { species: 'swallow', label: '제비', icon: '🐦', description: '초원 위를 빠르게 날며 작은 곤충을 잡는 새' },
+  { species: 'dragonfly', label: '잠자리', icon: '🪰', description: '투명한 네 날개로 물가 위를 빠르게 나는 곤충' },
+  { species: 'prayingMantis', label: '사마귀', icon: '🦗', description: '앞다리를 접고 풀잎 위에서 먹잇감을 기다리는 곤충' },
+  { species: 'cicada', label: '매미', icon: '🪲', description: '숲의 나무에 붙어 여름 노래를 들려주는 곤충' },
+  { species: 'tigerBeetle', label: '길앞잡이', icon: '🪲', description: '땅 위를 빠르게 달리는 반짝이는 딱정벌레' },
+  { species: 'cricket', label: '귀뚜라미', icon: '🦗', description: '풀숲에 숨어 다리로 작은 소리를 내는 곤충' },
+  { species: 'swallowtail', label: '호랑나비', icon: '🦋', description: '노란 날개와 검은 무늬, 꼬리처럼 긴 날개 끝이 특징인 나비' },
+  { species: 'monarch', label: '왕나비', icon: '🦋', description: '주황색 날개에 검은 줄무늬가 선명한 나비' },
+  { species: 'blueMorpho', label: '푸른모르포나비', icon: '🦋', description: '햇빛을 받으면 푸른 날개가 번쩍이는 신비로운 나비' },
+  { species: 'redAdmiral', label: '붉은줄흰나비', icon: '🦋', description: '붉은 띠와 짙은 날개가 어우러진 나비' },
+  { species: 'peacockButterfly', label: '공작나비', icon: '🦋', description: '날개에 눈처럼 보이는 둥근 무늬가 있는 나비' },
+  { species: 'whiteButterfly', label: '흰나비', icon: '🦋', description: '작고 하얀 날개를 살랑이며 꽃 사이를 오가는 나비' },
+  { species: 'whiteStag', label: '흰 사슴', icon: '🦌', description: '숲속 깊은 곳에서 맑은 빛처럼 잠깐 모습을 드러내는 희귀한 사슴' },
+  { species: 'riverOtter', label: '수달', icon: '🦦', description: '강가 바위 사이를 재빠르게 오가며 노는 물가의 포유류' },
+  { species: 'goldenCarp', label: '황금 잉어', icon: '🐠', description: '금빛 비늘이 햇빛을 받아 반짝이는 단 한 마리의 희귀 물고기' },
+  { species: 'blackSwan', label: '검은 백조', icon: '🦢', description: '검은 깃털과 굽은 목이 아름다운 희귀한 물새' },
+  { species: 'moonMoth', label: '달나방', icon: '🌙', description: '밤에 연둣빛 날개를 펼치는 커다란 희귀 나방' },
+  { species: 'jewelBeetle', label: '보석풍뎅이', icon: '🪲', description: '청록색 등껍질이 보석처럼 빛나는 희귀 딱정벌레' },
+  { species: 'giantDragonfly', label: '왕잠자리', icon: '🪰', description: '커다란 투명 날개로 물가를 순찰하는 희귀한 잠자리' },
+  { species: 'crimsonPheasant', label: '붉은 꿩', icon: '🪶', description: '붉은 깃털과 길게 늘어진 꼬리를 가진 희귀한 새' },
+  { species: 'silverFox', label: '은빛 여우', icon: '🦊', description: '회은색 털이 숲 그늘에서 잠깐 반짝이는 희귀한 여우' },
+  { species: 'goldenTurtle', label: '황금 거북', icon: '🐢', description: '등딱지가 금빛으로 빛나는 아주 드문 강가의 거북' },
+  { species: 'mountainCat', label: '산고양이', icon: '🐈', description: '바위와 숲 사이를 소리 없이 지나는 야생 고양이' },
+  { species: 'snowyOwl', label: '눈부엉이', icon: '🦉', description: '흰 깃털과 노란 눈을 가진 희귀한 밤의 새' },
+  { species: 'pearlButterfly', label: '진주나비', icon: '🦋', description: '진주처럼 은은하게 빛나는 희귀한 나비' },
+  { species: 'rainbowTrout', label: '무지개 송어', icon: '🐟', description: '옆구리에 여러 빛깔이 번지는 희귀한 물고기' },
+  { species: 'giantSalamander', label: '도롱뇽', icon: '🦎', description: '물속 바위 밑에서 조용히 쉬는 커다란 양서류' },
 ]
 
 function gardenSite(state: GameState, kind: GardenKind): Point | null {
@@ -813,9 +853,11 @@ export function canObserveNature(state: GameState, species: NatureSpecies): bool
   const phase = getDayPhase(state.tick)
   if (species === 'butterfly' || species === 'wildflower') return state.season === '봄' || state.season === '여름'
   if (species === 'firefly') return (state.season === '여름' || state.season === '가을') && (phase === '저녁' || phase === '밤')
-  if (species === 'bird') return phase === '아침' || phase === '낮'
+  if (['bird','sparrow','magpie','duck','kingfisher','heron','egret','crane','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant'].includes(species)) return phase === '아침' || phase === '낮'
+  if (species === 'owl' || species === 'snowyOwl' || species === 'moonMoth') return phase === '밤' || phase === '새벽'
   if (species === 'herb') return state.season !== '겨울'
-  if (species === 'fish' || species === 'frog') return phase !== '밤'
+  if (['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout','frog','riverOtter','goldenTurtle','giantSalamander'].includes(species)) return phase !== '밤'
+  if (['butterfly','wildflower','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','pearlButterfly'].includes(species)) return state.season === '봄' || state.season === '여름'
   if (species === 'lotus') return state.season === '봄' || state.season === '여름'
   return true
 }

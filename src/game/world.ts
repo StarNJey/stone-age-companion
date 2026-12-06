@@ -188,8 +188,6 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const desertDistance = Math.pow((x - MAP_W * 0.16) / 25, 2) + Math.pow((y - MAP_H * 0.53) / 23, 2)
   const desertEdge = (smoothNoise(seed, x, y, 131, 7) - 0.5) * 0.34
   if (desertDistance < 1 + desertEdge) return 'desert'
-  const localX = x - MAP_HOME_OFFSET_X
-  const localY = y - MAP_HOME_OFFSET_Y
   const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
   if (!clearing && hillNoise > 0.90) return 'hill'

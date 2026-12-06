@@ -357,7 +357,7 @@ for (const seed of [123, 12345, 31415, 2026, 55555]) {
       }
     }
   }
-  assert(transitions / comparisons < 0.4, `seed ${seed}: 지형은 한 칸씩 흩어지지 않고 연결된 영역을 형성`)
+  assert(transitions / comparisons < 0.32, `seed ${seed}: 지형은 한 칸씩 흩어지지 않고 연결된 영역을 형성`)
   assert((counts.get('forest') ?? 0) > 45, `seed ${seed}: 숲 지역이 충분히 생성`)
   assert((counts.get('hill') ?? 0) > 60, `seed ${seed}: 언덕 지역이 충분히 생성`)
   assert((counts.get('meadow') ?? 0) > 10, `seed ${seed}: 초지 지역이 생성`)

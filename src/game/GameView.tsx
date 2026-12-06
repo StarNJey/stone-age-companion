@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden,
-  type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
 } from './world'
 import './game.css'
 
@@ -206,6 +206,8 @@ type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number }
 type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean }
+type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 'aru' | 'ara'; alreadyVisited: boolean }
+type PendingBuildingVisit = { buildingId: string; characterId: 'aru' | 'ara'; expiresAt: number }
 type WorldRenderIndex = {
   nodes: GameState['nodes']; occupiedSignature: string
   occupiedTiles: Set<string>; occupiedTreeTiles: Set<string>; nodesByChunk: Map<string, GameState['nodes']>
@@ -322,29 +324,129 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   ctx.restore()
 }
 
+function findNatureAnchor(seed: number, preferred: Point, terrains: ReturnType<typeof terrainAt>[], radius: number, salt: number): Point | null {
+  let best: { point: Point; score: number } | null = null
+  for (let y = Math.max(2, Math.floor(preferred.y - radius)); y <= Math.min(MAP_H - 3, Math.ceil(preferred.y + radius)); y += 1) {
+    for (let x = Math.max(2, Math.floor(preferred.x - radius)); x <= Math.min(MAP_W - 3, Math.ceil(preferred.x + radius)); x += 1) {
+      if (!terrains.includes(terrainAt(x, y, seed))) continue
+      const distance = Math.hypot(x - preferred.x, y - preferred.y)
+      if (distance > radius) continue
+      const score = distance + seeded(seed, x, y, salt) * 1.35
+      if (!best || score < best.score) best = { point: { x, y }, score }
+    }
+  }
+  return best?.point ?? null
+}
+
 function createNatureMarkers(seed: number): NatureMarker[] {
   const markers: NatureMarker[] = []
   const occupied = new Set<string>()
-  const centerX = MAP_HOME_OFFSET_X + 8
-  const centerY = MAP_HOME_OFFSET_Y + 11
-  for (let index = 0; index < NATURE_GUIDE.length; index += 1) {
-    const entry = NATURE_GUIDE[index]
-    let chosen: Point | null = null
-    for (let attempt = 0; attempt < 180 && !chosen; attempt += 1) {
-      const ring = 4 + Math.floor(index / 4) * 2.4 + attempt * .12
-      const angle = index * 2.399963 + seeded(seed, index + attempt * 7, 31, 9801) * .8
-      const radius = ring + seeded(seed, index * 5 + attempt, 43, 9802) * 1.5
-      const x = Math.max(2, Math.min(MAP_W - 3, Math.round(centerX + Math.cos(angle) * radius)))
-      const y = Math.max(2, Math.min(MAP_H - 3, Math.round(centerY + Math.sin(angle) * radius)))
-      const terrain = terrainAt(x, y, seed)
+  const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
+  const riverX = Math.round(MAP_W * .577 + Math.sin(home.y * .038) * 22 + Math.sin(home.y * .017) * 13)
+  const meadows = [
+    findNatureAnchor(seed, { x: home.x + 27, y: home.y + 1 }, ['meadow', 'grass'], 34, 9811),
+    findNatureAnchor(seed, { x: MAP_W * .22, y: MAP_H * .28 }, ['meadow', 'grass'], 42, 9812),
+    findNatureAnchor(seed, { x: MAP_W * .78, y: MAP_H * .68 }, ['meadow', 'grass'], 42, 9813),
+  ].filter((point): point is Point => Boolean(point))
+  const groves = [
+    findNatureAnchor(seed, { x: home.x - 29, y: home.y - 24 }, ['forest'], 34, 9821),
+    findNatureAnchor(seed, { x: MAP_W * .73, y: MAP_H * .24 }, ['forest'], 42, 9822),
+    findNatureAnchor(seed, { x: MAP_W * .28, y: MAP_H * .78 }, ['forest'], 42, 9823),
+  ].filter((point): point is Point => Boolean(point))
+  const riverbanks = [
+    findNatureAnchor(seed, { x: riverX + 10, y: home.y + 12 }, ['shore'], 24, 9831),
+    findNatureAnchor(seed, { x: riverX - 10, y: MAP_H * .72 }, ['shore'], 40, 9832),
+  ].filter((point): point is Point => Boolean(point))
+  const spiral: Point[] = [
+    { x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 },
+    { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 },
+    { x: -1, y: -2 }, { x: 1, y: -2 }, { x: -1, y: 2 }, { x: 1, y: 2 },
+    { x: -3, y: 0 }, { x: 3, y: 0 }, { x: 0, y: -3 }, { x: 0, y: 3 },
+    { x: -3, y: -2 }, { x: 3, y: -2 }, { x: -3, y: 2 }, { x: 3, y: 2 },
+  ]
+  const addPatch = (species: NatureSpecies, anchor: Point | undefined, count: number, allowed: ReturnType<typeof terrainAt>[], salt: number) => {
+    if (!anchor) return
+    const start = Math.floor(seeded(seed, salt, count, 9841) * spiral.length)
+    for (let i = 0; i < count; i += 1) {
+      let chosen: Point | null = null
+      for (let attempt = 0; attempt < spiral.length; attempt += 1) {
+        const offset = spiral[(start + i * 3 + attempt) % spiral.length]
+        const jitterX = Math.round((seeded(seed, i, salt + attempt, 9842) - .5) * .7)
+        const jitterY = Math.round((seeded(seed, salt + attempt, i, 9843) - .5) * .7)
+        const x = anchor.x + offset.x + jitterX
+        const y = anchor.y + offset.y + jitterY
+        const key = `${x},${y}`
+        if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key)) continue
+        if (!allowed.includes(terrainAt(x, y, seed))) continue
+        chosen = { x, y }
+        occupied.add(key)
+        break
+      }
+      if (chosen) markers.push({ species, ...chosen })
+    }
+  }
+  const meadow = (index: number) => meadows[index % Math.max(1, meadows.length)]
+  const grove = (index: number) => groves[index % Math.max(1, groves.length)]
+  const bank = (index: number) => riverbanks[index % Math.max(1, riverbanks.length)]
+
+  // Each habitat is a recognizable little scene: flowers share a sunny clearing,
+  // beetles stay near old trees, and water birds and insectivorous plants gather
+  // along the reed-lined banks. No species is sprinkled uniformly across the map.
+  addPatch('wildflower', meadow(0), 5, ['meadow', 'grass'], 9851)
+  addPatch('sunflower', meadow(1), 4, ['meadow', 'grass'], 9852)
+  addPatch('dandelion', meadow(0), 5, ['meadow', 'grass'], 9853)
+  addPatch('rose', meadow(2), 3, ['meadow', 'grass'], 9854)
+  addPatch('forsythia', grove(0), 4, ['forest', 'meadow'], 9855)
+  addPatch('herb', meadow(1), 5, ['meadow', 'grass'], 9856)
+  addPatch('venusFlytrap', bank(0), 3, ['shore', 'grass'], 9857)
+  addPatch('sundew', bank(1), 4, ['shore', 'grass'], 9858)
+  addPatch('butterfly', meadow(0), 2, ['meadow', 'grass'], 9859)
+  addPatch('honeybee', meadow(1), 2, ['meadow', 'grass'], 9860)
+  addPatch('ladybug', meadow(2), 2, ['meadow', 'grass', 'forest'], 9861)
+  addPatch('grasshopper', meadow(0), 2, ['meadow', 'grass'], 9862)
+  addPatch('stagBeetle', grove(0), 1, ['forest'], 9863)
+  addPatch('rhinocerosBeetle', grove(1), 1, ['forest'], 9864)
+  addPatch('sparrow', meadow(0), 2, ['meadow', 'forest'], 9865)
+  addPatch('magpie', grove(1), 1, ['forest', 'meadow'], 9866)
+  addPatch('bird', meadow(1), 1, ['meadow', 'forest'], 9867)
+  addPatch('duck', bank(0), 1, ['shore'], 9868)
+  addPatch('kingfisher', bank(1), 1, ['shore'], 9869)
+  return markers
+}
+
+function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildings: GameState['buildings']): Point[] {
+  const points: Point[] = []
+  const occupied = new Set([
+    ...nodes.map((node) => `${node.x},${node.y}`),
+    ...buildings.map((building) => `${building.x},${building.y}`),
+  ])
+  const centers = [
+    { x: MAP_HOME_OFFSET_X - 28, y: MAP_HOME_OFFSET_Y - 23 },
+    { x: MAP_HOME_OFFSET_X + 34, y: MAP_HOME_OFFSET_Y - 24 },
+    { x: MAP_HOME_OFFSET_X - 41, y: MAP_HOME_OFFSET_Y + 25 },
+    { x: MAP_HOME_OFFSET_X + 43, y: MAP_HOME_OFFSET_Y + 29 },
+    { x: MAP_W * .18, y: MAP_H * .22 }, { x: MAP_W * .75, y: MAP_H * .23 },
+    { x: MAP_W * .22, y: MAP_H * .76 }, { x: MAP_W * .78, y: MAP_H * .76 },
+    { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
+  ]
+  const offsets: Point[] = [
+    { x: 0, y: 0 }, { x: -2, y: 0 }, { x: 2, y: 0 }, { x: -1, y: -2 },
+    { x: 1, y: -2 }, { x: -3, y: 2 }, { x: 3, y: 2 }, { x: 0, y: 3 }, { x: -4, y: -1 },
+  ]
+  centers.forEach((preferred, groveIndex) => {
+    const anchor = findNatureAnchor(seed, preferred, ['forest'], 28, 9870 + groveIndex)
+    if (!anchor) return
+    for (const offset of offsets) {
+      const x = anchor.x + offset.x
+      const y = anchor.y + offset.y
       const key = `${x},${y}`
-      if (occupied.has(key) || terrain === 'water' || terrain === 'hill') continue
-      chosen = { x, y }
+      if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key) || terrainAt(x, y, seed) !== 'forest') continue
+      if (seeded(seed, x, y, 9880) < .11) continue
+      points.push({ x, y })
       occupied.add(key)
     }
-    if (chosen) markers.push({ species: entry.species, ...chosen })
-  }
-  return markers
+  })
+  return points
 }
 
 function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): string {

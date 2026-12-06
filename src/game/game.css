@@ -1201,3 +1201,132 @@
   .nature-encounter-copy > small { font-size: 9px; }
   .nature-encounter-done { min-height: 34px; }
 }
+
+
+/* Opaque world overview and touch-friendly RPG controls. */
+.game-minimap {
+  position: absolute;
+  z-index: 8;
+  left: 12px;
+  bottom: 12px;
+  display: block;
+  width: 144px;
+  height: 108px;
+  padding: 0;
+  border: 1px solid rgba(242, 229, 191, .72);
+  border-radius: 13px;
+  background: rgba(23, 34, 27, .98);
+  box-shadow: 0 6px 20px rgba(12, 20, 16, .40);
+  opacity: 1;
+  cursor: crosshair;
+  touch-action: none;
+  pointer-events: auto;
+}
+.mobile-joystick {
+  display: none;
+  position: absolute;
+  z-index: 8;
+  left: 14px;
+  bottom: 116px;
+  width: 92px;
+  height: 92px;
+  border: 1px solid rgba(247, 237, 210, .42);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(237, 226, 195, .18), rgba(26, 41, 31, .54));
+  box-shadow: 0 5px 18px rgba(13, 23, 17, .25), inset 0 1px rgba(255,255,255,.2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+.joystick-ring {
+  position: absolute;
+  inset: 12px;
+  border: 1px dashed rgba(242, 229, 195, .32);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.joystick-thumb {
+  position: absolute;
+  left: 25px;
+  top: 25px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 250, 225, .72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 27%, rgba(255,255,245,.96), rgba(205,192,157,.88) 50%, rgba(102,119,84,.95) 100%);
+  box-shadow: 0 3px 9px rgba(12, 20, 15, .42), inset 0 1px 2px rgba(255,255,255,.6);
+  pointer-events: none;
+}
+.kid-material-stock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0;
+}
+.kid-material-stock span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 1px solid #e0e6d0;
+  border-radius: 10px;
+  color: #697654;
+  background: #f4f5e6;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.kid-material-stock b { color: #3e4e36; font-size: 11px; }
+.kid-decor-grid button small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #8b9479;
+  font-size: 8px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kid-gather-hint {
+  margin: 8px 2px 0;
+  color: #7d8a6c;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.building-encounter-art {
+  background: radial-gradient(circle at 50% 34%, #fff3d1 0 24%, transparent 25%), linear-gradient(145deg, #e2d8bd, #b5c69f);
+}
+.building-encounter-icon {
+  position: relative;
+  z-index: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 70px;
+  line-height: 1;
+  filter: drop-shadow(0 7px 4px rgba(53, 68, 44, .22));
+  animation: nature-discovery-pop 420ms cubic-bezier(.2,.8,.2,1) both;
+}
+.building-encounter-card .nature-encounter-art { background: linear-gradient(145deg, #e8e2ca, #bdcba8); }
+
+@media (max-width: 760px) {
+  .game-minimap {
+    left: 9px;
+    bottom: 8px;
+    width: 126px;
+    height: 94px;
+    border-radius: 11px;
+  }
+  .mobile-joystick {
+    display: block;
+    left: 11px;
+    bottom: 112px;
+    width: 88px;
+    height: 88px;
+  }
+  .joystick-thumb { left: 23px; top: 23px; width: 40px; height: 40px; }
+  .kid-material-stock span { gap: 2px; padding: 5px 2px; font-size: 9px; }
+  .kid-material-stock b { font-size: 10px; }
+  .kid-decor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kid-decor-grid button { min-height: 76px; padding: 6px 3px; }
+  .kid-decor-grid button small { font-size: 7px; }
+}

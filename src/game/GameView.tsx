@@ -387,17 +387,14 @@ export default function GameView() {
       : loaded
   })
   const [paused, setPaused] = useState(false)
-  const [speed, setSpeed] = useState<0.5 | 1 | 2>(1)
-  const [buildMode, setBuildMode] = useState<BuildingKind | null>(null)
   const [kidTab, setKidTab] = useState<'friends' | 'decorate' | 'discover'>('friends')
   const [kidPanelOpen, setKidPanelOpen] = useState(false)
   const [showParentPanel, setShowParentPanel] = useState(false)
   const [mapOverview, setMapOverview] = useState(false)
   const [cameraZoom, setCameraZoom] = useState(1)
-  const [selectedNode, setSelectedNode] = useState<string | null>(null)
   const [toast, setToast] = useState('가고 싶은 곳을 눌러 이동해요.')
   const [saveState, setSaveState] = useState<'saved' | 'error'>('saved')
-  const [hasBackup, setHasBackup] = useState(() => { try { return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`${SAVE_KEY}:backup`)) } catch { return false } })
+  const [natureEncounter, setNatureEncounter] = useState<NatureEncounter | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const layoutRef = useRef<Layout>(emptyLayout)
   const stateRef = useRef(game)
@@ -409,6 +406,7 @@ export default function GameView() {
   const pinchStartRef = useRef({ distance: 0, zoom: 1 })
   const suppressCanvasTapUntilRef = useRef(0)
   const pendingAnimalObservationRef = useRef<PendingNatureObservation | null>(null)
+  const worldRenderIndexRef = useRef<WorldRenderIndex | null>(null)
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
   const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
   const animationTimeRef = useRef(0)
@@ -432,7 +430,16 @@ export default function GameView() {
     lastSkySaveAtRef.current = saved.activeMs
     lastActiveFrameRef.current = null
   }, [game.seed])
-  useEffect(() => { stateRef.current = game; setSaveState(saveGame(game) ? 'saved' : 'error') }, [game])
+  useEffect(() => {
+    stateRef.current = game
+    const timer = window.setTimeout(() => setSaveState(saveGame(game) ? 'saved' : 'error'), 700)
+    return () => window.clearTimeout(timer)
+  }, [game])
+  useEffect(() => {
+    const saveLatest = () => { saveGame(stateRef.current) }
+    window.addEventListener('pagehide', saveLatest)
+    return () => window.removeEventListener('pagehide', saveLatest)
+  }, [])
   useEffect(() => { cameraZoomRef.current = cameraZoom }, [cameraZoom])
   useEffect(() => {
     if (showParentPanel || game.calmScene !== false) return
@@ -479,13 +486,12 @@ export default function GameView() {
     // Opening a menu, journal, or overview pauses the simulation: children can
     // explore the controls without the world advancing while they decide.
     if (paused || kidPanelOpen || mapOverview || showParentPanel) return
-    const interval = speed === 0.5 ? 2400 : speed === 1 ? 1750 : 1100
     const timer = window.setInterval(() => {
-      // A cozy world waits while the child is away; no days or seasons pass in the background.
-      if (document.visibilityState === 'visible') setGame((current) => tickGame(current, speed === 2 ? 2 : 1))
-    }, interval)
+      // The play view uses one calm simulation speed; parents no longer need a speed control.
+      if (document.visibilityState === 'visible') setGame((current) => tickGame(current, 1))
+    }, 1750)
     return () => window.clearInterval(timer)
-  }, [paused, speed, kidPanelOpen, mapOverview, showParentPanel])
+  }, [paused, kidPanelOpen, mapOverview, showParentPanel])
 
   useEffect(() => {
     if (!game.calmScene || paused || kidPanelOpen || mapOverview || showParentPanel) return
@@ -500,27 +506,10 @@ export default function GameView() {
   const gameWeather: Weather = getWeatherForDay(game.seed, game.day)
   const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
   const isNight = dayPhase === '밤'
-  const ageCheck = canAdvanceEra(game)
-  const settlementTier = getSettlementTier(game)
-  const settlementProgress = getSettlementProgress(game)
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
-  const visibleBuildings = useMemo(() => BUILDINGS.filter((item) => item.unlock === 0 || (item.unlock === 1 && game.era !== '신석기 정착기') || (item.unlock === 2 && game.era === '초기 철기')), [game.era])
-  const selectedTarget = game.nodes.find((node) => node.id === selectedNode)
-  const liveTreeSignature = game.nodes.filter((node) => node.kind === 'tree' && node.amount > 0).map((node) => node.id).join(',')
-  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, liveTreeSignature, game.buildings.length])
-  const relationshipRows = useMemo(() => game.relationships.map((bond) => ({ ...bond, aName: game.units.find((unit) => unit.id === bond.a)?.name ?? '알 수 없음', bName: game.units.find((unit) => unit.id === bond.b)?.name ?? '알 수 없음' })).sort((a, b) => b.affinity - a.affinity).slice(0, 4), [game.relationships, game.units])
-  const householdRows = useMemo(() => game.households.map((household) => {
-    const memberNames = household.memberIds.map((id) => game.units.find((unit) => unit.id === id)?.name ?? '').filter(Boolean)
-    const childNames = household.childIds.map((id) => game.units.find((unit) => unit.id === id)?.name ?? '').filter(Boolean)
-    const home = game.buildings.find((building) => building.id === household.homeBuildingId)
-    const homeNumber = home ? game.buildings.filter((building) => building.kind === 'hut' && building.id <= home.id).length : 0
-    return { ...household, memberNames, childNames, homeLabel: home ? `움집 ${homeNumber || 1}` : '거처 미배정', residents: memberNames.length + childNames.length, productionLabel: `곡물 ${household.production?.grain ?? 0} · 토기 ${household.production?.pottery ?? 0} · 청동 ${household.production?.bronze ?? 0}` }
-  }), [game.households, game.units, game.buildings])
-  const neighborRows = game.neighbors ?? []
-  const hasTradePost = tradePostReady(game)
-  const localSpecialty = getLocalSpecialty(game)
-  const regionalStanding = getRegionalStanding(game)
+  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings])
+  const natureMarkers = useMemo(() => createNatureMarkers(game.seed), [game.seed])
 
   const drawWorld = useCallback(() => {
     const canvas = canvasRef.current
@@ -589,13 +578,37 @@ export default function GameView() {
     }
     // Scenic trees and small natural details are presentation-only: they do not
     // create harvest nodes, block paths, or change the saved game state.
-    const occupiedTiles = new Set([
-      ...current.nodes.map((item) => `${item.x},${item.y}`),
-      ...current.buildings.map((item) => `${item.x},${item.y}`),
-      ...(current.gardens ?? []).map((item) => `${item.x},${item.y}`),
-    ])
-    const occupiedTreeTiles = new Set(current.nodes.filter((item) => item.kind === 'tree' && item.amount > 0).map((item) => `${item.x},${item.y}`))
-    const visibleNodes = current.nodes.filter((item) => item.x >= renderMinX && item.x <= renderMaxX && item.y >= renderMinY && item.y <= renderMaxY).sort((a, b) => a.y - b.y)
+    let renderIndex = worldRenderIndexRef.current
+    if (!renderIndex || renderIndex.nodes !== current.nodes || renderIndex.buildings !== current.buildings || renderIndex.gardens !== current.gardens) {
+      const occupiedTiles = new Set<string>()
+      const occupiedTreeTiles = new Set<string>()
+      const nodesByChunk = new Map<string, GameState['nodes']>()
+      const addOccupied = (x: number, y: number) => occupiedTiles.add(`${x},${y}`)
+      for (const node of current.nodes) {
+        addOccupied(node.x, node.y)
+        if (node.kind === 'tree' && node.amount > 0) occupiedTreeTiles.add(`${node.x},${node.y}`)
+        const chunkKey = `${Math.floor(node.x / 16)},${Math.floor(node.y / 16)}`
+        const bucket = nodesByChunk.get(chunkKey)
+        if (bucket) bucket.push(node)
+        else nodesByChunk.set(chunkKey, [node])
+      }
+      for (const building of current.buildings) addOccupied(building.x, building.y)
+      for (const garden of current.gardens ?? []) addOccupied(garden.x, garden.y)
+      renderIndex = { nodes: current.nodes, buildings: current.buildings, gardens: current.gardens, occupiedTiles, occupiedTreeTiles, nodesByChunk }
+      worldRenderIndexRef.current = renderIndex
+    }
+    const { occupiedTiles, occupiedTreeTiles, nodesByChunk } = renderIndex
+    const visibleNodes: GameState['nodes'] = []
+    for (let chunkY = Math.floor(renderMinY / 16); chunkY <= Math.floor(renderMaxY / 16); chunkY += 1) {
+      for (let chunkX = Math.floor(renderMinX / 16); chunkX <= Math.floor(renderMaxX / 16); chunkX += 1) {
+        const bucket = nodesByChunk.get(`${chunkX},${chunkY}`)
+        if (!bucket) continue
+        for (const node of bucket) {
+          if (node.x >= renderMinX && node.x <= renderMaxX && node.y >= renderMinY && node.y <= renderMaxY) visibleNodes.push(node)
+        }
+      }
+    }
+    visibleNodes.sort((a, b) => a.y - b.y)
     const perchedTreeIds = new Set(ambientAnimals.map((animal) => animal.perchedOnTreeId).filter((id): id is string => Boolean(id)))
     const scenicTreePoints: Point[] = []
 
@@ -934,7 +947,10 @@ export default function GameView() {
         const c = node.kind === 'clay' ? '#a87958' : node.kind === 'copper' ? '#a66a46' : node.kind === 'tin' ? '#a9b3ad' : node.kind === 'iron' ? '#4d5555' : '#90948b'
         ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
         const rockArt = worldArtRef.current.rock
-        if (rockArt?.complete && rockArt.naturalWidth > 0) ctx.drawImage(rockArt, -22, -25, 44, 33)
+        if (rockArt?.complete && rockArt.naturalWidth > 0) {
+          drawRockRightEdge(ctx, seeded(current.seed, node.x, node.y, 8849))
+          ctx.drawImage(rockArt, -22, -25, 44, 33)
+        }
         else {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
           ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-1,-7); ctx.lineTo(3,-4); ctx.closePath(); ctx.fill()
@@ -1007,6 +1023,28 @@ export default function GameView() {
         ctx.beginPath(); ctx.ellipse(0, 4, Math.max(8, width * .28), 4.2, 0, 0, Math.PI * 2); ctx.fill()
         ctx.globalAlpha = .96
         ctx.drawImage(art, -width / 2, -height + 4, width, height)
+        ctx.restore()
+      } })
+    }
+
+    for (const marker of natureMarkers) {
+      if (marker.x < renderMinX || marker.x > renderMaxX || marker.y < renderMinY || marker.y > renderMaxY) continue
+      depthItems.push({ depth: marker.y, order: 1.7, draw: () => {
+        const entry = NATURE_GUIDE.find((item) => item.species === marker.species)
+        if (!entry) return
+        const p = iso(marker.x, marker.y)
+        const isPlant = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew'].includes(marker.species)
+        const size = isPlant ? 21 : 22
+        ctx.save()
+        ctx.translate(p.x, p.y - 8)
+        const perspective = worldPerspective(marker.y)
+        ctx.scale(perspective, perspective)
+        ctx.fillStyle = isPlant ? 'rgba(255,242,207,.76)' : 'rgba(242,247,223,.72)'
+        ctx.beginPath(); ctx.ellipse(0, 0, 13, 10, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.shadowColor = 'rgba(26,34,20,.3)'; ctx.shadowBlur = 3
+        ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillText(entry.icon, 0, 0)
         ctx.restore()
       } })
     }
@@ -1362,7 +1400,7 @@ export default function GameView() {
       const visibleTileCount = visibleColumns * visibleRows
       // When fully zoomed out, fewer animation frames keep the 52,000-tile map
       // comfortable on phones while close-up walking remains smooth.
-      const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 80 : visibleTileCount > 6500 ? 48 : 32
+      const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 120 : visibleTileCount > 6500 ? 72 : 48
       if (now - lastPaint < paintInterval) return
       lastPaint = now
       const latest = stateRef.current

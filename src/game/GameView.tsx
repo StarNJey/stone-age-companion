@@ -920,11 +920,9 @@ export default function GameView() {
   const [paused, setPaused] = useState(false)
   const [kidTab, setKidTab] = useState<'friends' | 'decorate' | 'discover'>('friends')
   const [kidPanelOpen, setKidPanelOpen] = useState(false)
-  const [showParentPanel, setShowParentPanel] = useState(false)
   const [mapOverview, setMapOverview] = useState(false)
   const [cameraZoom, setCameraZoom] = useState(1)
   const [toast, setToast] = useState('가고 싶은 곳을 눌러 이동해요.')
-  const [saveState, setSaveState] = useState<'saved' | 'error'>('saved')
   const [natureEncounter, setNatureEncounter] = useState<NatureEncounter | null>(null)
   const [buildingEncounter, setBuildingEncounter] = useState<BuildingEncounter | null>(null)
   const [stickOffset, setStickOffset] = useState({ x: 0, y: 0 })
@@ -975,7 +973,7 @@ export default function GameView() {
   }, [game.seed])
   useEffect(() => {
     stateRef.current = game
-    const timer = window.setTimeout(() => setSaveState(saveGame(game) ? 'saved' : 'error'), 700)
+    const timer = window.setTimeout(() => { saveGame(game) }, 700)
     return () => window.clearTimeout(timer)
   }, [game])
   useEffect(() => {
@@ -1005,7 +1003,7 @@ export default function GameView() {
     }
   }, [])
   useEffect(() => {
-    if (showParentPanel || game.calmScene !== false) return
+    if (game.calmScene !== false) return
     setGame((prev) => prev.calmScene !== false ? prev : ({
       ...prev,
       calmScene: true,
@@ -1013,7 +1011,7 @@ export default function GameView() {
       companionAutonomy: false,
       units: prev.units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined })),
     }))
-  }, [showParentPanel, game.calmScene])
+  }, [game.calmScene])
   useEffect(() => {
     const aru = new Image(); aru.src = '/characters/aru/expressions/neutral.webp'
     const ara = new Image(); ara.src = '/characters/ara/expressions/neutral.webp'
@@ -1048,21 +1046,21 @@ export default function GameView() {
   useEffect(() => {
     // Opening a menu, journal, or overview pauses the simulation: children can
     // explore the controls without the world advancing while they decide.
-    if (paused || kidPanelOpen || mapOverview || showParentPanel) return
+    if (paused || kidPanelOpen || mapOverview) return
     const timer = window.setInterval(() => {
       // The play view uses one calm simulation speed; parents no longer need a speed control.
       if (document.visibilityState === 'visible') setGame((current) => tickGame(current, 1))
     }, 1750)
     return () => window.clearInterval(timer)
-  }, [paused, kidPanelOpen, mapOverview, showParentPanel])
+  }, [paused, kidPanelOpen, mapOverview])
 
   useEffect(() => {
-    if (!game.calmScene || paused || kidPanelOpen || mapOverview || showParentPanel) return
+    if (!game.calmScene || paused || kidPanelOpen || mapOverview) return
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setGame((current) => advanceCompanionMovement(current))
     }, 360)
     return () => window.clearInterval(timer)
-  }, [game.calmScene, paused, kidPanelOpen, mapOverview, showParentPanel])
+  }, [game.calmScene, paused, kidPanelOpen, mapOverview])
 
   const selectedUnit = game.units.find((unit) => unit.id === game.selectedUnit) ?? game.units[0]
   const dayPhase = getDayPhase(game.tick)
@@ -2009,7 +2007,7 @@ export default function GameView() {
       if (now - lastPaint < paintInterval) return
       lastPaint = now
       const latest = stateRef.current
-      const activePlay = !paused && !kidPanelOpen && !mapOverview && !showParentPanel && !natureEncounter && !buildingEncounter && document.visibilityState === 'visible'
+      const activePlay = !paused && !kidPanelOpen && !mapOverview && !natureEncounter && !buildingEncounter && document.visibilityState === 'visible'
       if (activePlay) {
         const pressed = keysPressedRef.current
         let moveX = (pressed.has('d') || pressed.has('arrowright') ? 1 : 0) - (pressed.has('a') || pressed.has('arrowleft') ? 1 : 0)
@@ -2107,7 +2105,7 @@ export default function GameView() {
     }
     frame = window.requestAnimationFrame(animate)
     return () => { observer.disconnect(); window.cancelAnimationFrame(frame) }
-  }, [drawWorld, paused, kidPanelOpen, mapOverview, showParentPanel, natureEncounter, buildingEncounter])
+  }, [drawWorld, paused, kidPanelOpen, mapOverview, natureEncounter, buildingEncounter])
 
   function drawBuilding(ctx: CanvasRenderingContext2D, building: Building) {
     const current = stateRef.current
@@ -2428,16 +2426,32 @@ export default function GameView() {
   function handleMinimapClick(event: ReactMouseEvent<HTMLCanvasElement>) {
     event.preventDefault()
     event.stopPropagation()
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left - 7) / 130)) * MAP_W
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top - 7) / 94)) * MAP_H
+    const canvas = event.currentTarget
+    const rect = canvas.getBoundingClientRect()
+
+    // The minimap bitmap is always drawn at 144x108 logical pixels, while its
+    // CSS dimensions shrink on phones. Convert the pointer through the actual
+    // content box before translating it into the 130x94 map image rectangle.
+    const logicalX = (event.clientX - rect.left - canvas.clientLeft) * 144 / Math.max(1, canvas.clientWidth)
+    const logicalY = (event.clientY - rect.top - canvas.clientTop) * 108 / Math.max(1, canvas.clientHeight)
+    const mapX = logicalX - 7
+    const mapY = logicalY - 7
+    if (mapX < 0 || mapY < 0 || mapX > 130 || mapY > 94) return
+
+    const x = (mapX / 130) * MAP_W
+    const y = (mapY / 94) * MAP_H
     const width = layoutRef.current.width
     const height = layoutRef.current.height
     const scale = layoutRef.current.scale
-    const focus = stateRef.current.units.find((unit) => unit.id === stateRef.current.selectedUnit) ?? stateRef.current.units[0]
+    const current = stateRef.current
+    const focus = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
     if (!focus || !width || !height || !scale) return
-    const focusIso = iso(focus.x, focus.y)
-    const targetIso = iso(x, y)
+
+    // Match the interpolated position used by the follow camera so a minimap
+    // click always places the selected map location at the camera focus point.
+    const visualFocus = visualUnitsRef.current[focus.id] ?? focus
+    const focusIso = iso(visualFocus.x, visualFocus.y)
+    const targetIso = iso(Math.min(MAP_W - 0.01, x), Math.min(MAP_H - 0.01, y))
     cameraPanRef.current.x = (focusIso.x - targetIso.x) * scale
     cameraPanRef.current.y = (focusIso.y - targetIso.y) * scale
     setMapOverview(false)
@@ -2754,7 +2768,7 @@ export default function GameView() {
             {isNight && <Star size={11} aria-hidden="true" className="sky-star"/>}
           </div>
         </div>
-        <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
+        <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button></div>
       </div>
       {(game.stoneAxeDurability ?? 0) > 0
         ? <div className="stone-axe-status" aria-label={`돌도끼 내구도 ${game.stoneAxeDurability} / ${STONE_AXE_MAX_DURABILITY}`}>
@@ -2826,13 +2840,7 @@ export default function GameView() {
           </article>
         </div>
       })()}
-      {showParentPanel && <aside className="game-sidebar parent-panel-open" aria-label="부모 메뉴">
-        <div className="game-side-heading"><div><span>보호자 안내</span><strong>놀이 기능은 아이 화면에 모아 두었어요</strong></div></div>
-        <p className="parent-menu-copy">친구와 산책하기, 마을 꾸미기, 동식물 관찰은 부모 메뉴가 아닌 아래의 놀이 메뉴에서 그대로 이용할 수 있습니다. 이 화면에는 별도의 관리·전투·교역 기능을 두지 않았습니다.</p>
-        <span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '자동 저장됨' : '저장 공간 확인 필요'}</span>
-        <button type="button" className="parent-menu-return" onClick={() => { setShowParentPanel(false); openKidTab('friends') }}>아이 놀이 메뉴 열기</button>
-      </aside>}
-      {!showParentPanel && <section className="kid-hub" aria-label="어린이 놀이 메뉴">
+      <section className="kid-hub" aria-label="어린이 놀이 메뉴">
         {kidPanelOpen && <div className="kid-panel">
           {kidTab === 'friends' && <>
             <div className="kid-panel-heading"><strong>함께 마을을 둘러볼 친구</strong><span>아루와 아라 중 한 명을 선택해 보세요</span></div>
@@ -2888,7 +2896,7 @@ export default function GameView() {
           <button type="button" className={kidPanelOpen && kidTab === 'discover' ? 'active' : ''} aria-expanded={kidPanelOpen && kidTab === 'discover'} onClick={() => openKidTab('discover')}><span><Compass size={19}/></span><strong>관찰</strong></button>
         </nav>
         {kidPanelOpen && <div className="kid-toast" role="status">{toast}</div>}
-      </section>}
+      </section>
 
     </section>
   )

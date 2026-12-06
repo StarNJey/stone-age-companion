@@ -393,7 +393,7 @@ export default function GameView() {
     const poly = (x: number, y: number) => {
       const p = iso(x, y)
       ctx.beginPath()
-      ctx.rect(p.x - TILE_W / 2 - 1.15, p.y - DEPTH_STEP / 2 - 1.15, TILE_W + 2.3, DEPTH_STEP + 2.3)
+      ctx.rect(p.x - TILE_W / 2 - .25, p.y - DEPTH_STEP / 2 - .25, TILE_W + .5, DEPTH_STEP + .5)
     }
     // Scenic trees and small natural details are presentation-only: they do not
     // create harvest nodes, block paths, or change the saved game state.
@@ -415,11 +415,8 @@ export default function GameView() {
         const p = iso(x, y)
         poly(x, y)
         const baseColor = tileColor(terrain, .75, current.season)
-        const ground = ctx.createLinearGradient(p.x, p.y - DEPTH_STEP / 2, p.x, p.y + DEPTH_STEP / 2)
-        ground.addColorStop(0, terrain === 'water' ? '#91c4c0' : 'rgba(255,255,255,.085)')
-        ground.addColorStop(.16, baseColor)
-        ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
-        ctx.fillStyle = ground; ctx.fill()
+        ctx.fillStyle = baseColor
+        ctx.fill()
         // Keep the ground surface calm and readable; only occasional material
         // details are drawn below, instead of speckles and patches on every tile.
         if (terrain === 'water') {
@@ -454,6 +451,15 @@ export default function GameView() {
         }
       }
     }
+
+    // One continuous lighting wash for the whole floor replaces per-tile gradients,
+    // so adjacent tiles of the same material share the same light and shade.
+    const groundLighting = ctx.createLinearGradient(0, 0, 0, MAP_H * DEPTH_STEP)
+    groundLighting.addColorStop(0, 'rgba(255,255,255,.045)')
+    groundLighting.addColorStop(.52, 'rgba(255,255,255,0)')
+    groundLighting.addColorStop(1, 'rgba(20,31,24,.075)')
+    ctx.fillStyle = groundLighting
+    ctx.fillRect(0, 0, MAP_W * TILE_W, MAP_H * DEPTH_STEP)
 
     // Fill the clearing and forest edges with the existing approved environment art.
     // These details are deterministic for a world seed and remain purely visual.

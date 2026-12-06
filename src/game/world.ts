@@ -2318,6 +2318,11 @@ export function tickGame(state: GameState, speed = 1): GameState {
             next = addLog(next, `${unit.name}이(가) 풀을 뜯는 사슴을 조용히 관찰했습니다. 사슴은 숲으로 돌아갔습니다.`)
             continue
           }
+          if (requiresStoneAxe(target.kind) && (next.stoneAxeDurability ?? 0) <= 0) {
+            unit.targetId = null; unit.order = 'idle'; unit.progress = 0
+            next = addLog(next, `${unit.name}: 돌도끼가 없어 나무·풀·돌을 채집할 수 없습니다.`)
+            continue
+          }
           if (!nodesCloned) {
             next.nodes = next.nodes.map((item) => item.id === target!.id ? { ...item } : item)
             nodesCloned = true

@@ -1635,7 +1635,9 @@ export default function GameView() {
       ctx.fillStyle='rgba(3, 9, 13, .88)'
       ctx.fillRect(0,0,width,height)
       ctx.globalCompositeOperation='destination-out'
-      ctx.globalAlpha=.42
+      // Explored areas stay subdued, but retain enough light for trees, grass,
+      // rocks, and other natural details to remain recognizable.
+      ctx.globalAlpha=.70
       for(const key of current.exploredChunks??[]){
         const [chunkX,chunkY]=key.split(',').map(Number)
         if(!Number.isFinite(chunkX)||!Number.isFinite(chunkY))continue
@@ -1646,9 +1648,11 @@ export default function GameView() {
       if(explorer){
         const visual=visualUnitsRef.current[explorer.id]??explorer
         const cx=offsetX+(visual.x+.5)*TILE_W*scale,cy=offsetY+(visual.y+.5)*DEPTH_STEP*scale
-        const radius=7.7*TILE_W*scale
+        // Give the companion enough light to see the surrounding vegetation,
+        // not just the ground immediately beneath their feet.
+        const radius=10.5*TILE_W*scale
         const vision=ctx.createRadialGradient(cx,cy,28*scale,cx,cy,radius)
-        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.68,'rgba(0,0,0,.96)');vision.addColorStop(1,'rgba(0,0,0,0)')
+        vision.addColorStop(0,'rgba(0,0,0,1)');vision.addColorStop(.80,'rgba(0,0,0,.98)');vision.addColorStop(1,'rgba(0,0,0,0)')
         ctx.fillStyle=vision;ctx.fillRect(0,0,width,height)
       }
       ctx.globalCompositeOperation='source-over'

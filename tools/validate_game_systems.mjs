@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const source = fs.readFileSync(path.join(root, 'src/game/world.ts'), 'utf8')
 const viewSource = fs.readFileSync(path.join(root, 'src/game/GameView.tsx'), 'utf8')
+const cssSource = fs.readFileSync(path.join(root, 'src/game/game.css'), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -452,4 +453,76 @@ for (const species of newNatureSpecies) {
 }
 assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
 console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
+
+// World layout should read as planned habitat scenes rather than uniform random scatter.
+assert(source.includes('grovePreferences') && source.includes('groveOffsets'), '나무는 여러 숲 군락 중심으로 배치')
+assert(source.includes('fiberPreferences') && source.includes('fiberOffsets'), '풀·섬유 자원은 초지별 작은 무리로 배치')
+assert(source.includes('deerPreferences') && source.includes('herdOffsets'), '사슴은 초지 가장자리의 무리로 배치')
+assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('const meadows =') && viewSource.includes('const groves =') && viewSource.includes('const riverbanks ='), '꽃·곤충·새는 초지·숲·강가 서식지에 맞춰 군집 배치')
+assert(viewSource.includes('function createScenicTreePoints') && viewSource.includes('const scenicTreeMarkers'), '장식용 나무도 정해진 숲 군락을 따라 배치')
+assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('const insectSpecies') && viewSource.includes('const plantSpecies'), '곤충·식물의 형태를 그림자와 음영을 넣은 2.5D 도형으로 렌더링')
+
+// Original wildlife art is used at a larger size and with depth/shadows.
+assert(viewSource.includes('animal.species === \'rabbit\' ? 57 : 63') && viewSource.includes('ctx.shadowBlur = 7'), '토끼·다람쥐의 원본 일러스트 크기와 입체 음영 복원')
+assert(viewSource.includes('const deerH = 55') && viewSource.includes('deerArt'), '사슴 원본 일러스트를 큰 크기와 그림자로 렌더링')
+assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.includes('const h = 27 + (i % 2) * 4'), '새와 나비는 작은 단일 평면 아이콘이 아니라 무리와 큰 원본 그림으로 표시')
+
+// Materials and construction must be earned, and the build must take time.
+let economy = world.newGame(8821)
+const hutCost = world.BUILDINGS.find((item) => item.kind === 'hut').cost
+assert(economy.stock.wood < hutCost.wood && economy.stock.fiber < hutCost.fiber, '새 마을 시작 재료만으로는 움집을 즉시 건설할 수 없음')
+assert(!world.canBuild(economy, 'hut'), '초기 재료로 움집 건설 차단')
+const fiberSource = economy.nodes.find((item) => item.kind === 'fiber' && item.amount > 0)
+assert(Boolean(fiberSource), '시작 마을 근처에 채집할 풀·섬유가 생성')
+let fiberHarvest = {
+  ...economy,
+  calmScene: true,
+  selectedUnit: 'aru',
+  units: economy.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, x: fiberSource.x + 1, y: fiberSource.y, path: [], targetId: fiberSource.id, order: 'gather', progress: 0, companionTask: undefined }
+    : unit),
+}
+const fiberBefore = fiberHarvest.stock.fiber
+fiberHarvest = world.tickGame(fiberHarvest, 3)
+assert(fiberHarvest.stock.fiber === fiberBefore + 1, '풀 자원 채집은 섬유 재고를 증가')
+let workInProgress = world.newGame(8822)
+const builderUnit = workInProgress.units.find((unit) => unit.id === 'aru')
+const unfinishedHut = { id: 'test-hut-in-progress', kind: 'hut', x: builderUnit.x + 1, y: builderUnit.y, progress: 0 }
+workInProgress = {
+  ...workInProgress,
+  calmScene: true,
+  buildings: [...workInProgress.buildings, unfinishedHut],
+  units: workInProgress.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, targetId: unfinishedHut.id, order: 'build', progress: 0, path: [], companionTask: undefined }
+    : unit),
+}
+workInProgress = world.tickGame(workInProgress, 2)
+assert(workInProgress.buildings.find((item) => item.id === unfinishedHut.id).progress === 6, '움집은 재료를 확보해도 시뮬레이션 작업 시간이 지나야 완성')
+assert(viewSource.includes('const builderState = game.creativeMode ? { ...game, creativeMode: false } : game'), '오래된 저장의 무료 꾸미기 플래그가 재료 비용을 우회하지 못함')
+assert(viewSource.includes('const gardenState = game.creativeMode ? { ...game, creativeMode: false } : game'), '정원도 실제 재료가 필요')
+assert(viewSource.includes('건설') && viewSource.includes('Math.round(building.progress)') && viewSource.includes('건설 ${Math.round(building.progress)}%'), '공사 중 건물에는 비계와 진행률 표시')
+assert(viewSource.includes('kid-material-stock') && viewSource.includes('materialCostText(definition.cost)'), '꾸미기 메뉴에 현재 자원과 건물별 필요 재료 표시')
+
+// Visiting a completed building creates a unique event once, and repeats remain gentle.
+let visitTest = world.newGame(8823)
+const completedVisitHut = { id: 'visit-hut-test', kind: 'hut', x: world.MAP_HOME_OFFSET_X + 12, y: world.MAP_HOME_OFFSET_Y + 12, progress: 100 }
+visitTest = { ...visitTest, buildings: [...visitTest.buildings, completedVisitHut] }
+const firstVisit = world.recordBuildingVisit(visitTest, completedVisitHut.id)
+assert(firstVisit.visitedBuildings.includes(completedVisitHut.id), '건물 첫 방문을 저장')
+const visitLogCount = firstVisit.log.length
+const secondVisit = world.recordBuildingVisit(firstVisit, completedVisitHut.id)
+assert(secondVisit.visitedBuildings.length === firstVisit.visitedBuildings.length && secondVisit.log.length === visitLogCount, '건물 재방문에서 첫 발견 보상을 중복 실행하지 않음')
+assert(viewSource.includes('building-encounter-backdrop') && viewSource.includes('buildingVisitText'), '완성 건물에 도착하면 장소별 이야기 팝업')
+assert(viewSource.includes('pendingBuildingVisitRef.current') && viewSource.includes('recordBuildingVisit'), '건물로 걸어가 도착했을 때 방문 이벤트가 발생')
+
+// Controls: keyboard on PC, drag/zoom on mouse, joystick and two-finger camera gestures on mobile.
+assert(viewSource.includes("pressed.has('w')") && viewSource.includes("pressed.has('a')") && viewSource.includes("pressed.has('s')") && viewSource.includes("pressed.has('d')"), 'PC WASD 이동')
+assert(viewSource.includes('function handleJoystickPointerDown') && viewSource.includes('joystickRef.current'), '모바일 가상 조이스틱 이동')
+assert(viewSource.includes('pinchStartRef.current = {') && viewSource.includes('centerX') && viewSource.includes('start.panX + centerX - start.centerX'), '모바일 두 손가락 줌과 시야 이동')
+assert(viewSource.includes('cameraDragRef.current') && viewSource.includes('cameraPanRef.current.x += dx'), 'PC 마우스 드래그로 시야 이동')
+assert(viewSource.includes('function handleCanvasWheel') && viewSource.includes('function handleMinimapClick'), 'PC 휠 확대·축소와 미니맵 시야 전환')
+assert(viewSource.includes('className="game-minimap"') && viewSource.includes('className="mobile-joystick"'), '전체 맵 미니맵과 모바일 조이스틱 UI 존재')
+assert(cssSource.includes('.game-minimap') && cssSource.includes('background: rgba(23, 34, 27, .98)') && cssSource.includes('.mobile-joystick'), '미니맵 불투명 배경과 조이스틱 스타일 지정')
+
+console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

@@ -2,7 +2,7 @@
 .game-mode-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid rgba(232,202,160,.35); border-radius: 11px; background: rgba(33,39,31,.78); color: #efd8b7; font-size: 11px; font-weight: 700; cursor: pointer; backdrop-filter: blur(12px); }
 .game-mode-toggle:hover { background: rgba(112,86,55,.52); border-color: rgba(232,202,160,.65); }
 .game-view { position: absolute; z-index: 1; inset: 77px 0 0; overflow: hidden; color: #f3ead8; background: radial-gradient(ellipse at 32% 38%, #466151 0%, #253c37 60%, #172824 100%); }
-.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: manipulation; }
+.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 .game-topline { position: absolute; top: 14px; left: 20px; right: 310px; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; pointer-events: none; }
 .game-title-block { display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 8px rgba(0,0,0,.65); }
 .game-eyebrow { display: inline-flex; align-items: center; gap: 5px; color: #dfc49b; font-size: 9px; letter-spacing: .06em; }
@@ -12,6 +12,9 @@
 .game-controls { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
 .game-controls button { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; color: #f8e7ca; background: rgba(23,34,29,.76); backdrop-filter: blur(8px); cursor: pointer; font-size: 11px; font-weight: 800; }
 .game-controls button:hover { background: rgba(91,106,78,.9); }
+.game-controls button.zoom-control { width: 29px; font-size: 17px; line-height: 1; }
+.game-controls button.zoom-reset { width: 30px; font-size: 9px; letter-spacing: -.04em; }
+.game-controls button:disabled { opacity: .42; cursor: default; }
 .save-indicator { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; color: rgba(230,232,207,.75); font-size: 9px; white-space: nowrap; }
 .save-indicator > span { width: 6px; height: 6px; border-radius: 50%; background: #a8c18c; }
 .save-indicator.error > span { background: #e6a078; }
@@ -78,8 +81,11 @@
   .game-title-block > span:last-child { font-size: 9px; }
   .day-phase-pill { padding: 4px 7px; font-size: 8px !important; }
   .save-indicator { display: none; }
-  .game-controls { gap: 4px; }
-  .game-controls button { width: 29px; height: 29px; }
+  .game-controls { gap: 3px; }
+  .game-controls button { width: 27px; height: 28px; }
+  .game-controls button.zoom-control { width: 25px; font-size: 15px; }
+  .game-controls button.zoom-reset { width: 27px; font-size: 8px; }
+  .game-controls button.grownup-toggle { padding: 0 7px; font-size: 9px; white-space: nowrap; }
   .resource-bar { top: 69px; left: 8px; right: 8px; max-width: none; gap: 4px; }
   .resource-chip { min-width: 54px; grid-template-columns: 13px auto; grid-template-rows: 10px 13px; padding: 4px 6px; column-gap: 3px; }
   .resource-chip > span { font-size: 12px; }

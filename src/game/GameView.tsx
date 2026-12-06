@@ -643,14 +643,29 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.strokeStyle='rgba(199,229,207,.72)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-1,13,3.8,-.08,0,Math.PI*2);ctx.stroke()
     ctx.fillStyle='#7f9a58';ctx.beginPath();ctx.ellipse(-11,-4,5,2.2,-.4,0,Math.PI*2);ctx.ellipse(9,2,4,2,.3,0,Math.PI*2);ctx.fill()
     for(const [x,y] of [[-13,-6],[12,-5]] as number[][]){ctx.strokeStyle='#70563b';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x+1,y-13);ctx.stroke();ctx.strokeStyle='#668d4e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x-9,y-15,x-8,y-20);ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x+8,y-17,x+11,y-19);ctx.stroke()}
-  } else if (species === 'fish' || species === 'frog' || species === 'scorpion' || species === 'desertFox') {
+  } else if (fishSpecies.includes(species) || species === 'frog' || species === 'scorpion' || species === 'desertFox') {
     const walk=Math.sin(time/(species==='desertFox'?560:780)+marker.x)*1.3
-    if(species==='fish'){
-      ctx.fillStyle='rgba(20,71,79,.18)';ctx.beginPath();ctx.ellipse(0,2,9,3,0,0,Math.PI*2);ctx.fill()
-      const body=ctx.createLinearGradient(-8,-4,8,4);body.addColorStop(0,'#b9e2d7');body.addColorStop(.6,'#4e9fa8');body.addColorStop(1,'#286d7b')
-      ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(walk*.45,-12,8,4.2,0,0,Math.PI*2);ctx.fill()
-      ctx.fillStyle='#80c4bd';ctx.beginPath();ctx.moveTo(-6-walk*.45,-12);ctx.lineTo(-12-walk*.45,-17);ctx.lineTo(-12-walk*.45,-7);ctx.closePath();ctx.fill()
-      ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.arc(4+walk*.45,-13,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d3c';ctx.beginPath();ctx.arc(4.4+walk*.45,-13,.7,0,Math.PI*2);ctx.fill()
+    if(fishSpecies.includes(species)){
+      const fishPalette: Record<string,[string,string,string]> = {
+        fish:['#b9e2d7','#4e9fa8','#286d7b'], trout:['#d9c8a4','#688b78','#3d5e57'], carp:['#f3d29a','#c17d52','#784f48'],
+        catfish:['#b5b6a9','#77877d','#485c5a'], eel:['#c7c7a0','#6e816b','#394d47'], minnow:['#d6e1cf','#91b3a3','#557b79'],
+        loach:['#d4bc8e','#9a805d','#685743'], salmon:['#eec7ae','#df8b75','#8b5c60'], goldenCarp:['#fff0aa','#e7a83d','#a45b29'], rainbowTrout:['#d8e5d8','#7ba7a3','#426f80'],
+      }
+      const [light,mid,dark]=fishPalette[species]??fishPalette.fish
+      const swim=walk*(species==='eel'?1.5:.55)
+      const long=species==='eel'||species==='loach'?12:species==='minnow'?6:9
+      ctx.fillStyle='rgba(20,71,79,.18)';ctx.beginPath();ctx.ellipse(0,2,long+2,3,0,0,Math.PI*2);ctx.fill()
+      const body=ctx.createLinearGradient(-long,-17,long,-7);body.addColorStop(0,light);body.addColorStop(.56,mid);body.addColorStop(1,dark)
+      ctx.fillStyle=body;ctx.beginPath()
+      if(species==='eel'||species==='loach'){ctx.moveTo(-long,-12);ctx.quadraticCurveTo(-4,-20+swim,4,-12);ctx.quadraticCurveTo(long,-5,long+2,-12);ctx.quadraticCurveTo(5,-17,-long,-12);ctx.closePath()}
+      else ctx.ellipse(swim*.45,-12,long,4.2,0,0,Math.PI*2)
+      ctx.fill()
+      ctx.fillStyle=mid;ctx.beginPath();ctx.moveTo(-long+2-swim*.3,-12);ctx.lineTo(-long-5-swim*.3,-18);ctx.lineTo(-long-5-swim*.3,-6);ctx.closePath();ctx.fill()
+      ctx.beginPath();ctx.moveTo(-2,-15);ctx.lineTo(1,-20);ctx.lineTo(4,-15);ctx.closePath();ctx.fill()
+      ctx.fillStyle=light;ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d3c';ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,.7,0,Math.PI*2);ctx.fill()
+      if(['carp','goldenCarp','rainbowTrout','trout','salmon'].includes(species)){ctx.fillStyle=species==='rainbowTrout'?'#e88c83':species==='goldenCarp'?'#f8e19b':'rgba(255,228,185,.8)';for(let scale=0;scale<5;scale++){ctx.beginPath();ctx.arc(-4+scale*2.2,-13+(scale%2),.65,0,Math.PI*2);ctx.fill()}}
+      if(species==='catfish'){ctx.strokeStyle='#8c9885';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(long*.6,-11);ctx.quadraticCurveTo(long+5,-8,long+6,-4);ctx.moveTo(long*.6,-13);ctx.quadraticCurveTo(long+5,-15,long+7,-17);ctx.stroke()}
+      if(species==='goldenCarp'){ctx.shadowColor='#ffd36a';ctx.shadowBlur=8;ctx.strokeStyle='rgba(255,231,156,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-12,long+1,5,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0}
     } else if(species==='frog'){
       const hop=Math.max(0,Math.sin(time/1500+marker.x))*2.4
       ctx.fillStyle='#4f8d58';ctx.beginPath();ctx.ellipse(0,-10-hop,8,5.6,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(-5,-15-hop,3,0,Math.PI*2);ctx.arc(5,-15-hop,3,0,Math.PI*2);ctx.fill()

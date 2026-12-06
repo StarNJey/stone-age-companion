@@ -1141,7 +1141,7 @@ export default function GameView() {
       for (let i = 0; i < 46; i += 1) {
         const sx = seeded(current.seed, i, 2, 511) * width
         const sy = 12 + seeded(current.seed, i, 5, 512) * Math.min(95, height * .24)
-        ctx.fillStyle = `rgba(244,235,206,${.18 + seeded(current.seed, i, 8, 513) * .3})`
+        ctx.fillStyle = `rgba(244,235,206,${.16 + seeded(current.seed, i, 8, 513) * .27 + Math.sin(animationTimeRef.current / 850 + i * 1.7) * .055})`
         ctx.beginPath(); ctx.arc(sx, sy, .65 + seeded(current.seed, i, 11, 514) * .7, 0, Math.PI * 2); ctx.fill()
       }
       const meteorStart = meteorStartAtRef.current
@@ -1574,7 +1574,9 @@ export default function GameView() {
   }
 
   function adjustCameraZoom(delta: number) {
-    const nextZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(1.48, Math.round((cameraZoomRef.current + delta) * 100) / 100))
+    // Use a proportional step so zoom remains controllable even at the new very-low minimum.
+    const factor = delta < 0 ? .84 : 1.19
+    const nextZoom = Math.max(MIN_CAMERA_ZOOM, Math.min(1.48, Math.round(cameraZoomRef.current * factor * 1000) / 1000))
     cameraZoomRef.current = nextZoom
     setCameraZoom(nextZoom)
   }

@@ -600,12 +600,14 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.strokeStyle = '#64503c'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-2,-16); ctx.quadraticCurveTo(-5,-22,-7,-21); ctx.moveTo(2,-16); ctx.quadraticCurveTo(5,-22,7,-21); ctx.stroke()
     ctx.strokeStyle = 'rgba(255,244,207,.62)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.arc(-2,-14,3,3.5,5.3); ctx.stroke()
   } else if (plantSpecies.includes(species)) {
-    const stalk = ctx.createLinearGradient(-2, -5, 2, 3)
-    stalk.addColorStop(0, '#9fb36d'); stalk.addColorStop(1, '#486d40')
-    ctx.strokeStyle = stalk; ctx.lineWidth = species === 'sunflower' || species === 'forsythia' ? 2.2 : 1.6
-    ctx.beginPath(); ctx.moveTo(0, 4); ctx.quadraticCurveTo(-2, -10, sway, -20); ctx.stroke()
-    ctx.fillStyle = '#719b55'
-    ctx.beginPath(); ctx.ellipse(-5, -7, 5, 2.4, -.45, 0, Math.PI * 2); ctx.ellipse(5, -11, 5.5, 2.5, .45, 0, Math.PI * 2); ctx.fill()
+    if (species !== 'cactus' && species !== 'lotus') {
+      const stalk = ctx.createLinearGradient(-2, -5, 2, 3)
+      stalk.addColorStop(0, '#9fb36d'); stalk.addColorStop(1, '#486d40')
+      ctx.strokeStyle = stalk; ctx.lineWidth = species === 'sunflower' || species === 'forsythia' ? 2.2 : 1.6
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.quadraticCurveTo(-2, -10, sway, -20); ctx.stroke()
+      ctx.fillStyle = '#719b55'
+      ctx.beginPath(); ctx.ellipse(-5, -7, 5, 2.4, -.45, 0, Math.PI * 2); ctx.ellipse(5, -11, 5.5, 2.5, .45, 0, Math.PI * 2); ctx.fill()
+    }
     if (species === 'cactus') {
       const cactus=ctx.createLinearGradient(-5,-10,7,0);cactus.addColorStop(0,'#9fc17c');cactus.addColorStop(.48,'#56834b');cactus.addColorStop(1,'#315d3c')
       ctx.fillStyle=cactus;ctx.beginPath();ctx.roundRect(-5,-26,10,30,5);ctx.roundRect(-12,-19,7,15,3);ctx.roundRect(5,-22,7,17,3);ctx.fill()
@@ -1493,6 +1495,7 @@ export default function GameView() {
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -124, treeWidth, crownHeight)
+             drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
             ctx.restore()
           }
         }
@@ -1517,6 +1520,7 @@ export default function GameView() {
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -106, treeWidth, crownHeight)
+             drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
             ctx.restore()
           }
         }
@@ -1572,7 +1576,7 @@ export default function GameView() {
 
     // Soft full-scene lighting follows the settlement's daily rhythm.
     const phase = getDayPhase(current.tick)
-    const tint = phase === '밤' ? 'rgba(35,49,72,.25)' : phase === '저녁' ? 'rgba(218,151,94,.10)' : phase === '새벽' ? 'rgba(143,176,184,.10)' : phase === '아침' ? 'rgba(240,196,126,.055)' : 'rgba(255,231,176,.015)'
+    const tint = phase === '밤' ? 'rgba(22,34,57,.34)' : phase === '저녁' ? 'rgba(218,151,94,.10)' : phase === '새벽' ? 'rgba(143,176,184,.10)' : phase === '아침' ? 'rgba(240,196,126,.055)' : 'rgba(255,231,176,.015)'
     ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height)
     const weather = getWeatherForDay(current.seed, current.day)
     const reduceSkyMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -1625,7 +1629,7 @@ export default function GameView() {
         ctx.fill()
         ctx.restore()
       }
-      if (weather === 'rainy' && !reduceSkyMotion) {
+      if (weather === 'rainy') {
         const rainTime = animationTimeRef.current
         ctx.strokeStyle = phase === '밤' ? 'rgba(196,219,237,.70)' : 'rgba(226,246,243,.78)'
         ctx.lineWidth = 1.15
@@ -1633,7 +1637,7 @@ export default function GameView() {
         for (let drop = 0; drop < 142; drop += 1) {
           const seedX = seeded(current.seed, drop, 31, 7811) * width
           const seedY = seeded(current.seed, drop, 37, 7812) * height
-          const speed = 180 + seeded(current.seed, drop, 41, 7813) * 190
+          const speed = reduceSkyMotion ? 55 : 180 + seeded(current.seed, drop, 41, 7813) * 190
           const y = (seedY + rainTime / 1000 * speed) % (height + 36) - 18
           const x = (seedX - rainTime / 1000 * 24 + width) % width
           const length = 9 + seeded(current.seed, drop, 43, 7814) * 8

@@ -548,32 +548,95 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const p = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
-  const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher']
-  const insectSpecies: NatureSpecies[] = ['butterfly', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle']
+  const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher', 'heron', 'egret', 'crane', 'owl', 'woodpecker', 'pheasant', 'swallow', 'blackSwan', 'crimsonPheasant', 'snowyOwl']
+  const fishSpecies: NatureSpecies[] = ['fish', 'trout', 'carp', 'catfish', 'eel', 'minnow', 'loach', 'salmon', 'goldenCarp', 'rainbowTrout']
+  const butterflySpecies: NatureSpecies[] = ['butterfly', 'swallowtail', 'monarch', 'blueMorpho', 'redAdmiral', 'peacockButterfly', 'whiteButterfly', 'moonMoth', 'pearlButterfly']
+  const insectSpecies: NatureSpecies[] = ['grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'dragonfly', 'prayingMantis', 'cicada', 'tigerBeetle', 'cricket', 'jewelBeetle', 'giantDragonfly']
+  const mammalSpecies: NatureSpecies[] = ['whiteStag', 'riverOtter', 'silverFox', 'mountainCat']
   ctx.save()
   ctx.globalAlpha = season === '겨울' && plantSpecies.includes(species) ? .72 : 1
   ctx.translate(p.x, p.y - 6)
   const perspective = worldPerspective(marker.y)
   ctx.scale(perspective, perspective)
   const sway = Math.sin(time / 1750 + marker.x * .8 + marker.y) * .7
+  if (marker.rare) {
+    const glow = ctx.createRadialGradient(0, -13, 1, 0, -13, 29)
+    glow.addColorStop(0, 'rgba(255,231,157,.34)'); glow.addColorStop(.55, 'rgba(255,216,130,.16)'); glow.addColorStop(1, 'rgba(255,216,130,0)')
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.ellipse(0, -13, 29, 25, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = 'rgba(255,231,169,.70)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.ellipse(0, -12, 17, 14, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([])
+  }
   ctx.fillStyle = 'rgba(22,32,22,.24)'
   ctx.beginPath(); ctx.ellipse(0, 5, plantSpecies.includes(species) ? 11 : 13, 4, 0, 0, Math.PI * 2); ctx.fill()
 
   if (birdSpecies.includes(species)) {
     const bird = art.bird
     if (bird?.complete && bird.naturalWidth > 0) {
-      const h = species === 'magpie' ? 34 : species === 'kingfisher' ? 31 : 27
+      const h = ['heron','egret','crane','blackSwan'].includes(species) ? 38 : ['magpie','crimsonPheasant','snowyOwl'].includes(species) ? 34 : species === 'kingfisher' ? 31 : 27
       const w = h * bird.naturalWidth / bird.naturalHeight
       ctx.save()
-      ctx.translate(sway, species === 'kingfisher' ? -4 : -2)
-      ctx.rotate(species === 'magpie' ? -.08 : .04)
-      ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
+      ctx.translate(sway, species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2)
+      ctx.rotate(['magpie','crimsonPheasant'].includes(species) ? -.08 : .04)
+      if (species === 'blackSwan') ctx.filter = 'brightness(.38) saturate(.7)'
+      if (species === 'snowyOwl') ctx.filter = 'brightness(1.4) saturate(.35)'
+      ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
       ctx.drawImage(bird, -w / 2, -h + 3, w, h)
+      ctx.filter = 'none'
       ctx.restore()
-      ctx.strokeStyle = '#75583b'; ctx.lineWidth = 2; ctx.lineCap = 'round'
+      if (['heron','egret','crane'].includes(species)) {
+        ctx.strokeStyle = species === 'crane' ? '#9b5944' : '#b28b54'; ctx.lineWidth = 1.45; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(-3, -1); ctx.lineTo(-4, 8); ctx.moveTo(4, -1); ctx.lineTo(5, 8); ctx.stroke()
+        ctx.strokeStyle = '#a27a4e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, -20); ctx.lineTo(18, -18); ctx.stroke()
+      } else if (species === 'owl' || species === 'snowyOwl') {
+        ctx.fillStyle = species === 'snowyOwl' ? '#f6efdb' : '#e7d8a9'
+        ctx.beginPath(); ctx.arc(-4, -20, 4.2, 0, Math.PI * 2); ctx.arc(4, -20, 4.2, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#342c25'; ctx.beginPath(); ctx.arc(-4,-20,1.8,0,Math.PI*2); ctx.arc(4,-20,1.8,0,Math.PI*2); ctx.fill()
+      } else if (species === 'woodpecker') {
+        ctx.fillStyle = '#c84e3f'; ctx.beginPath(); ctx.moveTo(-5,-26); ctx.lineTo(2,-32); ctx.lineTo(6,-25); ctx.closePath(); ctx.fill()
+        ctx.strokeStyle = '#3e3a33'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(8,-20); ctx.lineTo(16,-18); ctx.stroke()
+      } else if (species === 'pheasant' || species === 'crimsonPheasant') {
+        ctx.strokeStyle = species === 'crimsonPheasant' ? '#b75a45' : '#97734b'; ctx.lineWidth = 2.2
+        ctx.beginPath(); ctx.moveTo(-7,-10); ctx.quadraticCurveTo(-20,-5,-25,1); ctx.moveTo(-7,-10); ctx.quadraticCurveTo(-19,-15,-24,-12); ctx.stroke()
+      } else if (species === 'swallow') {
+        ctx.strokeStyle = '#3d4c55'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-7,-10); ctx.lineTo(-14,-2); ctx.moveTo(-7,-10); ctx.lineTo(-17,-8); ctx.stroke()
+      } else if (species === 'blackSwan') {
+        ctx.strokeStyle = '#242c2d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(5,-15); ctx.quadraticCurveTo(13,-28,8,-35); ctx.stroke()
+        ctx.fillStyle = '#d7a65d'; ctx.beginPath(); ctx.moveTo(8,-35); ctx.lineTo(15,-34); ctx.lineTo(9,-31); ctx.closePath(); ctx.fill()
+      }
+      ctx.strokeStyle = '#75583b'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'
       ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
-      ctx.strokeStyle = 'rgba(232,206,157,.8)'; ctx.lineWidth = .7
-      ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(-2, -1); ctx.lineTo(5, 1); ctx.stroke()
+    }
+  } else if (mammalSpecies.includes(species)) {
+    const step = Math.sin(time / (species === 'riverOtter' ? 430 : 680) + marker.x) * 1.8
+    if (species === 'whiteStag') {
+      ctx.fillStyle = '#f0ead3'; ctx.beginPath(); ctx.ellipse(0,-11,11,6,-.12,0,Math.PI*2); ctx.arc(8,-17,5,0,Math.PI*2); ctx.fill()
+      ctx.fillStyle='#e0d9c3';ctx.beginPath();ctx.moveTo(7,-20);ctx.lineTo(4,-29);ctx.lineTo(11,-22);ctx.moveTo(12,-20);ctx.lineTo(17,-28);ctx.lineTo(15,-19);ctx.closePath();ctx.fill()
+      ctx.strokeStyle='#9d8868';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(9,-22);ctx.lineTo(7,-31);ctx.lineTo(4,-33);ctx.moveTo(8,-27);ctx.lineTo(3,-29);ctx.moveTo(12,-22);ctx.lineTo(17,-31);ctx.lineTo(20,-32);ctx.moveTo(15,-27);ctx.lineTo(20,-29);ctx.stroke()
+      ctx.fillStyle='#433b33';ctx.beginPath();ctx.arc(10,-18,1,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle='#cabd9e';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-6+step,-1);ctx.moveTo(5,-6);ctx.lineTo(6-step,-1);ctx.stroke()
+    } else if (species === 'riverOtter') {
+      const fur=ctx.createLinearGradient(-12,-17,12,-3);fur.addColorStop(0,'#b68c5b');fur.addColorStop(1,'#604b37')
+      ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(0,-10,13,5.5,-.16,0,Math.PI*2);ctx.arc(10,-14,4.4,0,Math.PI*2);ctx.moveTo(-10,-11);ctx.quadraticCurveTo(-19,-10,-20,-4);ctx.stroke();ctx.fill()
+      ctx.fillStyle='#e6d5b6';ctx.beginPath();ctx.ellipse(10,-11,3,2,0,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle='#806043';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+step,-1);ctx.moveTo(5,-6);ctx.lineTo(7-step,-1);ctx.stroke()
+    } else {
+      const fox=species==='silverFox'
+      const coat=ctx.createLinearGradient(-12,-20,13,-2);coat.addColorStop(0,fox?'#e0ddd4':'#a9a39a');coat.addColorStop(.55,fox?'#9c9992':'#686d69');coat.addColorStop(1,fox?'#6b625c':'#393d3b')
+      ctx.fillStyle=coat;ctx.beginPath();ctx.ellipse(-1,-10,10,6,-.12,0,Math.PI*2);ctx.arc(8,-15,5,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle=fox?'#d2b7a2':'#8e9692';ctx.beginPath();ctx.moveTo(5,-19);ctx.lineTo(3,-28);ctx.lineTo(10,-21);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(11,-19);ctx.lineTo(16,-27);ctx.lineTo(15,-17);ctx.closePath();ctx.fill()
+      ctx.fillStyle='#e9e2d4';ctx.beginPath();ctx.ellipse(10,-12,3.3,2.1,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#262523';ctx.beginPath();ctx.arc(10,-16,1,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle=fox?'#776052':'#5b5d58';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+step,-1);ctx.moveTo(3,-6);ctx.lineTo(5-step,-1);ctx.stroke()
+      ctx.fillStyle=fox?'#ece0cf':'#c3c8c1';ctx.beginPath();ctx.ellipse(-11,-10,5,2.5,-.3,0,Math.PI*2);ctx.fill()
+    }
+  } else if (species === 'goldenTurtle' || species === 'giantSalamander') {
+    if (species === 'goldenTurtle') {
+      const shell=ctx.createRadialGradient(-3,-19,1,0,-12,14);shell.addColorStop(0,'#f8df8b');shell.addColorStop(.6,'#c39a43');shell.addColorStop(1,'#685032')
+      ctx.fillStyle='#75945b';ctx.beginPath();ctx.ellipse(0,-7,12,5,0,0,Math.PI*2);ctx.arc(10,-11,4,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle=shell;ctx.beginPath();ctx.ellipse(0,-14,11,7,0,Math.PI,Math.PI*2);ctx.fill();ctx.strokeStyle='#f5d88e';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,-14,7,Math.PI,Math.PI*2);ctx.stroke()
+      ctx.fillStyle='#272a22';ctx.beginPath();ctx.arc(11,-12,1,0,Math.PI*2);ctx.fill()
+    } else {
+      ctx.fillStyle='#8b9e71';ctx.beginPath();ctx.ellipse(0,-10,13,4.5,0,0,Math.PI*2);ctx.arc(11,-11,3.5,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle='#b3bd8d';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-10);ctx.lineTo(-14,-7);ctx.moveTo(-4,-7);ctx.lineTo(-7,-3);ctx.moveTo(4,-7);ctx.lineTo(7,-3);ctx.moveTo(9,-10);ctx.lineTo(14,-7);ctx.stroke()
+      for(let dot=0;dot<5;dot++){ctx.fillStyle='#d0d6a0';ctx.beginPath();ctx.arc(-8+dot*4,-11+(dot%2),.9,0,Math.PI*2);ctx.fill()}
     }
   } else if (species === 'oasis') {
     ctx.fillStyle='rgba(38,133,139,.78)';ctx.beginPath();ctx.ellipse(0,0,19,7,-.08,0,Math.PI*2);ctx.fill()

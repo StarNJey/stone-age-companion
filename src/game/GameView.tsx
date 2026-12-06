@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2, Sun, Moon, Cloud, CloudRain, Star } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, TRADE_OFFERS, Weather, getWeatherForDay, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, TRADE_OFFERS, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
   getCommunityMood, getDayPhase, getWeatherForDay, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
   type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, type Weather, SAVE_KEY
 } from './world'
@@ -322,6 +322,11 @@ export default function GameView() {
   const visualUnitsRef = useRef<Record<string, { x: number; y: number }>>({})
   const facingRef = useRef<Record<string, number>>({ aru: 1, ara: 1 })
   const animationTimeRef = useRef(0)
+  const activePlayTimeRef = useRef(0)
+  const lastActiveFrameRef = useRef<number | null>(null)
+  const nextMeteorAtRef = useRef(60 * 60 * 1000)
+  const meteorPendingRef = useRef(false)
+  const meteorStartAtRef = useRef<number | null>(null)
 
   useEffect(() => { stateRef.current = game; setSaveState(saveGame(game) ? 'saved' : 'error') }, [game])
   useEffect(() => { cameraZoomRef.current = cameraZoom }, [cameraZoom])
@@ -638,6 +643,7 @@ export default function GameView() {
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
         const treeHeight = 111
         const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.08
+        drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
         ctx.drawImage(treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight)
         ctx.restore()
       }
@@ -719,7 +725,11 @@ export default function GameView() {
 
     // Borderlands: subtle rings show neighboring resource regions and current access status.
     if (showParentPanel) for (const territory of (current.territories ?? [])) {
-      const centers: Record<string, Point> = { 'west-river': { x: 23, y: 10 }, 'northeast-hills': { x: 3.5, y: 4 }, 'south-coast': { x: 4, y: 16 } }
+      const centers: Record<string, Point> = {
+        'west-river': { x: MAP_HOME_OFFSET_X + 23, y: MAP_HOME_OFFSET_Y + 10 },
+        'northeast-hills': { x: MAP_HOME_OFFSET_X + 3.5, y: MAP_HOME_OFFSET_Y + 4 },
+        'south-coast': { x: MAP_HOME_OFFSET_X + 4, y: MAP_HOME_OFFSET_Y + 16 },
+      }
       const center = centers[territory.id]
       if (!center) continue
       const p = iso(center.x, center.y)
@@ -761,6 +771,7 @@ export default function GameView() {
           ctx.translate(sway, 0)
           const treeHeight = 132
           const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
+          drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
           ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
@@ -951,8 +962,8 @@ export default function GameView() {
     depthItems.sort((a, b) => a.depth - b.depth || a.order - b.order)
     for (const item of depthItems) item.draw()
 
-    // Foreground canopy occlusion: near trees softly overlap the protagonists,
-    // creating a tangible 2.5D depth cue without switching to a 3D engine.
+    // Foreground canopy occlusion uses the exact same transform as the base tree.
+    // Only the top 78% of the same image is redrawn, so the canopy never resizes or jumps.
     if (!showParentPanel) {
       const treeArt = worldArtRef.current.tree
       if (treeArt?.complete && treeArt.naturalWidth > 0) {
@@ -965,16 +976,18 @@ export default function GameView() {
             const dy = node.y - visual.y
             if (dy <= .25 || dy > 3 || dx > 1.15) continue
             drawnTreeCanopies.add(node.id)
-            const p = iso(node.x, node.y - 0.04)
-            const sway = Math.sin(animationTimeRef.current / 1700 + node.x * .8 + node.y) * .45
-            ctx.save(); ctx.translate(p.x + sway, p.y - 3)
-            // Only the leafy crown is redrawn; the trunk remains behind the character.
-            const treeScale = worldPerspective(node.y)
-            ctx.scale(treeScale, treeScale)
+            const p = iso(node.x, node.y)
+            ctx.save()
+            ctx.translate(p.x, p.y - 3)
+            ctx.scale(worldPerspective(node.y), worldPerspective(node.y))
+            const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
+            ctx.translate(sway, 0)
+            const treeHeight = 132
+            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
-            const crownHeight = 103
-            const crownWidth = crownHeight * treeArt.naturalWidth / crownSourceHeight * 1.08
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -crownWidth / 2, -132, crownWidth, crownHeight)
+            const crownHeight = treeHeight * .78
+            drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -124, treeWidth, crownHeight)
             ctx.restore()
           }
         }
@@ -987,15 +1000,19 @@ export default function GameView() {
             const key = `${tree.x},${tree.y}`
             if (drawnScenicCanopies.has(key) || dy <= .25 || dy > 3 || dx > 1.15) continue
             drawnScenicCanopies.add(key)
-            const p = iso(tree.x, tree.y - .04)
-            const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * .75
-            ctx.save(); ctx.translate(p.x + sway, p.y - 3)
+            const p = iso(tree.x, tree.y)
+            const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
+            ctx.save()
+            ctx.translate(p.x + sway, p.y - 3)
             const treeScale = worldPerspective(tree.y) * .82
             ctx.scale(treeScale, treeScale)
+            ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
+            const treeHeight = 111
+            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
-            const crownHeight = 87
-            const crownWidth = crownHeight * treeArt.naturalWidth / crownSourceHeight * 1.08
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -crownWidth / 2, -114, crownWidth, crownHeight)
+            const crownHeight = treeHeight * .78
+            drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
+            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -106, treeWidth, crownHeight)
             ctx.restore()
           }
         }
@@ -1539,7 +1556,8 @@ export default function GameView() {
     const clickedAnimal = [...ambientAnimals].reverse().find((animal) => {
       const animalPosition = ambientAnimalPosition(animal, animationTimeRef.current)
       const animalPoint = iso(animalPosition.x, animalPosition.y)
-      return Math.hypot(animalPoint.x - wx, animalPoint.y - wy) < 17
+      const hitPoint = animal.perchedOnTreeId ? { x: animalPoint.x + 10, y: animalPoint.y - 78 } : animalPoint
+      return Math.hypot(hitPoint.x - wx, hitPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')
       ? Array.from({ length: 1 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 12)

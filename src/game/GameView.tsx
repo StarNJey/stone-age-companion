@@ -2567,6 +2567,7 @@ export default function GameView() {
           <span className="game-eyebrow">서두르지 않아도 되는 곳</span>
           <strong>강가의 숲</strong>
           <span>{game.season} · {dayPhase}</span>
+          <span className="game-gather-tip">나무 · 바위 · 풀을 눌러 채집</span>
           <div className="sky-status" aria-label={`${isNight ? '밤' : dayPhase} · ${weatherLabel}`}>
             {isNight
               ? <Moon size={15} aria-hidden="true"/>

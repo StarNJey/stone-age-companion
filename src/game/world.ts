@@ -1074,30 +1074,97 @@ function passable(x: number, y: number, state: GameState): boolean {
 }
 
 function findPath(start: Point, goal: Point, state: GameState): Point[] {
-  const queue: Point[] = [start]
-  const key = (p: Point) => `${p.x},${p.y}`
-  const previous = new Map<string, string | null>([[key(start), null]])
-  const points = new Map<string, Point>([[key(start), start]])
-  let found: Point | null = null
-  const steps = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]
-  let queueIndex = 0
-  while (queueIndex < queue.length) {
-    const current = queue[queueIndex++]
-    if (current.x === goal.x && current.y === goal.y) { found = current; break }
-    for (const step of steps) {
-      const next = { x: current.x + step.x, y: current.y + step.y }
-      const k = key(next)
-      if (previous.has(k) || !passable(next.x, next.y, state)) continue
-      previous.set(k, key(current)); points.set(k, next); queue.push(next)
+  const startX = Math.round(start.x), startY = Math.round(start.y)
+  const goalX = Math.round(goal.x), goalY = Math.round(goal.y)
+  if (startX === goalX && startY === goalY) return []
+  if (startX < 0 || startY < 0 || goalX < 0 || goalY < 0 || startX >= MAP_W || goalX >= MAP_W || startY >= MAP_H || goalY >= MAP_H) return []
+
+  // A* visits tiles near the shortest route instead of flooding the entire
+  // 52,000-cell world for every character click.
+  const tileCount = MAP_W * MAP_H
+  const startIndex = startY * MAP_W + startX
+  const goalIndex = goalY * MAP_W + goalX
+  const cameFrom = new Int32Array(tileCount)
+  cameFrom.fill(-2)
+  cameFrom[startIndex] = -1
+  const gScore = new Int32Array(tileCount)
+  gScore.fill(0x3fffffff)
+  gScore[startIndex] = 0
+  const closed = new Uint8Array(tileCount)
+  const blocked = new Uint8Array(tileCount)
+  for (const building of state.buildings) {
+    if (building.kind !== 'farm' && building.x >= 0 && building.y >= 0 && building.x < MAP_W && building.y < MAP_H) {
+      blocked[building.y * MAP_W + building.x] = 1
+    }
+  }
+
+  const heuristic = (index: number) => Math.abs(index % MAP_W - goalX) + Math.abs(Math.floor(index / MAP_W) - goalY)
+  const heap: Array<{ index: number; priority: number }> = []
+  const push = (item: { index: number; priority: number }) => {
+    heap.push(item)
+    let child = heap.length - 1
+    while (child > 0) {
+      const parent = (child - 1) >> 1
+      if (heap[parent].priority <= item.priority) break
+      heap[child] = heap[parent]
+      child = parent
+    }
+    heap[child] = item
+  }
+  const pop = (): { index: number; priority: number } | undefined => {
+    if (!heap.length) return undefined
+    const first = heap[0]
+    const last = heap.pop()!
+    if (heap.length) {
+      let parent = 0
+      while (true) {
+        const left = parent * 2 + 1
+        if (left >= heap.length) break
+        const right = left + 1
+        const child = right < heap.length && heap[right].priority < heap[left].priority ? right : left
+        if (heap[child].priority >= last.priority) break
+        heap[parent] = heap[child]
+        parent = child
+      }
+      heap[parent] = last
+    }
+    return first
+  }
+
+  const directions = [1, -1, MAP_W, -MAP_W]
+  push({ index: startIndex, priority: heuristic(startIndex) })
+  let found = false
+  while (heap.length) {
+    const current = pop()!
+    const currentIndex = current.index
+    if (closed[currentIndex]) continue
+    if (current.priority !== gScore[currentIndex] + heuristic(currentIndex)) continue
+    if (currentIndex === goalIndex) { found = true; break }
+    closed[currentIndex] = 1
+    const x = currentIndex % MAP_W
+    const y = Math.floor(currentIndex / MAP_W)
+    for (const delta of directions) {
+      const nextIndex = currentIndex + delta
+      const nextX = nextIndex % MAP_W
+      const nextY = Math.floor(nextIndex / MAP_W)
+      if (nextX < 0 || nextY < 0 || nextX >= MAP_W || nextY >= MAP_H) continue
+      // Prevent a horizontal step from wrapping around at the edge of a row.
+      if (Math.abs(nextX - x) + Math.abs(nextY - y) !== 1) continue
+      if (closed[nextIndex] || blocked[nextIndex] || terrainAt(nextX, nextY, state.seed) === 'water') continue
+      const tentative = gScore[currentIndex] + 1
+      if (tentative >= gScore[nextIndex]) continue
+      cameFrom[nextIndex] = currentIndex
+      gScore[nextIndex] = tentative
+      push({ index: nextIndex, priority: tentative + heuristic(nextIndex) })
     }
   }
   if (!found) return []
   const path: Point[] = []
-  let cursor: string | null = key(found)
-  while (cursor && cursor !== key(start)) {
-    const point = points.get(cursor)
-    if (point) path.push(point)
-    cursor = previous.get(cursor) ?? null
+  let cursor = goalIndex
+  while (cursor !== startIndex) {
+    path.push({ x: cursor % MAP_W, y: Math.floor(cursor / MAP_W) })
+    cursor = cameFrom[cursor]
+    if (cursor < 0) return []
   }
   return path.reverse()
 }
@@ -1220,24 +1287,35 @@ export function canBuild(state: GameState, kind: BuildingKind): boolean {
   return Boolean(state.creativeMode) || Object.entries(definition.cost).every(([key, value]) => (state.stock[key as keyof Stock] ?? 0) >= (value ?? 0))
 }
 
-/** Recommends a land tile that grows the settlement around its hearth without blocking resources. */
+/** Recommends a nearby land tile without scanning the full expanded world. */
 export function recommendBuildingSite(state: GameState, kind: BuildingKind): Point | null {
   const completedHomes = state.buildings.filter((building) => building.kind === 'hut' && building.progress >= 100)
   const hearth = state.buildings.find((building) => building.kind === 'campfire') ?? completedHomes[0]
-  const completedBuildings = state.buildings.filter((building) => building.progress >= 100)
+  const completedStorage = state.buildings.filter((building) => building.kind === 'storage' && building.progress >= 100)
+  const centerX = hearth?.x ?? MAP_HOME_CENTER.x
+  const centerY = hearth?.y ?? MAP_HOME_CENTER.y
+  // Building suggestions are deliberately local to the village; the child
+  // decorate action should not search all fifty thousand map tiles.
+  const minX = Math.max(1, Math.floor(centerX - 18))
+  const maxX = Math.min(MAP_W - 2, Math.ceil(centerX + 18))
+  const minY = Math.max(1, Math.floor(centerY - 18))
+  const maxY = Math.min(MAP_H - 2, Math.ceil(centerY + 18))
+  const occupied = new Set<string>()
+  for (const building of state.buildings) occupied.add(`${building.x},${building.y}`)
+  for (const node of state.nodes) if (node.kind !== 'fish') occupied.add(`${node.x},${node.y}`)
+  for (const unit of state.units) occupied.add(`${Math.round(unit.x)},${Math.round(unit.y)}`)
   let best: { point: Point; score: number } | null = null
-  for (let y = 1; y < MAP_H - 1; y += 1) {
-    for (let x = 1; x < MAP_W - 1; x += 1) {
-      const point = { x, y }
-      if (!passable(x, y, state) || state.buildings.some((building) => building.x === x && building.y === y)
-        || state.nodes.some((node) => node.x === x && node.y === y && node.kind !== 'fish')
-        || state.units.some((unit) => unit.x === x && unit.y === y)) continue
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      if (occupied.has(`${x},${y}`)) continue
       const terrain = terrainAt(x, y, state.seed)
-      if (kind === 'farm' && terrain !== 'grass' && terrain !== 'meadow') continue
-      const nearestHut = completedHomes.length ? Math.min(...completedHomes.map((home) => distance(point, home))) : 4
+      if (terrain === 'water' || (kind === 'farm' && terrain !== 'grass' && terrain !== 'meadow')) continue
+      const point = { x, y }
+      let nearestHut = completedHomes.length ? Infinity : 4
+      for (const home of completedHomes) nearestHut = Math.min(nearestHut, distance(point, home))
       const hearthDistance = hearth ? distance(point, hearth) : 5
-      const nearestStorage = completedBuildings.filter((building) => building.kind === 'storage').length
-        ? Math.min(...completedBuildings.filter((building) => building.kind === 'storage').map((building) => distance(point, building))) : 5
+      let nearestStorage = completedStorage.length ? Infinity : 5
+      for (const storage of completedStorage) nearestStorage = Math.min(nearestStorage, distance(point, storage))
       let score = 0
       if (kind === 'hut') {
         score += completedHomes.length ? Math.abs(nearestHut - 3) * 2 : Math.abs(hearthDistance - 3)
@@ -1245,12 +1323,13 @@ export function recommendBuildingSite(state: GameState, kind: BuildingKind): Poi
       } else if (kind === 'farm') {
         score += Math.abs(hearthDistance - 5) * .9
         score += terrain === 'meadow' ? -.7 : 0
-        const nearWater = [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }].some((p) => terrainAt(p.x, p.y, state.seed) === 'shore')
+        const nearWater = terrainAt(x + 1, y, state.seed) === 'shore' || terrainAt(x - 1, y, state.seed) === 'shore'
+          || terrainAt(x, y + 1, state.seed) === 'shore' || terrainAt(x, y - 1, state.seed) === 'shore'
         score += nearWater ? -1.2 : 1.5
         score += nearestHut < 2 ? 4 : 0
       } else if (kind === 'storage') {
         score += Math.abs(hearthDistance - 2.5)
-        score += completedHomes.some((home) => distance(point, home) < 2) ? 2 : 0
+        if (completedHomes.some((home) => distance(point, home) < 2)) score += 2
       } else if (kind === 'trade_post') {
         score += Math.abs(hearthDistance - 4)
         score += terrain === 'shore' ? -2 : terrain === 'meadow' ? -.5 : 1
@@ -1259,7 +1338,6 @@ export function recommendBuildingSite(state: GameState, kind: BuildingKind): Poi
         score += Math.abs(nearestStorage - 3) * .35
         score += kind === 'kiln' && terrain === 'shore' ? -1 : 0
       }
-      // Stable tie-breaking keeps the recommendation from jumping between renders.
       score += ((state.seed + x * 31 + y * 17) % 11) * .015
       if (!best || score < best.score) best = { point, score }
     }

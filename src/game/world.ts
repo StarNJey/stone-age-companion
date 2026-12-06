@@ -1,5 +1,5 @@
 export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shore' | 'hill'
-export type ResourceKind = 'tree' | 'berry' | 'deer' | 'stone' | 'fish' | 'clay' | 'copper' | 'tin' | 'iron'
+export type ResourceKind = 'tree' | 'berry' | 'deer' | 'stone' | 'fish' | 'clay' | 'copper' | 'tin' | 'iron' | 'fiber'
 export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'farm' | 'kiln' | 'bronze_workshop' | 'trade_post' | 'iron_furnace' | 'palisade' | 'watchtower' | 'training_yard' | 'dolmen'
 export type UnitId = string
 export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer' | 'craftsman' | 'guard'
@@ -93,6 +93,8 @@ export type GameState = {
   peninsula: PeninsulaNetwork
   gardens: GardenPlot[]
   natureDiscoveries: NatureDiscovery[]
+  /** Building ids visited by the companions; optional for older saves. */
+  visitedBuildings?: string[]
   festivals: FestivalRecord[]
   companionActivities: CompanionActivity[]
   nodes: ResourceNode[]
@@ -224,15 +226,29 @@ function territoryForPoint(x: number, y: number): string | undefined {
   return undefined
 }
 
+function nearestTerrainAnchor(seed: number, preferred: Point, allowed: Terrain[], radius: number, salt: number): Point | null {
+  let best: { point: Point; score: number } | null = null
+  const minX = Math.max(2, Math.floor(preferred.x - radius))
+  const maxX = Math.min(MAP_W - 3, Math.ceil(preferred.x + radius))
+  const minY = Math.max(2, Math.floor(preferred.y - radius))
+  const maxY = Math.min(MAP_H - 3, Math.ceil(preferred.y + radius))
+  for (let y = minY; y <= maxY; y += 1) for (let x = minX; x <= maxX; x += 1) {
+    if (!allowed.includes(terrainAt(x, y, seed))) continue
+    const d = Math.hypot(x - preferred.x, y - preferred.y)
+    if (d > radius) continue
+    const score = d + random01(seed, x, y, salt) * 1.65
+    if (!best || score < best.score) best = { point: { x, y }, score }
+  }
+  return best?.point ?? null
+}
+
 function createNodes(seed: number): ResourceNode[] {
   const nodes: ResourceNode[] = []
   let index = 0
   for (let y = 1; y < MAP_H - 1; y += 1) {
     for (let x = 1; x < MAP_W - 1; x += 1) {
       const terrain = terrainAt(x, y, seed)
-      if (terrain === 'forest' && random01(seed, x, y, 201) > 0.68) nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 202) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.984 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
-      if ((terrain === 'meadow' || terrain === 'grass') && random01(seed, x, y, 205) > 0.992 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 4) nodes.push(node(`n${index++}`, 'deer', x, y, 1))
+      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
       if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
       if (terrain === 'water' && random01(seed, x, y, 208) > 0.88) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
       if (terrain === 'shore' && random01(seed, x, y, 213) > 0.93) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
@@ -241,14 +257,97 @@ function createNodes(seed: number): ResourceNode[] {
       if (terrain === 'hill' && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
     }
   }
-  // Ensure the first camp has nearby, reachable food and timber.
+  // The landscape is arranged in readable groves, meadows and riverside patches.
+  // Resource placement is seeded and deterministic, with a small irregular edge
+  // so the clusters feel natural rather than like a grid of identical circles.
+  const occupied = new Set(nodes.map((item) => `${item.x},${item.y}`))
+  const grovePreferences: Point[] = [
+    { x: MAP_HOME_OFFSET_X - 28, y: MAP_HOME_OFFSET_Y - 22 },
+    { x: MAP_HOME_OFFSET_X + 34, y: MAP_HOME_OFFSET_Y - 25 },
+    { x: MAP_HOME_OFFSET_X - 42, y: MAP_HOME_OFFSET_Y + 24 },
+    { x: MAP_HOME_OFFSET_X + 43, y: MAP_HOME_OFFSET_Y + 29 },
+    { x: 34, y: 34 }, { x: 112, y: 28 }, { x: 214, y: 48 },
+    { x: 30, y: 155 }, { x: 135, y: 168 }, { x: 229, y: 165 },
+    { x: 72, y: 95 }, { x: 190, y: 112 },
+  ]
+  const groveOffsets: Point[] = [
+    { x: 0, y: 0 }, { x: -1, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 },
+    { x: -2, y: 0 }, { x: 2, y: 0 }, { x: 0, y: -2 }, { x: 0, y: 2 },
+    { x: -3, y: -2 }, { x: 3, y: -2 }, { x: -3, y: 2 }, { x: 3, y: 2 },
+    { x: -4, y: 0 }, { x: 4, y: 0 }, { x: -2, y: -4 }, { x: 2, y: -4 },
+    { x: -2, y: 4 }, { x: 2, y: 4 }, { x: -5, y: -2 }, { x: 5, y: 2 },
+    { x: -5, y: 2 }, { x: 5, y: -2 }, { x: 0, y: -5 }, { x: 0, y: 5 },
+  ]
+  grovePreferences.forEach((preferred, groveIndex) => {
+    const anchor = nearestTerrainAnchor(seed, preferred, ['forest'], 24, 3200 + groveIndex)
+    if (!anchor) return
+    for (const offset of groveOffsets) {
+      const x = anchor.x + offset.x
+      const y = anchor.y + offset.y
+      const key = `${x},${y}`
+      if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key) || terrainAt(x, y, seed) !== 'forest') continue
+      if (Math.hypot(offset.x, offset.y) > 5.1 && random01(seed, x, y, 3201) < .35) continue
+      nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 3202) * 5)))
+      occupied.add(key)
+    }
+  })
+
+  // Fiber grows in small, harvestable meadow patches: families can gather grass
+  // and reeds before spending them on huts, gardens or fences.
+  const fiberPreferences: Point[] = [
+    { x: MAP_HOME_OFFSET_X + 12, y: MAP_HOME_OFFSET_Y + 17 },
+    { x: MAP_HOME_OFFSET_X + 25, y: MAP_HOME_OFFSET_Y - 12 },
+    { x: MAP_W * .22, y: MAP_H * .62 },
+    { x: MAP_W * .78, y: MAP_H * .33 },
+  ]
+  const fiberOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: 1 }]
+  fiberPreferences.forEach((preferred, patchIndex) => {
+    const anchor = nearestTerrainAnchor(seed, preferred, ['meadow', 'grass', 'shore'], 20, 3300 + patchIndex)
+    if (!anchor) return
+    for (const offset of fiberOffsets) {
+      const x = anchor.x + offset.x
+      const y = anchor.y + offset.y
+      const key = `${x},${y}`
+      if (occupied.has(key) || terrainAt(x, y, seed) === 'water' || terrainAt(x, y, seed) === 'hill') continue
+      nodes.push(node(`n${index++}`, 'fiber', x, y, 5 + Math.floor(random01(seed, x, y, 3301) * 3)))
+      occupied.add(key)
+    }
+  })
+
+  // Deer graze in little family groups at meadow edges, rather than appearing
+  // as isolated points sprinkled across the entire map.
+  const deerPreferences: Point[] = [
+    { x: MAP_HOME_OFFSET_X + 28, y: MAP_HOME_OFFSET_Y + 2 },
+    { x: MAP_HOME_OFFSET_X - 34, y: MAP_HOME_OFFSET_Y + 30 },
+    { x: MAP_W * .78, y: MAP_H * .72 },
+  ]
+  const herdOffsets: Point[] = [{ x: -2, y: 0 }, { x: 0, y: 0 }, { x: 2, y: 1 }]
+  deerPreferences.forEach((preferred, herdIndex) => {
+    const anchor = nearestTerrainAnchor(seed, preferred, ['meadow', 'grass'], 28, 3400 + herdIndex)
+    if (!anchor) return
+    for (const offset of herdOffsets) {
+      const x = anchor.x + offset.x
+      const y = anchor.y + offset.y
+      const key = `${x},${y}`
+      if (occupied.has(key) || !['meadow', 'grass'].includes(terrainAt(x, y, seed))) continue
+      nodes.push(node(`n${index++}`, 'deer', x, y, 1))
+      occupied.add(key)
+    }
+  })
+
+  // Ensure the first camp has a small reachable starter patch, but not enough
+  // materials to skip learning how to gather.
   const atHome = (x: number, y: number) => ({ x: x + MAP_HOME_OFFSET_X, y: y + MAP_HOME_OFFSET_Y })
   const add = (kind: ResourceKind, x: number, y: number, amount: number) => {
     const point = atHome(x, y)
+    const key = `${point.x},${point.y}`
+    if (occupied.has(key)) return
     nodes.push(node(`n${index++}`, kind, point.x, point.y, amount))
+    occupied.add(key)
   }
   add('berry', 4, 10, 8); add('berry', 11, 13, 7)
   add('tree', 4, 7, 10); add('tree', 10, 7, 9); add('tree', 5, 14, 8)
+  add('fiber', 3, 9, 6); add('fiber', 12, 14, 6)
   add('deer', 3, 6, 1); add('deer', 11, 5, 1)
   add('stone', 3, 4, 9); add('stone', 8, 4, 8); add('clay', 13, 11, 7)
   add('copper', 2, 2, 7); add('copper', 4, 3, 6); add('tin', 5, 2, 5); add('iron', 1, 3, 8)
@@ -298,7 +397,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     seasonStartDay: 1,
     era: '신석기 정착기',
     knowledge: 0,
-    stock: { food: 52, wood: 34, stone: 20, fiber: 14, hide: 3, grain: 10, clay: 5, pottery: 0, copper: 0, tin: 0, bronze: 0, iron: 0, ironTools: 0 },
+    stock: { food: 32, wood: 4, stone: 2, fiber: 1, hide: 1, grain: 4, clay: 1, pottery: 0, copper: 0, tin: 0, bronze: 0, iron: 0, ironTools: 0 },
     units: [
       { id: 'player', name: '나', color: '#e3c08a', ...{ x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: false, role: 'general', mood: 76, ageDays: 640, lifeStage: 'adult', generation: 0, parents: [] },
       { id: 'aru', name: '아루', color: '#8eb1a0', x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 11, path: [], targetId: null, order: 'idle', progress: 0, health: 100, autonomous: true, role: 'hunter', mood: 78, ageDays: 520, lifeStage: 'adult', generation: 0, parents: [] },
@@ -321,6 +420,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     peninsula: initialPeninsula(),
     gardens: [],
     natureDiscoveries: [],
+    visitedBuildings: [],
     festivals: [],
     companionActivities: [],
     nodes: createNodes(seed),
@@ -395,7 +495,7 @@ export function loadGame(): GameState {
     const loadedUnits = calmScene
       ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
-    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
+    return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
 }
 
@@ -1258,7 +1358,7 @@ export function orderGather(state: GameState, unitId: UnitId, nodeId: string): G
 }
 
 function resourceLabel(kind: ResourceKind): string {
-  return ({ tree: '나무 채집', berry: '열매 채집', deer: '사슴 관찰', stone: '돌 채집', fish: '물고기 잡기', clay: '점토 채집', copper: '구리 채집', tin: '주석 채집', iron: '철광석 채집' })[kind]
+  return ({ tree: '나무 채집', berry: '열매 채집', deer: '사슴 관찰', stone: '돌 채집', fish: '물고기 잡기', clay: '점토 채집', copper: '구리 채집', tin: '주석 채집', iron: '철광석 채집', fiber: '풀·섬유 채집' })[kind]
 }
 
 export const BUILDINGS: Array<{ kind: BuildingKind; name: string; description: string; cost: Partial<Stock>; unlock: number }> = [
@@ -1274,6 +1374,31 @@ export const BUILDINGS: Array<{ kind: BuildingKind; name: string; description: s
   { kind: 'dolmen', name: '고인돌 기념물', description: '옛사람들의 삶과 공동체의 기억을 간직하는 큰돌 기념물', cost: { stone: 22, food: 8 }, unlock: 1 },
   { kind: 'iron_furnace', name: '철 도구 공방', description: '농사와 생활에 쓰는 철제 도구를 만드는 곳', cost: { wood: 22, stone: 16, iron: 4 }, unlock: 2 }
 ]
+
+
+export function recordBuildingVisit(state: GameState, buildingId: string): GameState {
+  const building = state.buildings.find((item) => item.id === buildingId && item.progress >= 100)
+  if (!building || (state.visitedBuildings ?? []).includes(buildingId)) return state
+  const visitedBuildings = [...(state.visitedBuildings ?? []), buildingId]
+  const units = state.units.map((unit) => unit.id === 'aru' || unit.id === 'ara'
+    ? { ...unit, mood: Math.min(100, (unit.mood ?? 70) + 4) }
+    : unit)
+  const eventText: Record<BuildingKind, string> = {
+    campfire: '불씨가 타닥타닥 소리를 냅니다. 아루와 아라는 오늘 만난 친구 이야기를 나눕니다.',
+    hut: '움집 안은 따뜻하고 포근합니다. 두 친구는 바람을 피하며 잠깐 쉬어 갑니다.',
+    storage: '잘 모아 둔 나무와 열매가 가지런히 놓여 있습니다. 아루와 아라는 함께 수확물을 정리합니다.',
+    farm: '흙 사이로 작은 싹이 올라옵니다. 두 친구는 다음 계절에 어떤 열매가 열릴지 상상합니다.',
+    kiln: '가마 안쪽에 따뜻한 열기가 남아 있습니다. 흙으로 만든 그릇을 조심스럽게 살펴봅니다.',
+    bronze_workshop: '반짝이는 청동 도구가 햇살을 받아 빛납니다. 두 친구는 장인의 손길에 감탄합니다.',
+    trade_post: '먼 곳에서 온 친구들이 남긴 작은 선물이 보입니다. 다음 만남을 기대해 봅니다.',
+    iron_furnace: '불빛 아래 단단한 도구가 만들어집니다. 아루와 아라는 새로운 기술이 신기합니다.',
+    palisade: '낮은 울타리 안에 꽃들이 모여 피었습니다. 두 친구는 향기를 맡으며 웃습니다.',
+    watchtower: '강과 숲이 한눈에 들어옵니다. 바람 소리를 들으며 잠깐 풍경을 바라봅니다.',
+    training_yard: '발자국 옆에 작은 돌멩이가 놓여 있습니다. 아루와 아라는 누가 더 멀리 굴릴지 놀이를 시작합니다.',
+    dolmen: '커다란 돌 아래 고요한 그늘이 드리웁니다. 두 친구는 오래전 이곳에 살았던 사람들을 생각합니다.',
+  }
+  return addLog({ ...state, units, visitedBuildings }, eventText[building.kind])
+}
 
 export function setCreativeMode(state: GameState, enabled: boolean): GameState {
   return addLog({ ...state, creativeMode: enabled }, enabled ? '편안한 꾸미기 모드를 켰습니다. 건축 재료를 사용하지 않고 마을을 꾸밀 수 있어요.' : '모으고 만들기 모드로 돌아왔습니다. 자원을 모아 건물을 지어 보세요.')
@@ -2031,7 +2156,9 @@ export function tickGame(state: GameState, speed = 1): GameState {
           const workInterval = unit.role === 'builder' ? 1 : 2
           if (unit.progress >= workInterval) {
             unit.progress = 0
-            building.progress = Math.min(100, building.progress + (unit.role === 'builder' ? 14 : 10))
+            // Even a small hut takes patient work: companions need time to carry
+            // materials and assemble it instead of completing it in one moment.
+            building.progress = Math.min(100, building.progress + (unit.role === 'builder' ? 8 : 6))
           }
           if (building.progress >= 100) {
             unit.targetId = null; unit.order = 'idle'
@@ -2063,7 +2190,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
           target = next.nodes.find((item) => item.id === unit.targetId)
           if (!target) continue
           target.amount = Math.max(0, target.amount - 1)
-          const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' || target.kind === 'deer' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind === 'copper' ? 'copper' : target.kind === 'tin' ? 'tin' : target.kind === 'iron' ? 'iron' : 'food'
+          const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' || target.kind === 'deer' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind === 'copper' ? 'copper' : target.kind === 'tin' ? 'tin' : target.kind === 'iron' ? 'iron' : target.kind === 'fiber' ? 'fiber' : 'food'
           let yieldAmount = target.kind === 'fish' ? 3 : target.kind === 'berry' ? 2 : target.kind === 'tree' ? 2 : 1
           if (unit.role === 'hunter' && target.kind === 'fish') yieldAmount += 2
           if (unit.role === 'forager' && (target.kind === 'berry' || target.kind === 'fish')) yieldAmount += 1

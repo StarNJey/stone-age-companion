@@ -201,8 +201,8 @@ function ambientButterflyPosition(seed: number, index: number, time: number): Am
 
 function ambientBirdPosition(seed: number, index: number, time: number): AmbientBird {
   const progress = ((time / 92000 + index * .38) % 1 + 1) % 1
-  const tx = 5 + progress * 15
-  const ty = 5 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * .45
+  const tx = MAP_HOME_OFFSET_X - 14 + progress * 28
+  const ty = MAP_HOME_OFFSET_Y - 14 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * .45
   const offset = seeded(seed, index * 17 + 5, index * 9 + 2, 931) * .8
   return { tile: { x: Math.round(tx), y: Math.round(ty) }, screen: iso(tx, ty), phase: time / 480 + index + offset }
 }
@@ -403,7 +403,8 @@ export default function GameView() {
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
   const visibleBuildings = useMemo(() => BUILDINGS.filter((item) => item.unlock === 0 || (item.unlock === 1 && game.era !== '신석기 정착기') || (item.unlock === 2 && game.era === '초기 철기')), [game.era])
   const selectedTarget = game.nodes.find((node) => node.id === selectedNode)
-  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, game.nodes.length, game.buildings.length])
+  const liveTreeSignature = game.nodes.filter((node) => node.kind === 'tree' && node.amount > 0).map((node) => node.id).join(',')
+  const ambientAnimals = useMemo(() => createAmbientAnimals(game.seed, game.nodes, game.buildings), [game.seed, liveTreeSignature, game.buildings.length])
   const relationshipRows = useMemo(() => game.relationships.map((bond) => ({ ...bond, aName: game.units.find((unit) => unit.id === bond.a)?.name ?? '알 수 없음', bName: game.units.find((unit) => unit.id === bond.b)?.name ?? '알 수 없음' })).sort((a, b) => b.affinity - a.affinity).slice(0, 4), [game.relationships, game.units])
   const householdRows = useMemo(() => game.households.map((household) => {
     const memberNames = household.memberIds.map((id) => game.units.find((unit) => unit.id === id)?.name ?? '').filter(Boolean)
@@ -449,7 +450,7 @@ export default function GameView() {
     } else {
       // Close, character-following camera: show a small, legible part of the valley.
       const focusUnit = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
-      const focusVisual = focusUnit ? (visualUnitsRef.current[focusUnit.id] ?? focusUnit) : { x: 8, y: 11 }
+      const focusVisual = focusUnit ? (visualUnitsRef.current[focusUnit.id] ?? focusUnit) : { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
       const focusPoint = iso(focusVisual.x, focusVisual.y)
       const mobileScale = Math.max(1.38, Math.min(1.62, width / 390 * 1.52))
       // A medium-wide follow camera keeps both companions and their surroundings visible.

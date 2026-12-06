@@ -477,7 +477,7 @@ assert(source.includes('const minX = Math.max(1, Math.floor(centerX - 18))') && 
 assert(source.includes('const terrainCache = new Map<number, Uint8Array>()') && source.includes('function calculateTerrainAt'), '지형 계산 결과는 월드별 캐시')
 assert(viewSource.includes('nodesByChunk') && viewSource.includes('renderIndex.occupiedSignature !== occupiedSignature'), '화면 자원 렌더링은 청크 인덱스를 재사용')
 assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '동물 배치 계산은 매 틱 건물 배열 복제로 다시 실행되지 않음')
-assert(viewSource.includes('const timer = window.setTimeout(() => setSaveState(saveGame(game) ? \'saved\' : \'error\'), 700)'), '대형 저장 데이터는 상태 변경마다 연속 직렬화하지 않음')
+assert(viewSource.includes('const timer = window.setTimeout(() => { saveGame(game) }, 700)') && viewSource.includes('return () => window.clearTimeout(timer)'), '대형 저장 데이터는 상태 변경 후 700ms 지연 저장하고 이전 타이머를 취소')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
 
 const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']

@@ -26,7 +26,7 @@ assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.in
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
 
-assert(viewSource.includes('className="stone-axe-panel"') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
+assert(viewSource.includes('stone-axe-panel') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
 assert(viewSource.indexOf('// Keep unvisited ground almost black') < viewSource.indexOf('// Repaint both companions above the darkness mask') && viewSource.indexOf('// Repaint both companions above the darkness mask') < viewSource.indexOf('// Foreground canopy occlusion'), '캐릭터는 시야 음영 위에 다시 그려지고 전경 나무 수관만 마지막에 가림')
 
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')

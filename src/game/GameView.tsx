@@ -1942,11 +1942,6 @@ export default function GameView() {
     setToast(`${selectedUnit.name}에게 이동을 지시했습니다.`)
   }
 
-  function selectBuild(kind: BuildingKind) {
-    if (!canBuild(game, kind)) { setToast('자원이 부족하거나 아직 해당 시대의 건축이 아닙니다.'); return }
-    setBuildMode(kind); setToast(`${buildingNames[kind]}을(를) 지을 빈 땅을 선택하세요.`)
-  }
-
   function runSimpleBuild(kind: BuildingKind) {
     // Child-facing decorating is an immediate, no-cost creative action. Era and
     // construction requirements remain available in the parent management panel.
@@ -2006,47 +2001,13 @@ export default function GameView() {
     setKidPanelOpen(true)
   }
 
-  function startFreshGame() {
-    if (!window.confirm('새로운 마을을 만들어 볼까요? 지금 마을은 브라우저에 백업되어 언제든 돌아올 수 있어요.')) return
-    let backupAvailable = false
-    try {
-      const currentSave = window.localStorage.getItem(SAVE_KEY)
-      if (currentSave) {
-        // Never replace the active save until its backup has been written successfully.
-        window.localStorage.setItem(`${SAVE_KEY}:backup`, currentSave)
-        backupAvailable = true
-      } else {
-        backupAvailable = Boolean(window.localStorage.getItem(`${SAVE_KEY}:backup`))
-      }
-    } catch {
-      setToast('이전 마을을 안전하게 백업하지 못했어요. 저장 공간을 확인한 뒤 다시 시도해 주세요.')
-      return
-    }
-    setHasBackup(backupAvailable)
-    const next = newGame()
-    setGame(next); setBuildMode(null); setSelectedNode(null)
-    setToast(backupAvailable ? '새로운 마을이 시작됐어요. 이전 마을도 안전하게 보관했어요.' : '새로운 마을이 시작됐어요.')
-  }
-
-  function restorePreviousGame() {
-    try {
-      const backup = window.localStorage.getItem(`${SAVE_KEY}:backup`)
-      if (!backup) { setHasBackup(false); setToast('복원할 이전 마을이 없습니다.'); return }
-      window.localStorage.setItem(SAVE_KEY, backup)
-      window.localStorage.removeItem(`${SAVE_KEY}:backup`)
-      const restored = loadGame()
-      setGame(restored); setBuildMode(null); setSelectedNode(null); setHasBackup(false)
-      setToast('이전 마을로 돌아왔어요.')
-    } catch { setToast('이전 마을을 복원하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.') }
-  }
-
   return (
     <section className="game-view" aria-label="한반도의 새벽 게임">
       <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 아루나 아라를 선택한 뒤 가고 싶은 바닥을 누르면 그곳으로 이동합니다. 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
       <div className="game-topline">
         <div className="game-title-block">
           <span className="game-eyebrow">서두르지 않아도 되는 곳</span>
-          <strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong>
+          <strong>강가의 숲</strong>
           <span>{game.season} · {dayPhase}</span>
           <div className="sky-status" aria-label={`${isNight ? '밤' : dayPhase} · ${weatherLabel}`}>
             {isNight
@@ -2062,222 +2023,12 @@ export default function GameView() {
         </div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
-      {showParentPanel && <div className="resource-bar">
-        <ResourceChip icon="🍎" label="식량" value={Math.floor(game.stock.food)}/>
-        <ResourceChip icon="🪵" label="나무" value={game.stock.wood}/>
-        <ResourceChip icon="🪨" label="돌" value={game.stock.stone}/>
-        <ResourceChip icon="🌾" label="곡물" value={game.stock.grain}/>
-        <ResourceChip icon="🧵" label="섬유" value={game.stock.fiber}/>
-        <ResourceChip icon="🟤" label="점토" value={game.stock.clay}/>
-        {game.stock.hide > 0 && <ResourceChip icon="🧶" label="천연 섬유" value={game.stock.hide}/>}
-        {game.stock.pottery > 0 && <ResourceChip icon="🏺" label="토기" value={game.stock.pottery}/>}
-        {game.stock.bronze > 0 && <ResourceChip icon="🟠" label="청동" value={game.stock.bronze}/>}
-        {game.stock.ironTools > 0 && <ResourceChip icon="⚒️" label="철제 도구" value={game.stock.ironTools}/>}
-        {game.era !== '신석기 정착기' && <><ResourceChip icon="🟠" label="구리" value={game.stock.copper}/><ResourceChip icon="⚪" label="주석" value={game.stock.tin}/></>} 
-        {game.era === '초기 철기' && <ResourceChip icon="⛓️" label="철" value={game.stock.iron}/>} 
-      </div>}
-      <aside className={`game-sidebar ${showParentPanel ? 'parent-panel-open' : 'parent-panel-hidden'}`}>
-        <div className="game-side-heading"><div><span>우리의 작은 마을</span><strong><Users size={14}/> 주민 {game.units.length}/{populationCapacity(game)}명</strong></div><span className="health-pill">모두의 기분 {getCommunityMood(game.units)}%</span></div>
-        <div className="settlement-card">
-          <div className="settlement-card-heading"><strong>마을 발전</strong><span>{settlementProgress.population}/{settlementProgress.capacity}명 수용</span></div>
-          <div className="settlement-card-stats"><span>움집 <b>{settlementProgress.completedHuts}</b></span><span>밭 <b>{settlementProgress.farms}</b></span><span>가구 <b>{settlementProgress.households}</b></span><span>건물 <b>{settlementProgress.buildings}</b></span></div>
-          <div className="settlement-stage-track"><i style={{ width: `${Math.min(100, settlementProgress.buildings * 12 + settlementProgress.population * 2)}%` }}/></div>
-          <small>완성된 건물 사이에 마을 오솔길이 자연스럽게 연결됩니다.</small>
-        </div>
-        <div className="unit-list">
-          {game.units.map((unit) => <button type="button" key={unit.id} className={`unit-card ${game.selectedUnit === unit.id ? 'selected' : ''}`} onClick={() => { setGame((prev) => ({ ...prev, selectedUnit: unit.id })); setToast(`${unit.name} 선택됨`) }}>
-            {unit.id === 'aru' || unit.id === 'ara'
-              ? <img className="unit-avatar" src={`/characters/${unit.id}/expressions/neutral.webp`} alt={`${unit.name} 초상화`} />
-              : <span className="unit-color" style={{ background: unit.color }}/>}
-            <span className="unit-card-copy"><strong>{unit.name}</strong><small>{getLifeStageLabel(unit)} · {Math.max(1, (unit.generation ?? 0) + 1)}세대 · {roleLabel(unit.role)} · {orderLabel(unit)} · 기분 {Math.round(unit.mood ?? 70)}%</small></span><span className="unit-mood" title={`기분 ${Math.round(unit.mood ?? 70)}%`}><i style={{ width: `${unit.mood ?? 70}%` }}/></span>
-          </button>)}
-        </div>
-        <div className="worker-role-panel">
-          <label htmlFor="worker-role-select">선택 주민의 역할</label>
-          <select id="worker-role-select" value={selectedUnit.role} disabled={(selectedUnit.ageDays ?? 420) < 48} onChange={(event) => setGame((prev) => assignWorkerRole(prev, prev.selectedUnit, event.target.value as WorkerRole))}>
-            {WORKER_ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-          </select>
-          <small>{(selectedUnit.ageDays ?? 420) < 48 ? '아직 성장 중입니다. 성인이 되면 일을 맡을 수 있습니다.' : WORKER_ROLES.find((role) => role.value === selectedUnit.role)?.description}</small>
-        </div>
-        <div className="social-panel">
-          <div className="social-panel-heading"><strong><Heart size={13}/> 가족과 친구</strong><span>{householdRows.length}가구 · {settlementProgress.completedHuts}채의 움집</span></div>
-          {householdRows.length > 0 && householdRows.map((household) => <div className="household-row" key={household.id}><Home size={12}/><span><strong>{household.memberNames.join(' · ')}</strong><small>{household.homeLabel} · {household.residents}명 · {household.childNames.length ? `아이: ${household.childNames.join(' · ')}` : '함께 살아가는 가구'}</small><small>공동 생산 기여 · {household.productionLabel}</small></span><Baby size={12}/><b>{household.childNames.length}</b></div>)}
-          {relationshipRows.map((bond) => <div className="bond-row" key={bond.id}><span>{bond.aName} ↔ {bond.bName}</span><small>{getRelationshipLabel(bond.kind)} · 친밀도 {bond.affinity}</small><i><b style={{ width: `${bond.affinity}%` }}/></i></div>)}
-          {relationshipRows.length === 0 && <p className="empty-bonds">주민들이 모닥불에서 대화를 나누면 관계가 쌓입니다.</p>}
-        </div>
-        <div className="specialty-panel">
-          <div className="specialty-heading"><strong>우리 마을의 특화</strong><b>{localSpecialty.label}</b></div>
-          <small>{localSpecialty.description}</small>
-          <div className="specialty-grid"><span>농부 {game.units.filter((unit) => unit.role === 'farmer' && (unit.ageDays ?? 420) >= 48).length}</span><span>동물 관찰꾼 {game.units.filter((unit) => unit.role === 'hunter' && (unit.ageDays ?? 420) >= 48).length}</span><span>장인 {game.units.filter((unit) => unit.role === 'craftsman' && (unit.ageDays ?? 420) >= 48).length}</span></div>
-        </div>
-        <div className="trade-panel">
-          <div className="trade-panel-heading"><strong><ArrowLeftRight size={13}/> 이웃 마을과 나눔</strong><span>{neighborRows.length}곳</span></div>
-          {!hasTradePost && <p className="trade-lock">이웃 만남터를 지으면 이웃 마을 사람들이 놀러 오고 서로 필요한 물건을 나눌 수 있어요.</p>}
-          {neighborRows.map((neighbor) => {
-            const offers = TRADE_OFFERS[neighbor.id] ?? []
-            const unlockedOffers = offers.filter((offer) => offer.minEra === '청동기' ? game.era !== '신석기 정착기' : game.era === '초기 철기')
-            const cooldown = game.day - neighbor.lastTradeDay < 2
-            const caravan = activeCaravanFor(game, neighbor.id)
-            const statusText = caravan?.status === 'approaching' ? '이웃이 오는 중' : caravan?.status === 'arrived' ? '이웃 도착 · 함께 나누기' : caravan?.status === 'departing' ? '집으로 돌아가는 중' : getDiplomacyLabel(neighbor.relation)
-            const canGift = game.stock.food >= 3 && game.day - neighbor.lastDiplomacyDay >= 1 && neighbor.relation !== 'allied'
-            return <div className={`neighbor-card relation-${neighbor.relation}`} key={neighbor.id}>
-              <div className="neighbor-card-heading"><span><strong>{neighbor.name}</strong><small>{neighbor.region} · {getSpecialtyLabel(neighbor.specialtyType)} 특화 · {neighbor.specialty}</small></span><b>{statusText} · {neighbor.affinity}</b></div>
-              <div className="neighbor-affinity"><i><b style={{ width: `${neighbor.affinity}%` }}/></i></div>
-              <div className="diplomacy-actions">
-                {!caravan && <button type="button" disabled={!canInviteCaravan(game, neighbor.id)} onClick={() => { const next = inviteTradeCaravan(game, neighbor.id); setGame(next); setToast(next.log[0]) }}><Truck size={10}/> 이웃 초대 · 식량 5</button>}
-                {caravan?.status === 'approaching' && <small className="caravan-status">도착까지 약 {Math.max(1, Math.ceil((caravan.arrivalTick - game.tick) / 42))}일</small>}
-                {caravan?.status === 'arrived' && <small className="caravan-status">이웃 {caravan.visitorCount}명 · {caravan.traded ? '선물 나눔 완료' : '함께 나눌 준비가 되었어요'}</small>}
-                {caravan?.status === 'departing' && <small className="caravan-status">이웃들이 집으로 돌아가는 중입니다.</small>}
-                <button type="button" disabled={!canGift} onClick={() => { const next = sendDiplomaticGift(game, neighbor.id); setGame(next); setToast(next.log[0]) }}><Gift size={10}/> 작은 선물 · 식량 3</button>
-                {neighbor.relation !== 'allied'
-                  ? <button type="button" disabled={!canProposeAlliance(game, neighbor.id)} onClick={() => { const next = proposeAlliance(game, neighbor.id); setGame(next); setToast(next.log[0]) }}><Handshake size={10}/> 가까운 이웃 약속</button>
-                  : <small className="caravan-status">서로 돕는 가까운 이웃입니다.</small>}
-              </div>
-              {neighbor.relation === 'allied' && (() => {
-                const jointProject = (game.jointProjects ?? []).find((item) => item.settlementId === neighbor.id)
-                return <div className="joint-project">
-                  {!jointProject
-                    ? <button type="button" disabled={!canStartJointProject(game, neighbor.id)} onClick={() => { const next = startJointProject(game, neighbor.id); setGame(next); setToast(next.log[0]) }}><Hammer size={10}/> 함께 걷는 산책길 · 나무 8 · 돌 4</button>
-                    : <div className="joint-project-progress"><strong>{jointProject.completed ? '산책길 표지 완성' : '산책길 표지 만드는 중'}</strong><i><b style={{ width: `${jointProject.progress}%` }}/></i><small>{jointProject.completed ? '이웃 마을과 함께 걷는 길에 예쁜 표지가 세워졌습니다.' : `공사 ${Math.floor(jointProject.progress)}% · 우리 마을 건축가가 함께 도와줍니다.`}</small></div>}
-                </div>
-              })()}
-              {unlockedOffers.length === 0 ? <small className="trade-lock">새로운 물건은 청동기와 철기 시대에 만나 볼 수 있어요.</small> : unlockedOffers.map((offer) => {
-                const canTrade = canTradeWithSettlement(game, neighbor.id, offer.id)
-                const giveText = Object.entries(offer.give).map(([key, value]) => `${({ food: '식량', grain: '곡물', fiber: '섬유', hide: '천연 섬유', pottery: '토기', bronze: '청동' } as Record<string,string>)[key] ?? key} ${value}`).join(' + ')
-                const receiveText = Object.entries(offer.receive).map(([key, value]) => `${({ food: '식량', grain: '곡물', stone: '돌', clay: '점토', tin: '주석', iron: '철' } as Record<string,string>)[key] ?? key} ${value}`).join(' + ')
-                const caravanCanTrade = caravan?.status === 'arrived' && !caravan.traded && canTrade
-                return <div className="trade-offer" key={offer.id}><span><strong>{offer.title}</strong><small>{giveText} → {receiveText}</small></span><button type="button" disabled={!canTrade || (caravan?.status === 'arrived' && caravan.traded)} onClick={() => { const next = caravanCanTrade && caravan ? completeCaravanTrade(game, caravan.id, offer.id) : tradeWithSettlement(game, neighbor.id, offer.id); setGame(next); setToast(next.log[0]) }}>{!hasTradePost ? '만남 장소 필요' : !caravan ? '이웃 초대하기' : caravan.status === 'approaching' ? '오는 중' : caravan.status === 'departing' ? '집으로 돌아가는 중' : caravan.traded ? '거래 완료' : cooldown ? '휴식 중' : canTrade ? '함께 나누기' : '물자 부족'}</button></div>
-              })}
-              <small className="neighbor-footnote">물건 나눔 {neighbor.tradeCount}회 · {neighbor.relation === 'allied' ? '가까운 친구 · 서로 더 자주 방문해요' : '특산물에 따라 나눔 보너스'}</small>
-            </div>
-          })}
-        </div>
-        <div className="territory-panel">
-          <div className="trade-panel-heading"><strong>🌿 함께 가꾸는 주변 자연</strong><span>{game.territories.length}곳의 자연 공간</span></div>
-          {game.territories.map((territory) => {
-            const neighbor = game.neighbors.find((item) => item.id === territory.neighborId)
-            return <div className={`territory-row territory-${territory.access}`} key={territory.id}>
-              <div className="territory-row-heading"><strong>{territory.name}</strong><b>{getTerritoryLabel(territory.access)}</b></div>
-              <small>{neighbor?.name}와 함께 돌보는 곳 · {territory.resourceLabel}</small>
-              <div className="territory-influence"><i><b style={{ width: `${Math.round((territory.localInfluence + territory.neighborInfluence) / 2)}%` }}/></i><span>우리와 이웃이 함께 가꾸는 정도</span></div>
-              <div className="territory-tension"><span>함께 가꾸는 정도</span><b>{Math.max(0, Math.min(100, Math.round((territory.localInfluence + territory.neighborInfluence) / 2)))}%</b></div>
-              <div className="diplomacy-actions">
-                {territory.access === 'neighbor' && <button type="button" disabled={!canNegotiateTerritoryAccess(game, territory.id)} onClick={() => { const next = negotiateTerritoryAccess(game, territory.id); setGame(next); setToast(next.log[0]) }}>자연 함께 돌보기 · 식량 4</button>}
-                {territory.access === 'shared' && <button type="button" disabled={!canSecureTerritory(game, territory.id)} onClick={() => { const next = secureTerritory(game, territory.id); setGame(next); setToast(next.log[0]) }}>함께 쉬는 쉼터 만들기 · 나무 10 · 돌 6</button>}
-                {territory.access === 'local' && <small className="caravan-status">이곳의 자연 자원을 함께 돌보고 이용합니다.</small>}
-                
-              </div>
-            </div>
-          })}
-        </div>
-        <div className="heritage-panel">
-          <div className="trade-panel-heading"><strong>🏺 마을의 문화와 축제</strong><span>{Object.values(game.artifacts).reduce((sum, value) => sum + value, 0)}점</span></div>
-          <div className="artifact-counts"><span>비파형 동검 모형 <b>{game.artifacts.liaoningDagger}</b></span><span>축제와 모임 거울 <b>{game.artifacts.bronzeMirror}</b></span><span>청동 방울 <b>{game.artifacts.ritualBell}</b></span><span>세형 동검 모형 <b>{game.artifacts.koreanDagger}</b></span></div>
-          {ARTIFACT_RECIPES.filter((recipe) => recipe.minEra === '청동기' ? game.era !== '신석기 정착기' : game.era === '초기 철기').map((recipe) => <div className="heritage-recipe" key={recipe.kind}><span><strong>{recipe.label}</strong><small>청동 {recipe.bronze} · 지식 {recipe.knowledge}</small></span><button type="button" disabled={!canCraftBronzeArtifact(game, recipe.kind)} onClick={() => { const next = craftBronzeArtifact(game, recipe.kind); setGame(next); setToast(next.log[0]) }}>제작</button></div>)}
-          <button className="ritual-button" type="button" disabled={!canHoldSeasonalRitual(game)} onClick={() => { const next = holdSeasonalRitual(game); setGame(next); setToast(next.log[0]) }}>계절 마을 축제 · 식량 8</button>
-          <small className="territory-note">청동 거울과 방울로 마을을 꾸미고, 계절마다 이웃과 작은 축제를 열어 보세요.</small>
-        </div>
-        <div className="peaceful-panel">
-          <div className="trade-panel-heading"><strong><Flower2 size={13}/> 평화로운 마을 생활</strong><span>오늘도 평온해요</span></div>
-          <p className="peaceful-copy">여기는 서두르지 않아도 되는 평화로운 마을이에요. 주민과 동물, 이웃을 돌보며 천천히 함께 성장해 보세요.</p>
-          <div className="peaceful-actions">
-            <button type="button" disabled={!canHoldVillagePicnic(game)} onClick={() => { const next = holdVillagePicnic(game); setGame(next); setToast(next.log[0]) }}><span>🧺</span><b>모두 함께 소풍</b><small>식량 8 · 기분과 우호도 상승</small></button>
-            <button type="button" disabled={!canTakeNatureWalk(game)} onClick={() => { const next = takeNatureWalk(game); setGame(next); setToast(next.log[0]) }}><span>🌿</span><b>숲길 산책</b><small>무료 · 기분과 지식 상승</small></button>
-          </div>
-          <div className="peaceful-facts"><span>🦌 사슴은 해치지 않고 멀리서 구경해요.</span><span>🤝 이웃과는 선물과 물건 나눔으로 친해져요.</span><span>🌱 식량이 부족해도 주민이 다치거나 떠나지 않아요.</span></div>
-        </div>
-        <div className="nature-life-panel">
-          <div className="trade-panel-heading"><strong>🌼 정원과 자연 도감</strong><span>{game.natureDiscoveries.length}/{NATURE_GUIDE.length}종 발견</span></div>
-          <p className="nature-copy">꽃과 향기 풀을 심고, 계절마다 만나는 자연 친구를 도감에 기록해 보세요.</p>
-          <div className="companion-activity-panel">
-            <div className="companion-activity-heading"><strong>아루와 아라의 오늘</strong><span>함께하는 작은 일</span></div>
-            <div className="companion-activity-actions">
-              <button type="button" disabled={!canCompanionCareGarden(game, 'aru')} onClick={() => { const next = assignCompanionGardenCare(game, 'aru'); setGame(next); setToast(next.log[0]) }}><span>🌱</span><b>아루, 정원 돌보기</b></button>
-              <button type="button" disabled={!canCompanionCareGarden(game, 'ara')} onClick={() => { const next = assignCompanionGardenCare(game, 'ara'); setGame(next); setToast(next.log[0]) }}><span>🌼</span><b>아라, 꽃 돌보기</b></button>
-              <button type="button" disabled={!canStartCompanionNatureWalk(game)} onClick={() => { const next = startCompanionNatureWalk(game); setGame(next); setToast(next.log[0]) }}><span>🦋</span><b>둘이서 숲길 산책</b></button>
-              <button type="button" disabled={!canPrepareFestival(game)} onClick={() => { const next = prepareFestival(game); setGame(next); setToast(next.log[0]) }}><span>🏮</span><b>축제 함께 준비</b></button>
-            </div>
-            <div className="festival-prep-meter"><span>축제 준비</span><i><b style={{ width: `${game.culture.festivalPrep ?? 0}%` }}/></i><strong>{game.culture.festivalPrep ?? 0}%</strong></div>
-            <div className="companion-activity-history">{(game.companionActivities ?? []).slice(-3).reverse().map((activity) => <span key={activity.id}>제{activity.day}일 · {activity.characterName}: {activity.title}</span>)}{!(game.companionActivities ?? []).length && <span>아루와 아라에게 작은 일을 부탁해 보세요.</span>}</div>
-          </div>
-          <div className="garden-action-grid">
-            {GARDEN_OPTIONS.map((option) => <button type="button" key={option.kind} disabled={!canPlantGarden(game, option.kind)} onClick={() => { const next = plantGarden(game, option.kind); setGame(next); setToast(next.log[0]) }}>
-              <span>{option.icon}</span><b>{option.label}</b><small>{game.creativeMode ? '재료 없이 심기' : costText(option.cost)}</small>
-            </button>)}
-          </div>
-          <div className="garden-summary"><span>🌱 정원 {game.gardens.length}/36</span><span>🌸 꽃과 풀의 성장 {game.gardens.length ? Math.round(game.gardens.reduce((sum, item) => sum + item.growth, 0) / game.gardens.length) : 0}%</span><span>🫐 열매 덤불 {game.gardens.filter((item) => item.kind === 'berry').length}곳</span></div>
-          <div className="nature-observe-list">
-            {NATURE_GUIDE.map((entry) => {
-              const found = game.natureDiscoveries.some((item) => item.species === entry.species)
-              const available = canObserveNature(game, entry.species)
-              const discovery = game.natureDiscoveries.find((item) => item.species === entry.species)
-              return <div className={`nature-entry ${found ? 'found' : ''}`} key={entry.species}>
-                <span className="nature-entry-icon">{entry.icon}</span><span className="nature-entry-copy"><b>{entry.label}</b><small>{found ? `${discovery?.discoveredDay}일째 발견 · ${entry.description}` : entry.description}</small></span>
-                <button type="button" disabled={found || !available} onClick={() => { const next = observeNature(game, entry.species); setGame(next); setToast(next.log[0]) }}>{found ? '기록됨' : available ? '관찰하기' : '다음에'}</button>
-              </div>
-            })}
-          </div>
-          <div className="season-festival-card">
-            <span className="season-festival-icon">{game.season === '봄' ? '🌷' : game.season === '여름' ? '✨' : game.season === '가을' ? '🍎' : '🔥'}</span>
-            <div><b>{game.season === '봄' ? '들꽃 맞이 축제' : game.season === '여름' ? '강가 반딧불 축제' : game.season === '가을' ? '풍성한 열매 나눔' : '모닥불 옛이야기 밤'}</b><small>주민과 이웃이 함께하는 작은 계절 모임 · {game.creativeMode ? '재료 없이' : '식량 3 · 4일 간격'}</small></div>
-            <button type="button" disabled={!canHoldSeasonalFestival(game)} onClick={() => { const next = holdSeasonalFestival(game); setGame(next); setToast(next.log[0]) }}>함께 즐기기</button>
-          </div>
-          <div className="festival-history">{game.festivals.slice(-2).reverse().map((festival) => <span key={festival.id}>제{festival.day}일 · {festival.title}</span>)}{game.festivals.length === 0 && <span>첫 축제를 열면 이곳에 마을의 추억이 남아요.</span>}</div>
-        </div>
-        <div className="culture-panel">
-          <div className="trade-panel-heading"><strong>🪨 마을의 추억과 문화</strong><span>마을의 자랑 {game.culture.prestige}</span></div>
-          <div className="culture-stats"><span>고인돌 {game.culture.dolmenCount}</span><span>축제와 모임 {game.culture.rituals}회</span><span>유물 {Object.values(game.artifacts).reduce((sum, n) => sum + n, 0)}점</span></div>
-          <label className="culture-leader-label" htmlFor="community-leader">마을 대표</label>
-          <div className="leader-select-row"><select id="community-leader" value={game.culture.leaderId ?? ''} onChange={(event) => { if (event.target.value) { const next = appointCommunityLeader(game, event.target.value); setGame(next); setToast(next.log[0]) } }}><option value="">대표 선택</option>{game.units.filter((unit) => (unit.ageDays ?? 420) >= 48).map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select><small>{game.units.find((unit) => unit.id === game.culture.leaderId)?.name ?? '아직 선출되지 않음'}</small></div>
-          <button className="ritual-button" type="button" disabled={!canHoldDolmenRite(game)} onClick={() => { const next = holdDolmenRite(game); setGame(next); setToast(next.log[0]) }}>고인돌 앞 옛이야기 모임 · 식량 8</button>
-          <div className="milestone-list">{game.culture.milestones.slice(-4).reverse().map((item) => <div key={item.id}><strong>제{item.day}일 · {item.title}</strong><small>{item.description}</small></div>)}{game.culture.milestones.length === 0 && <small>마을 축제, 큰돌 기념물, 여행와 시대 발전의 추억이 이곳에 쌓입니다.</small>}</div>
-        </div>
-        <div className="peninsula-panel">
-          <div className="trade-panel-heading"><strong><Compass size={13}/> 한반도 여행 지도</strong><span>{game.peninsula.regions.filter((region) => ['capital','outpost','settlement'].includes(region.status)).length}곳의 마을</span></div>
-          <svg className="peninsula-map" viewBox="0 0 100 100" role="img" aria-label="한반도 한반도 여행 지도">
-            <path d="M55 4 L69 9 L73 17 L70 24 L80 31 L73 40 L76 48 L69 55 L74 64 L65 74 L61 84 L52 93 L43 90 L40 80 L31 73 L27 63 L21 57 L25 48 L20 40 L29 31 L31 22 L40 17 L44 8 Z" fill="rgba(145,157,117,.23)" stroke="rgba(223,207,166,.65)" strokeWidth="1.4"/>
-            <path d="M48 8 Q42 25 50 37 T47 62 T53 89" fill="none" stroke="rgba(127,177,177,.55)" strokeWidth="1.5" strokeDasharray="2 2"/>
-            {game.peninsula.regions.map((region) => <g key={region.id}><circle cx={region.mapX} cy={region.mapY} r={region.status === 'capital' ? 4 : 3} fill={region.status === 'capital' ? '#f0cd7e' : ['outpost','settlement'].includes(region.status) ? '#a9d08f' : region.status === 'discovered' || region.status === 'expedition' ? '#d8b77d' : '#657365'} stroke="#18251e" strokeWidth="1"/><circle cx={region.mapX} cy={region.mapY} r={region.status === 'capital' ? 6 : 5} fill="none" stroke="rgba(247,232,200,.3)"/></g>)}
-          </svg>
-          <div className="region-list">{game.peninsula.regions.filter((region) => region.status !== 'capital').map((region) => {
-            const expedition = game.peninsula.expeditions.find((item) => item.regionId === region.id && item.status === 'travelling')
-            const status = region.status === 'undiscovered' ? '아직 가 보지 않은 곳' : region.status === 'expedition' ? '여행 중' : region.status === 'discovered' ? '새로운 곳 발견' : region.status === 'outpost' ? '작은 마을' : '이웃 마을'
-            return <div className="region-card" key={region.id}><div><strong>{region.name}</strong><small>{region.zone} · {region.specialtyLabel} · {status}</small><small>{region.resourceLabel}{region.population ? ` · 인구 ${region.population}` : ''}</small></div>{region.status === 'undiscovered' ? <button type="button" disabled={!canDispatchExpedition(game, region.id)} onClick={() => { const next = dispatchExpedition(game, region.id); setGame(next); setToast(next.log[0]) }}>함께 둘러보기 · 식량 8</button> : region.status === 'expedition' ? <small>도착까지 {Math.max(0, Math.ceil(((expedition?.arrivalTick ?? game.tick) - game.tick) / 42))}일</small> : region.status === 'discovered' ? <button type="button" disabled={!canEstablishOutpost(game, region.id)} onClick={() => { const next = establishOutpost(game, region.id); setGame(next); setToast(next.log[0]) }}>작은 마을 만들기 · 식량 10</button> : <button type="button" disabled={!canSupportOutpost(game, region.id)} onClick={() => { const next = supportOutpost(game, region.id); setGame(next); setToast(next.log[0]) }}>이웃 돕기 · 식량 6</button>}</div>
-          })}</div>
-          <small>새로운 곳을 둘러보고 마음에 들면 작은 마을을 만들 수 있습니다. 서부 평야·남부 해안은 신석기부터, 북동 산지·북서 물길은 청동기부터, 동남 골짜기는 초기 철기부터 개척할 수 있습니다. 지도는 역사적 국경이 아닌 게임용 개략도입니다.</small>
-        </div>
-        <div className="regional-network-panel">
-          <div className="trade-panel-heading"><strong>🏛️ 이웃 마을과 함께하는 모임</strong><span>함께한 시간 {regionalStanding.score}</span></div>
-          <strong className="regional-standing-title">{regionalStanding.title}</strong>
-          <small>가까운 이웃 {regionalStanding.alliedCount}곳 · 함께 가꾸는 곳 {regionalStanding.sharedTerritories + regionalStanding.controlledTerritories}곳</small>
-          {regionalStanding.memberNames.length > 0 && <small>연결된 취락: {regionalStanding.memberNames.join(' · ')}</small>}
-          <button type="button" disabled={!canConveneRegionalCouncil(game)} onClick={() => { const next = conveneRegionalCouncil(game); setGame(next); setToast(next.log[0]) }}>이웃 마을 모임 열기 · 식량 8 · 토기 1</button>
-          {game.regionalNetwork.leagueEstablished && <small className="caravan-status">이웃 마을 모임 {game.regionalNetwork.councilCount}회 · 함께 축제와 산책길을 준비합니다.</small>}
-          {!game.regionalNetwork.leagueEstablished && <small>가까운 이웃 마을 두 곳과 친해지면 작은 모임을 열 수 있습니다.</small>}
-        </div>
-        <div className="auto-work-row"><span><Heart size={13}/> 마을 친구들의 자유로운 일상</span><button type="button" className={game.calmScene === false ? 'switch on' : 'switch'} aria-pressed={game.calmScene === false} onClick={() => setGame((prev) => { const enable = prev.calmScene !== false; return { ...prev, calmScene: !enable, autoWork: enable, companionAutonomy: enable, units: enable ? prev.units : prev.units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined })) } })}>{game.calmScene === false ? '켜짐' : '차분하게'}</button></div>
-        <small className="companion-autonomy-note">차분한 모드에서는 선택한 친구와 동료 한 명만 함께 움직입니다. 켜면 주민들의 자율 작업과 일상 이동이 다시 시작됩니다.</small>
-        <div className="build-heading"><strong><Hammer size={14}/> 마을 꾸미기</strong><span>집과 정자, 꽃밭을 지어 보세요</span></div>
-        <button type="button" className={`creative-mode-toggle ${game.creativeMode ? 'active' : ''}`} aria-pressed={Boolean(game.creativeMode)} onClick={() => setGame((prev) => setCreativeMode(prev, !prev.creativeMode))}><span>{game.creativeMode ? '🌼 편안한 꾸미기 모드 켜짐' : '🧺 편안한 꾸미기 모드'}</span><small>{game.creativeMode ? '건축 재료 없이 자유롭게 지어요 · 시대 조건은 유지' : '켜면 건축 재료를 사용하지 않고 자유롭게 꾸밀 수 있어요'}</small></button>
-        <div className="build-list">
-          {visibleBuildings.map((item) => <button type="button" key={item.kind} className={`build-option ${buildMode === item.kind ? 'active' : ''}`} onClick={() => selectBuild(item.kind)} disabled={!canBuild(game, item.kind)}>
-            <span className="build-icon">{item.kind === 'farm' ? '🌱' : item.kind === 'campfire' ? '🔥' : item.kind === 'storage' ? '🧺' : item.kind === 'kiln' ? '🏺' : item.kind === 'bronze_workshop' ? '🟠' : item.kind === 'trade_post' ? '🛖' : item.kind === 'iron_furnace' ? '⚒️' : item.kind === 'palisade' ? '🌷' : item.kind === 'watchtower' ? '🌅' : item.kind === 'training_yard' ? '🛝' : item.kind === 'dolmen' ? '🪨' : '🏠'}</span>
-            <span><strong>{item.name}</strong><small>{game.creativeMode ? '재료 없이 지어요' : costText(item.cost)}</small></span>
-          </button>)}
-        </div>
-        {buildMode && <div className="recommended-site"><span>지형과 마을 동선을 고려한 추천 부지</span><button type="button" onClick={() => {
-          const point = recommendBuildingSite(game, buildMode)
-          if (!point) { setToast('추천할 수 있는 빈 땅이 없습니다.'); return }
-          const next = placeBuilding(game, buildMode, point)
-          setGame(next); setBuildMode(null)
-          setToast(next.buildings.length > game.buildings.length ? `${buildingNames[buildMode]} 추천 부지에 공사를 시작했습니다.` : next.log[0])
-        }}>추천 위치에 건설</button></div>}
-        <div className="age-progress"><div className="age-progress-heading"><strong><BookOpen size={13}/> 시대 발전</strong><span>지식 {game.knowledge}</span></div>
-          <div className="age-meter"><i style={{ width: `${Math.min(100, game.knowledge / (game.era === '신석기 정착기' ? 45 : game.era === '청동기' ? 130 : 300) * 100)}%` }}/></div>
-          <p>{ageCheck.reason}</p><button type="button" onClick={() => { const next = advanceEra(game); setGame(next); setToast(next.era !== game.era ? `${next.era} 시대에 진입했습니다!` : next.log[0]) }} disabled={!ageCheck.ok}>시대 발전</button>
-        </div>
-        <div className="game-log"><strong>최근 소식</strong>{game.log.slice(0,3).map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}</div>
-      </aside>
+      {showParentPanel && <aside className="game-sidebar parent-panel-open" aria-label="부모 메뉴">
+        <div className="game-side-heading"><div><span>보호자 안내</span><strong>놀이 기능은 아이 화면에 모아 두었어요</strong></div></div>
+        <p className="parent-menu-copy">친구와 산책하기, 마을 꾸미기, 동식물 관찰은 부모 메뉴가 아닌 아래의 놀이 메뉴에서 그대로 이용할 수 있습니다. 이 화면에는 별도의 관리·전투·교역 기능을 두지 않았습니다.</p>
+        <span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '자동 저장됨' : '저장 공간 확인 필요'}</span>
+        <button type="button" className="parent-menu-return" onClick={() => { setShowParentPanel(false); openKidTab('friends') }}>아이 놀이 메뉴 열기</button>
+      </aside>}
       {!showParentPanel && <section className="kid-hub" aria-label="어린이 놀이 메뉴">
         {kidPanelOpen && <div className="kid-panel">
           {kidTab === 'friends' && <>
@@ -2324,14 +2075,8 @@ export default function GameView() {
         </nav>
         {kidPanelOpen && <div className="kid-toast" role="status">{toast}</div>}
       </section>}
-      {showParentPanel && <div className="parent-panel-hint"><button type="button" onClick={() => setShowParentPanel(false)}>아이 놀이 화면으로 돌아가기</button><button type="button" onClick={() => setSpeed((value) => value === 0.5 ? 1 : value === 1 ? 2 : 0.5)}>속도 {speed}×</button><button type="button" onClick={startFreshGame}><RotateCcw size={13}/> 새 마을</button>{hasBackup && <button type="button" onClick={restorePreviousGame}>이전 마을 복원</button>}<span className={`save-indicator ${saveState}`}><span/> {saveState === 'saved' ? '자동 저장됨' : '저장 공간 확인 필요'}</span></div>}
-      {showParentPanel && <div className="game-hint"><MapPin size={12}/>{toast}<span> · 부모 관리 화면</span></div>}
-      {buildMode && <button className="cancel-build" type="button" onClick={() => { setBuildMode(null); setToast('건설을 취소했습니다.') }}>건설 취소</button>}
-      {selectedTarget && <div className="target-card"><strong>{resourceMeta[selectedTarget.kind].icon} {resourceMeta[selectedTarget.kind].label}</strong><span>남은 양 {selectedTarget.amount}</span><button type="button" onClick={() => setSelectedNode(null)}>×</button></div>}
+
     </section>
   )
 }
 
-function ResourceChip({ icon, label, value, warning = false }: { icon: string; label: string; value: number; warning?: boolean }) {
-  return <div className={`resource-chip${warning ? ' warning' : ''}`}><span>{icon}</span><small>{label}</small><strong>{value}</strong></div>
-}

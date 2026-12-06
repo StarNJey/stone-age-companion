@@ -469,7 +469,7 @@ export default function GameView() {
     ctx.fillRect(0, 0, MAP_W * TILE_W, MAP_H * DEPTH_STEP)
 
     // Blend unlike ground materials across a broad transition zone, not a sharp edge.
-    const blendWidth = 18
+    const blendWidth = 14
     for (let y = 0; y < MAP_H; y += 1) {
       for (let x = 0; x < MAP_W; x += 1) {
         const terrain = terrainAt(x, y, current.seed)

@@ -44,6 +44,14 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
+function colorWithAlpha(color: string, alpha: number): string {
+  const value = color.startsWith('#') ? color.slice(1) : color
+  if (!/^[0-9a-fA-F]{6}$/.test(value)) return color
+  const red = Number.parseInt(value.slice(0, 2), 16)
+  const green = Number.parseInt(value.slice(2, 4), 16)
+  const blue = Number.parseInt(value.slice(4, 6), 16)
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`
+}
 function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
 
@@ -420,6 +428,46 @@ export default function GameView() {
         ground.addColorStop(.16, baseColor)
         ground.addColorStop(1, terrain === 'water' ? '#62999d' : 'rgba(39,58,34,.055)')
         ctx.fillStyle = ground; ctx.fill()
+        // Feather only the borders where the material changes. Each neighboring
+        // tile blends toward the same shared boundary color, avoiding hard rectangular
+        // patches while preserving clear water, sand, grass, woodland, and hill regions.
+        const tileLeft = p.x - TILE_W / 2
+        const tileRight = p.x + TILE_W / 2
+        const tileTop = p.y - DEPTH_STEP / 2
+        const tileBottom = p.y + DEPTH_STEP / 2
+        const edgeNeighbors = [
+          { x: x - 1, y, side: 'left' as const },
+          { x: x + 1, y, side: 'right' as const },
+          { x, y: y - 1, side: 'top' as const },
+          { x, y: y + 1, side: 'bottom' as const },
+        ]
+        for (let edgeIndex = 0; edgeIndex < edgeNeighbors.length; edgeIndex += 1) {
+          const edge = edgeNeighbors[edgeIndex]
+          if (edge.x < 0 || edge.x >= MAP_W || edge.y < 0 || edge.y >= MAP_H) continue
+          const neighborTerrain = terrainAt(edge.x, edge.y, current.seed)
+          if (neighborTerrain === terrain) continue
+          const neighborColor = tileColor(neighborTerrain, seeded(current.seed, edge.x, edge.y), current.season)
+          const blendColor = colorWithAlpha(neighborColor, .46)
+          const blendWidth = 10 + seeded(current.seed, x, y, 5101 + edgeIndex) * 8
+          let blend: CanvasGradient
+          if (edge.side === 'left') {
+            blend = ctx.createLinearGradient(tileLeft, 0, tileLeft + blendWidth, 0)
+            blend.addColorStop(0, blendColor); blend.addColorStop(1, colorWithAlpha(neighborColor, 0))
+            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileTop, blendWidth, DEPTH_STEP)
+          } else if (edge.side === 'right') {
+            blend = ctx.createLinearGradient(tileRight - blendWidth, 0, tileRight, 0)
+            blend.addColorStop(0, colorWithAlpha(neighborColor, 0)); blend.addColorStop(1, blendColor)
+            ctx.fillStyle = blend; ctx.fillRect(tileRight - blendWidth, tileTop, blendWidth, DEPTH_STEP)
+          } else if (edge.side === 'top') {
+            blend = ctx.createLinearGradient(0, tileTop, 0, tileTop + blendWidth)
+            blend.addColorStop(0, blendColor); blend.addColorStop(1, colorWithAlpha(neighborColor, 0))
+            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileTop, TILE_W, blendWidth)
+          } else {
+            blend = ctx.createLinearGradient(0, tileBottom - blendWidth, 0, tileBottom)
+            blend.addColorStop(0, colorWithAlpha(neighborColor, 0)); blend.addColorStop(1, blendColor)
+            ctx.fillStyle = blend; ctx.fillRect(tileLeft, tileBottom - blendWidth, TILE_W, blendWidth)
+          }
+        }
         // Finish each ground tile with terrain-specific micro-texture. The marks are
         // seed-locked and stay inside the tile, so the surface reads as material,
         // not as a checkerboard of flat rectangles.

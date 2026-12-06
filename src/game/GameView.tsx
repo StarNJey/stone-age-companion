@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
 } from './world'
 import './game.css'
@@ -2597,6 +2597,24 @@ export default function GameView() {
         </div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
+      {(game.stoneAxeDurability ?? 0) > 0
+        ? <div className="stone-axe-status" aria-label={`돌도끼 내구도 ${game.stoneAxeDurability} / ${STONE_AXE_MAX_DURABILITY}`}>
+            <span>🪓 돌도끼</span>
+            <strong>{game.stoneAxeDurability}/{STONE_AXE_MAX_DURABILITY}</strong>
+            <i><b style={{ width: `${(game.stoneAxeDurability ?? 0) / STONE_AXE_MAX_DURABILITY * 100}%` }}/></i>
+          </div>
+        : <section className={`stone-axe-panel ${game.toolTutorialCompleted ? 'broken' : 'first-tool'}`} aria-label="돌도끼 제작 안내">
+            <strong>{game.toolTutorialCompleted ? '돌도끼가 부러졌어요' : '첫 번째 도구 만들기'}</strong>
+            <p>{game.toolTutorialCompleted
+              ? '돌도끼는 오래 쓰면 부러져요. 재료를 모아 새 돌도끼를 만들어 주세요.'
+              : '나무·풀·돌을 채집하려면 돌도끼가 필요해요. 시작 재료를 준비했으니 아래 재료로 첫 돌도끼를 만들어 보세요.'}</p>
+            <div className="stone-axe-recipe">
+              <span>🪵 나무 {game.stock.wood}/2</span><span>🪨 돌 {game.stock.stone}/1</span><span>🌿 풀 {game.stock.fiber}/1</span>
+            </div>
+            <button type="button" disabled={!canCraftStoneAxe(game)} onClick={() => setGame((current) => craftStoneAxe(current))}>
+              <span>🪓</span> {game.toolTutorialCompleted ? '새 돌도끼 만들기' : '돌도끼 만들기'}
+            </button>
+          </section>}
       {natureEncounter && (() => {
         const entry = NATURE_GUIDE.find((item) => item.species === natureEncounter.species)
         if (!entry) return null

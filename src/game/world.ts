@@ -373,8 +373,6 @@ export function loadGame(): GameState {
     const gardens = Array.isArray(parsed.gardens)
       ? parsed.gardens.map((garden) => ({ ...shiftPoint(garden), care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 }))
       : []
-    const buildings = parsed.buildings.map((building) => shiftPoint(building))
-    const gardens = Array.isArray(parsed.gardens) ? parsed.gardens.map((garden) => ({ ...shiftPoint(garden), care: garden.care ?? 45, lastTendedDay: garden.lastTendedDay ?? -99 })) : []
     const calmScene = parsed.calmScene ?? true
     const loadedUnits = calmScene
       ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, newGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, SAVE_KEY
 } from './world'
 import './game.css'
@@ -1589,7 +1589,6 @@ export default function GameView() {
         ctx.restore()
         labelY = -h - 6
         bubbleY = labelY - 20
-        statusY = -h + 8
       } else {
         const portrait = characterImagesRef.current[unit.id]
         if (portrait?.complete && portrait.naturalWidth > 0) {

@@ -61,7 +61,7 @@ assert(world.loadGame().creativeMode === true, '편안한 꾸미기 모드 설�
 let wildlife = world.newGame(123)
 wildlife = {
   ...wildlife,
-  nodes: [...wildlife.nodes, { id: 'friendly-deer', kind: 'deer', x: 9, y: 11, amount: 1, max: 1 }],
+  nodes: [...wildlife.nodes, { id: 'friendly-deer', kind: 'deer', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 11, amount: 1, max: 1 }],
   selectedUnit: 'player',
   calmScene: false,
   autoWork: false,
@@ -138,7 +138,7 @@ let visitors = world.newGame(12345)
 visitors = {
   ...visitors,
   era: '청동기',
-  buildings: [...visitors.buildings, { id: 'friendly-meeting-place', kind: 'trade_post', x: 9, y: 12, progress: 100 }],
+  buildings: [...visitors.buildings, { id: 'friendly-meeting-place', kind: 'trade_post', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 12, progress: 100 }],
   stock: { ...visitors.stock, food: 90, pottery: 5, grain: 30, clay: 10, stone: 20 },
 }
 assert(world.canInviteCaravan(visitors, 'riverfolk'), '이웃 방문 초대 가능')
@@ -167,7 +167,7 @@ const hearthFoodBefore = hearthRest.stock.food
 hearthRest = world.startCompanionHearthRest(hearthRest)
 assert(hearthRest.units.filter((unit) => ['aru', 'ara'].includes(unit.id)).every((unit) => unit.companionTask === 'hearth_chat'), '두 친구가 함께 모닥불 휴식 시작')
 assert(hearthRest.stock.food === hearthFoodBefore, '모닥불 휴식은 식량을 소비하지 않음')
-const movingBuddy = { ...world.newGame(993), units: world.newGame(993).units.map((unit) => unit.id === 'aru' ? { ...unit, order: 'move', path: [{ x: 8, y: 11 }] } : unit) }
+const movingBuddy = { ...world.newGame(993), units: world.newGame(993).units.map((unit) => unit.id === 'aru' ? { ...unit, order: 'move', path: [{ x: world.MAP_HOME_OFFSET_X + 8, y: world.MAP_HOME_OFFSET_Y + 11 }] } : unit) }
 assert(!world.canStartCompanionHearthRest(movingBuddy), '모닥불 휴식은 직접 명령한 이동을 중단하지 않음')
 
 // Previous save formats retain the settlement but are converted to peaceful version 15.
@@ -242,7 +242,7 @@ seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY * 6)
 assert(seasonVillage.day === 7 && seasonVillage.season === '봄', '봄은 7일 동안 유지')
 seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY)
 assert(seasonVillage.day === 8 && seasonVillage.season === '여름' && seasonVillage.seasonStartDay === 8, '8일째 여름으로 천천히 전환')
-let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: 9, y: 10, plantedDay: 1, growth: 100 }] }
+let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 10, plantedDay: 1, growth: 100 }] }
 const foodBeforeBerry = berryVillage.stock.food
 const berryControl = world.tickGame({ ...berryVillage, gardens: [] }, 1)
 berryVillage = world.tickGame(berryVillage, 1)
@@ -312,7 +312,7 @@ console.log('자연 생활 검사 통과: 정원 돌봄, 캐릭터별 숲길 산
 let autonomousVillage = { ...world.newGame(616), calmScene: false, companionAutonomy: true, autoWork: true }
 autonomousVillage = {
   ...autonomousVillage,
-  gardens: [{ id: 'test-wildflower', x: 10, y: 10, kind: 'wildflower', plantedDay: 1, growth: 30, care: 30, lastTendedDay: -1 }],
+  gardens: [{ id: 'test-wildflower', x: world.MAP_HOME_OFFSET_X + 10, y: world.MAP_HOME_OFFSET_Y + 10, kind: 'wildflower', plantedDay: 1, growth: 30, care: 30, lastTendedDay: -1 }],
   tick: 7,
 }
 autonomousVillage = world.tickGame(autonomousVillage, 1)
@@ -332,7 +332,7 @@ assert(eveningVillage.companionActivities.some((item) => item.kind === 'hearth_c
 assert(eveningVillage.relationships.find((bond) => bond.a === 'aru' && bond.b === 'ara')?.affinity > 82, '모닥불 대화로 두 동료 친밀도 상승')
 assert(eveningVillage.units.find((unit) => unit.id === 'aru')?.ambientText, '모닥불 대화 후 말풍선 표시')
 let manualPriority = { ...world.newGame(619), calmScene: false, companionAutonomy: true, autoWork: true, tick: 8 }
-manualPriority = world.orderMove(manualPriority, 'aru', { x: 9, y: 10 })
+manualPriority = world.orderMove(manualPriority, 'aru', { x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 10 })
 manualPriority = world.tickGame(manualPriority, 1)
 assert(manualPriority.units.find((unit) => unit.id === 'aru')?.companionTask == null, '플레이어가 직접 이동을 지시하면 자율 일상이 덮어쓰지 않음')
 let oldAutonomySave = { ...world.newGame(620), version: 15, companionAutonomy: undefined }

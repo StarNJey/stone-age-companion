@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const source = fs.readFileSync(path.join(root, 'src/game/world.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/game/GameView.tsx'), 'utf8')
+const cssSource = fs.readFileSync(path.join(root, 'src/game/game.css'), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -15,8 +17,42 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(`평화로운 마을 검사 실패: ${message}`)
 }
 
+// Background props must not be culled when Aru or Ara approaches them.
+assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
+assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
+assert(viewSource.includes('const blendWidth = 14'), '서로 다른 바닥 재질 사이에 충분히 넓은 색상 전환을 적용')
+assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
+assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
+assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
+assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
+
+assert(viewSource.includes('stone-axe-panel') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
+assert(!viewSource.includes('// Keep unvisited ground almost black') && !viewSource.includes("rgba(3, 9, 13, .88)") && viewSource.includes('// Foreground canopy occlusion'), '시야 음영 없이 전체 지도를 표시하면서 전경 나무 수관 가림은 유지')
+
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
+assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
+assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
+assert(viewSource.includes('perchedOnTreeId') && viewSource.includes('perchedTreeIds.has(node.id)'), '다람쥐는 실제 나무에 앉고 해당 나무 수관이 다람쥐를 덮지 않음')
+assert(viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * .78'), '나무 우측 잎 확장과 동일 비율의 전경 수관')
+assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
+assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
+assert(viewSource.includes("gameWeather === 'sunny'") && viewSource.includes("gameWeather === 'cloudy'") && viewSource.includes('<Moon'), '상단 상태 아이콘은 밤·맑음·흐림·비에 맞춰 구분')
+assert(viewSource.includes('bezierCurveTo(edge + 40, -treeHeight * .43') && viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight'), '나무 우측 잎은 원래 수관과 연결된 곡선 외곽으로 이어짐')
+assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('animal.perchedOnTreeId'), '다람쥐는 나무 줄기와 연결된 가지 위치에 고정')
+assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
+assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
+assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
+assert(viewSource.includes('const scenicTreeKeys = new Set') && viewSource.includes('scenicTreeKeys.has(key)'), '전체 맵 장식물 배치는 집합 조회로 최적화')
+assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
+assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
+assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐는 나무 줄기에서 뻗은 가지 위에 앉음')
+assert(!viewSource.slice(viewSource.indexOf('// Foreground canopy occlusion'), viewSource.indexOf('// No raid markers')).includes('drawTreeEdgeFoliage'), '나무가 가까워져도 우측 잎이 이중으로 그려지거나 크기가 달라지지 않음')
+
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
+assert(game.mapVersion === 2, '새 마을은 확장 맵 버전으로 시작')
+assert(game.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '아루는 확장 맵 중앙 정착지에서 시작')
 assert(game.version === 16, '아루·아라 자율 일상 저장 버전')
 assert(game.seasonStartDay === game.day, '새 마을은 현재 계절 시작일을 저장')
 assert(game.calmScene === true && game.autoWork === false && game.companionAutonomy === false, '새 마을은 차분한 캐릭터 중심 모드로 시작')
@@ -41,7 +77,7 @@ assert(world.loadGame().creativeMode === true, '편안한 꾸미기 모드 설�
 let wildlife = world.newGame(123)
 wildlife = {
   ...wildlife,
-  nodes: [...wildlife.nodes, { id: 'friendly-deer', kind: 'deer', x: 9, y: 11, amount: 1, max: 1 }],
+  nodes: [...wildlife.nodes, { id: 'friendly-deer', kind: 'deer', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 11, amount: 1, max: 1 }],
   selectedUnit: 'player',
   calmScene: false,
   autoWork: false,
@@ -60,14 +96,16 @@ let calmMotion = world.newGame(777)
 calmMotion = {
   ...calmMotion,
   units: calmMotion.units.map((unit) => unit.id === 'aru'
-    ? { ...unit, path: [{ x: 8, y: 11 }], order: 'move' }
+    ? { ...unit, path: [{ x: world.MAP_HOME_OFFSET_X + 8, y: world.MAP_HOME_OFFSET_Y + 11 }], order: 'move' }
     : unit.id === 'player'
       ? { ...unit, x: 4, y: 4, path: [{ x: 5, y: 4 }], order: 'move' }
       : unit),
 }
 calmMotion.units.push({ id: 'quiet-settler', name: '주민', color: '#9a8a70', x: 2, y: 2, path: [{ x: 3, y: 2 }], targetId: null, order: 'move', progress: 0, health: 100, autonomous: true, role: 'general', mood: 70, ageDays: 420, lifeStage: 'adult', generation: 0, parents: [] })
 calmMotion = world.tickGame(calmMotion, 1)
-assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 8, '선택된 주인공은 직접 이동 가능')
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '차분한 장면의 주인공 이동은 경제 시계와 분리')
+calmMotion = world.advanceCompanionMovement(calmMotion)
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 8, '선택된 주인공은 빠른 이동 시계로 실제 이동')
 assert(calmMotion.units.find((unit) => unit.id === 'player')?.x === 4 && calmMotion.units.find((unit) => unit.id === 'player')?.path.length === 0, '익명 플레이어 경로는 차분한 장면에서 정지')
 assert(calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.x === 2 && calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.path.length === 0, '배경 주민은 차분한 장면에서 움직이지 않음')
 
@@ -116,7 +154,7 @@ let visitors = world.newGame(12345)
 visitors = {
   ...visitors,
   era: '청동기',
-  buildings: [...visitors.buildings, { id: 'friendly-meeting-place', kind: 'trade_post', x: 9, y: 12, progress: 100 }],
+  buildings: [...visitors.buildings, { id: 'friendly-meeting-place', kind: 'trade_post', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 12, progress: 100 }],
   stock: { ...visitors.stock, food: 90, pottery: 5, grain: 30, clay: 10, stone: 20 },
 }
 assert(world.canInviteCaravan(visitors, 'riverfolk'), '이웃 방문 초대 가능')
@@ -145,7 +183,7 @@ const hearthFoodBefore = hearthRest.stock.food
 hearthRest = world.startCompanionHearthRest(hearthRest)
 assert(hearthRest.units.filter((unit) => ['aru', 'ara'].includes(unit.id)).every((unit) => unit.companionTask === 'hearth_chat'), '두 친구가 함께 모닥불 휴식 시작')
 assert(hearthRest.stock.food === hearthFoodBefore, '모닥불 휴식은 식량을 소비하지 않음')
-const movingBuddy = { ...world.newGame(993), units: world.newGame(993).units.map((unit) => unit.id === 'aru' ? { ...unit, order: 'move', path: [{ x: 8, y: 11 }] } : unit) }
+const movingBuddy = { ...world.newGame(993), units: world.newGame(993).units.map((unit) => unit.id === 'aru' ? { ...unit, order: 'move', path: [{ x: world.MAP_HOME_OFFSET_X + 8, y: world.MAP_HOME_OFFSET_Y + 11 }] } : unit) }
 assert(!world.canStartCompanionHearthRest(movingBuddy), '모닥불 휴식은 직접 명령한 이동을 중단하지 않음')
 
 // Previous save formats retain the settlement but are converted to peaceful version 15.
@@ -176,7 +214,9 @@ let natureVillage = world.newGame(2026)
 assert(Array.isArray(natureVillage.gardens) && natureVillage.gardens.length === 0, '새 마을은 빈 정원으로 시작')
 assert(Array.isArray(natureVillage.natureDiscoveries) && natureVillage.natureDiscoveries.length === 0, '새 자연 도감은 비어 있음')
 assert(Array.isArray(natureVillage.festivals) && natureVillage.festivals.length === 0, '새 축제 기록은 비어 있음')
-assert(world.canPlantGarden(natureVillage, 'wildflower'), '초원에 들꽃 정원을 만들 수 있음')
+// Supply the materials used by this isolated garden test; a fresh town now has to gather them.
+natureVillage = { ...natureVillage, stock: { ...natureVillage.stock, fiber: 2 } }
+assert(world.canPlantGarden(natureVillage, 'wildflower'), '재료를 준비한 뒤 초원에 들꽃 정원을 만들 수 있음')
 natureVillage = world.plantGarden(natureVillage, 'wildflower')
 assert(natureVillage.gardens.length === 1 && natureVillage.gardens[0].kind === 'wildflower', '들꽃 정원이 지도 좌표와 함께 저장')
 const oldGrowth = natureVillage.gardens[0].growth
@@ -220,12 +260,13 @@ seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY * 6)
 assert(seasonVillage.day === 7 && seasonVillage.season === '봄', '봄은 7일 동안 유지')
 seasonVillage = world.tickGame(seasonVillage, world.TICKS_PER_DAY)
 assert(seasonVillage.day === 8 && seasonVillage.season === '여름' && seasonVillage.seasonStartDay === 8, '8일째 여름으로 천천히 전환')
-let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: 9, y: 10, plantedDay: 1, growth: 100 }] }
+let berryVillage = { ...world.newGame(2050), day: 3, tick: world.TICKS_PER_DAY - 1, gardens: [{ id: 'berry-test', kind: 'berry', x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 10, plantedDay: 1, growth: 100 }] }
 const foodBeforeBerry = berryVillage.stock.food
 const berryControl = world.tickGame({ ...berryVillage, gardens: [] }, 1)
 berryVillage = world.tickGame(berryVillage, 1)
 assert(berryVillage.stock.food === berryControl.stock.food + 1 && berryVillage.stock.food > foodBeforeBerry - berryVillage.units.length, '완전히 자란 열매 덤불은 나흘마다 열매 수확')
 let allGardens = world.newGame(2070)
+allGardens = { ...allGardens, stock: { ...allGardens.stock, fiber: 4, wood: 3 } }
 for (const kind of ['wildflower', 'herb', 'berry', 'waterlily']) {
   assert(world.canPlantGarden(allGardens, kind), `${kind} 정원 배치 가능`)
   allGardens = world.plantGarden(allGardens, kind)
@@ -250,6 +291,7 @@ assert(v15Migrated.version === 16 && v15Migrated.calmScene === true && v15Migrat
 
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = { ...world.newGame(2190), calmScene: false }
+livedVillage = { ...livedVillage, stock: { ...livedVillage.stock, fiber: 2 } }
 livedVillage = world.plantGarden(livedVillage, 'wildflower')
 const beforeCare = livedVillage.gardens[0].growth
 assert(world.canCompanionCareGarden(livedVillage, 'aru'), '정원이 있으면 아루에게 돌봄을 맡길 수 있음')
@@ -290,7 +332,7 @@ console.log('자연 생활 검사 통과: 정원 돌봄, 캐릭터별 숲길 산
 let autonomousVillage = { ...world.newGame(616), calmScene: false, companionAutonomy: true, autoWork: true }
 autonomousVillage = {
   ...autonomousVillage,
-  gardens: [{ id: 'test-wildflower', x: 10, y: 10, kind: 'wildflower', plantedDay: 1, growth: 30, care: 30, lastTendedDay: -1 }],
+  gardens: [{ id: 'test-wildflower', x: world.MAP_HOME_OFFSET_X + 10, y: world.MAP_HOME_OFFSET_Y + 10, kind: 'wildflower', plantedDay: 1, growth: 30, care: 30, lastTendedDay: -1 }],
   tick: 7,
 }
 autonomousVillage = world.tickGame(autonomousVillage, 1)
@@ -310,7 +352,7 @@ assert(eveningVillage.companionActivities.some((item) => item.kind === 'hearth_c
 assert(eveningVillage.relationships.find((bond) => bond.a === 'aru' && bond.b === 'ara')?.affinity > 82, '모닥불 대화로 두 동료 친밀도 상승')
 assert(eveningVillage.units.find((unit) => unit.id === 'aru')?.ambientText, '모닥불 대화 후 말풍선 표시')
 let manualPriority = { ...world.newGame(619), calmScene: false, companionAutonomy: true, autoWork: true, tick: 8 }
-manualPriority = world.orderMove(manualPriority, 'aru', { x: 9, y: 10 })
+manualPriority = world.orderMove(manualPriority, 'aru', { x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 10 })
 manualPriority = world.tickGame(manualPriority, 1)
 assert(manualPriority.units.find((unit) => unit.id === 'aru')?.companionTask == null, '플레이어가 직접 이동을 지시하면 자율 일상이 덮어쓰지 않음')
 let oldAutonomySave = { ...world.newGame(620), version: 15, companionAutonomy: undefined }
@@ -324,10 +366,10 @@ console.log('아루·아라 자율 일상 검사 통과: 아침 정원·산책, 
 let exploration = world.newGame(3321)
 exploration = { ...exploration, selectedUnit: 'aru' }
 const oldLogLength = exploration.log.length
-const guided = world.steerUnit(exploration, 'aru', { x: 9, y: 11 })
-assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '방향 패드는 아루에게 실제 이동 경로를 지정')
-assert(guided.log.length === oldLogLength, '방향 패드의 연속 조작은 활동 기록을 과도하게 쌓지 않음')
-const walking = world.tickGame(guided, 1)
+const guided = world.steerUnit(exploration, 'aru', { x: world.MAP_HOME_OFFSET_X + 9, y: world.MAP_HOME_OFFSET_Y + 11 })
+assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '목표 지점 선택은 아루에게 실제 이동 경로를 지정')
+assert(guided.log.length === oldLogLength, '이동 경로 변경은 활동 기록을 과도하게 쌓지 않음')
+const walking = world.advanceCompanionMovement(guided)
 assert(walking.units.find((unit) => unit.id === 'aru').x !== exploration.units.find((unit) => unit.id === 'aru').x || walking.units.find((unit) => unit.id === 'aru').y !== exploration.units.find((unit) => unit.id === 'aru').y, '이동 중인 아루는 실제 타일을 이동')
 assert(walking.units.find((unit) => unit.id === 'ara').path.length > 0 || walking.units.find((unit) => unit.id === 'ara').order === 'move', '선택하지 않은 아라는 아루가 지나온 길을 따라오기 시작')
 assert(world.NATURE_GUIDE.some((entry) => entry.species === 'rabbit') && world.NATURE_GUIDE.some((entry) => entry.species === 'squirrel'), '숲토끼와 다람쥐는 자연 도감에 등록')
@@ -337,3 +379,273 @@ assert(rabbitObserved.natureDiscoveries.some((entry) => entry.species === 'rabbi
 const squirrelObserved = world.observeNature(rabbitObserved, 'squirrel')
 assert(squirrelObserved.natureDiscoveries.some((entry) => entry.species === 'squirrel'), '다람쥐 발견이 도감에 저장')
 console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 따라오기, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
+
+// Terrain should form connected landscape regions rather than isolated tile noise.
+for (const seed of [123, 12345, 31415, 2026, 55555]) {
+  let transitions = 0
+  let comparisons = 0
+  const counts = new Map()
+  for (let y = 0; y < world.MAP_H; y += 1) {
+    for (let x = 0; x < world.MAP_W; x += 1) {
+      const terrain = world.terrainAt(x, y, seed)
+      counts.set(terrain, (counts.get(terrain) ?? 0) + 1)
+      if (x + 1 < world.MAP_W) {
+        comparisons += 1
+        if (terrain !== world.terrainAt(x + 1, y, seed)) transitions += 1
+      }
+      if (y + 1 < world.MAP_H) {
+        comparisons += 1
+        if (terrain !== world.terrainAt(x, y + 1, seed)) transitions += 1
+      }
+    }
+  }
+  assert(transitions / comparisons < 0.32, `seed ${seed}: 지형은 한 칸씩 흩어지지 않고 연결된 영역을 형성`)
+  assert((counts.get('forest') ?? 0) > 45, `seed ${seed}: 숲 지역이 충분히 생성`)
+  assert((counts.get('hill') ?? 0) > 60, `seed ${seed}: 언덕 지역이 충분히 생성`)
+  assert((counts.get('hill') ?? 0) < 5000, `seed ${seed}: 언덕이 지도 절반을 덮지 않고 작은 자연 패치로 제한`)
+  assert((counts.get('desert') ?? 0) > 300 && (counts.get('desert') ?? 0) < 5000, `seed ${seed}: 진한 갈색 사막은 제한된 단일 생태 구역으로 생성`)
+  assert((counts.get('meadow') ?? 0) > 10, `seed ${seed}: 초지 지역이 생성`)
+  for (let y = world.MAP_HOME_OFFSET_Y + 7; y <= world.MAP_HOME_OFFSET_Y + 15; y += 1) {
+    for (let x = world.MAP_HOME_OFFSET_X + 3; x <= world.MAP_HOME_OFFSET_X + 12; x += 1) {
+      if (Math.hypot(x - world.MAP_HOME_CENTER.x, y - world.MAP_HOME_CENTER.y) < 4.8) {
+        const terrain = world.terrainAt(x, y, seed)
+        assert(terrain !== 'hill' && terrain !== 'forest', `seed ${seed}: 시작 정착지 주변의 열린 공간 유지`)
+      }
+    }
+  }
+}
+console.log('지형 연결성 검사 통과: 타일 얼룩 억제, 숲·언덕·초지·사막 분포, 시작 정착지 개방 공간')
+const desertSeed = 12345
+assert(world.terrainAt(Math.round(world.MAP_W * .16), Math.round(world.MAP_H * .53), desertSeed) === 'desert', '사막 지형은 지도 한 곳의 중심부에 모여 생성')
+assert(world.terrainAt(Math.round(world.MAP_HOME_CENTER.x), Math.round(world.MAP_HOME_CENTER.y), desertSeed) !== 'desert', '시작 마을은 사막 구역과 겹치지 않음')
+const shallowWorld = world.newGame(88221)
+let shallowGoal = null
+let shallowDistance = Infinity
+let deepGoal = null
+for (let y = 3; y < world.MAP_H - 3; y += 1) {
+  const riverX = Math.round(world.MAP_W * .577 + Math.sin(y * .038) * 22 + Math.sin(y * .017) * 13)
+  const candidate = { x: riverX - 5, y }
+  if (world.terrainAt(candidate.x, candidate.y, shallowWorld.seed) === 'shallowWater') {
+    const unit = shallowWorld.units.find((item) => item.id === 'aru')
+    const distance = Math.abs(unit.x - candidate.x) + Math.abs(unit.y - candidate.y)
+    if (distance > 5 && distance < shallowDistance) { shallowGoal = candidate; shallowDistance = distance; deepGoal = { x: riverX, y } }
+  }
+}
+assert(shallowGoal && deepGoal, '강 가장자리에 걸어 들어갈 수 있는 얕은 물과 가운데 깊은 물이 모두 생성')
+const shallowRoute = world.orderMove(shallowWorld, 'aru', shallowGoal)
+const shallowPath = shallowRoute.units.find((unit) => unit.id === 'aru').path
+assert(shallowPath.length > 0 && shallowPath.at(-1).x === shallowGoal.x && shallowPath.at(-1).y === shallowGoal.y, '아루는 얕은 물가까지 실제 이동 경로를 찾음')
+assert(shallowPath.every((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) !== 'water'), '얕은 물로 가는 경로도 깊은 물을 통과하지 않음')
+const deepRoute = world.orderMove(shallowWorld, 'aru', deepGoal)
+assert(!deepRoute.units.find((unit) => unit.id === 'aru').path.some((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) === 'water'), '가운데 깊은 물은 계속 이동 경로에서 차단')
+assert(shallowWorld.nodes.filter((node) => node.kind === 'fish').every((node) => world.terrainAt(node.x, node.y, shallowWorld.seed) === 'shallowWater'), '채집 물고기 자원은 얕은 물가에만 배치')
+assert((shallowWorld.exploredChunks ?? []).length > 0, '새 게임은 시작 주변 탐험 구역을 저장')
+let fogWalk = world.orderMove(shallowWorld, 'aru', { x: world.MAP_HOME_OFFSET_X - 22, y: world.MAP_HOME_OFFSET_Y - 7 })
+const fogInitial = new Set(shallowWorld.exploredChunks ?? [])
+for (let step = 0; step < 40 && fogWalk.units.find((unit) => unit.id === 'aru').path.length; step += 1) fogWalk = world.advanceCompanionMovement(fogWalk)
+assert((fogWalk.exploredChunks ?? []).some((key) => !fogInitial.has(key)), '동료가 이동하면 새 탐험 청크가 추가되고 이전 탐험 기록은 유지')
+assert(['cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus'].every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '추가된 사막·얕은 물 생물이 자연 도감에 등록')
+assert(viewSource.includes("addPatch('cactus', desert ?? undefined, 5, ['desert']") && viewSource.includes("addPatch('scorpion', desert ?? undefined, 3, ['desert']") && viewSource.includes("addPatch('desertFox', desert ?? undefined, 1, ['desert']") && viewSource.includes("addPatch('oasis', desert ?? undefined, 1, ['desert']"), '선인장·전갈·사막 여우·오아시스는 사막 안에만 등장')
+assert(viewSource.includes("addPatch('fish', shallowBanks[0], 4, ['shallowWater']") && viewSource.includes("addPatch('frog', shallowBanks[0], 3, ['shallowWater']") && viewSource.includes("addPatch('lotus', shallowBanks[1] ?? shallowBanks[0], 4, ['shallowWater']"), '물고기·개구리·연꽃은 얕은 물가에만 등장')
+console.log('사막·얕은 물·이동·탐험 시야 검사 통과: 깊은 물 차단, 얕은 물 통과, 사막 중심, 탐험 기록 저장')
+
+// A legacy 26×20 save is shifted into the center of the expanded map exactly once.
+let oldMap = world.newGame(5150)
+const oldMapUnits = oldMap.units.map((unit) => ({
+  ...unit,
+  x: unit.x - world.MAP_HOME_OFFSET_X,
+  y: unit.y - world.MAP_HOME_OFFSET_Y,
+  path: unit.path.map((point) => ({ x: point.x - world.MAP_HOME_OFFSET_X, y: point.y - world.MAP_HOME_OFFSET_Y })),
+}))
+const oldMapNodes = oldMap.nodes
+  .filter((node) => node.x >= world.MAP_HOME_OFFSET_X && node.x < world.MAP_HOME_OFFSET_X + 26 && node.y >= world.MAP_HOME_OFFSET_Y && node.y < world.MAP_HOME_OFFSET_Y + 20)
+  .map((node) => ({ ...node, x: node.x - world.MAP_HOME_OFFSET_X, y: node.y - world.MAP_HOME_OFFSET_Y }))
+const oldMapBuildings = oldMap.buildings.map((building) => ({ ...building, x: building.x - world.MAP_HOME_OFFSET_X, y: building.y - world.MAP_HOME_OFFSET_Y }))
+oldMap = { ...oldMap, mapVersion: 1, units: oldMapUnits, nodes: oldMapNodes, buildings: oldMapBuildings, gardens: [], jointProjects: [] }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(oldMap), setItem: () => {} } }
+const expandedSave = world.loadGame()
+assert(expandedSave.mapVersion === 2, '기존 저장은 확장 맵 버전으로 한 번만 이전')
+assert(expandedSave.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '기존 저장의 아루 위치를 중앙 정착지로 보존')
+assert(expandedSave.buildings.find((building) => building.kind === 'campfire')?.x === world.MAP_HOME_OFFSET_X + 7, '기존 저장의 모닥불 위치를 중앙 정착지로 보존')
+assert(expandedSave.nodes.every((node) => node.x >= world.MAP_HOME_OFFSET_X && node.x < world.MAP_HOME_OFFSET_X + 26), '기존 자원 좌표를 새 맵으로 옮김')
+console.log('확장 맵 저장 이전 검사 통과: 기존 마을·주민·자원을 중앙에 보존')
+
+// Large-map responsiveness: preserve immutable resource arrays between ticks,
+// reuse scene indices, and only search a small village area for decorations.
+assert(source.includes('let nodesCloned = false') && source.includes('nodes: state.nodes'), '자원 노드 배열은 실제 채집이 바뀌기 전까지 틱마다 복제하지 않음')
+assert(source.includes('const minX = Math.max(1, Math.floor(centerX - 18))') && source.includes('const maxX = Math.min(MAP_W - 2, Math.ceil(centerX + 18))'), '건물 추천은 정착지 주변 반경에서만 후보를 탐색')
+assert(source.includes('const terrainCache = new Map<number, Uint8Array>()') && source.includes('function calculateTerrainAt'), '지형 계산 결과는 월드별 캐시')
+assert(viewSource.includes('nodesByChunk') && viewSource.includes('renderIndex.occupiedSignature !== occupiedSignature'), '화면 자원 렌더링은 청크 인덱스를 재사용')
+assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '동물 배치 계산은 매 틱 건물 배열 복제로 다시 실행되지 않음')
+assert(viewSource.includes('const timer = window.setTimeout(() => { saveGame(game) }, 700)') && viewSource.includes('return () => window.clearTimeout(timer)'), '대형 저장 데이터는 상태 변경 후 700ms 지연 저장하고 이전 타이머를 취소')
+assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
+
+const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물 21종이 자연 도감에 등록')
+assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
+assert(viewSource.includes('function natureGreeting') && viewSource.includes('const fallback = { aru: `처음 보는') && viewSource.includes('lines[species] ?? fallback'), '확장된 모든 생물은 종별 인사말 또는 이름을 넣은 자연스러운 기본 대사로 소개')
+assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
+assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
+assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
+assert(viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)'), '자원 나무의 기본 그림과 전경 수관에 같은 잎 보정을 적용')
+assert(viewSource.includes('natureMarkerPosition') && viewSource.includes('time / (marker.species === \'desertFox\' ? 7200 : 9200)'), '자연 도감 대상도 천천히 이동하며 클릭 위치가 움직임을 따라감')
+assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
+assert(!viewSource.includes("rgba(3, 9, 13, .88)") && !viewSource.includes("globalCompositeOperation='destination-out'") && !viewSource.includes('vision.addColorStop('), '전체 화면을 항상 표시하고 시야 음영·원형 마스크를 사용하지 않음')
+assert(!viewSource.includes("miniCtx.fillStyle='rgba(4,10,11,.88)'") && !viewSource.includes("miniCtx.globalCompositeOperation='destination-out'") && !viewSource.includes('explored.has(`${Math.floor(resource.x/12)}') && !viewSource.includes('explored.has(`${Math.floor(building.x/12)}'), '미니맵 전체와 모든 자원·건물을 항상 표시')
+assert(viewSource.includes('나무 · 바위 · 풀을 눌러 채집') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)'), '화면에 자원 채집 조작 안내를 표시하고 클릭 시 실제 채집 명령')
+assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
+assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
+assert(viewSource.includes('aria-label="어린이 놀이 메뉴"') && viewSource.includes('aria-label="놀이 메뉴"') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 부모 메뉴 없이 어린이 놀이 메뉴에 유지')
+let natureCatalogTest = { ...world.newGame(7766), tick: 10 }
+for (const species of newNatureSpecies) {
+  natureCatalogTest = world.observeNature(natureCatalogTest, species)
+}
+assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
+
+const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
+assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 40종이 모두 자연 도감에 등록')
+const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
+assert(uniqueRareSpecies.every((species) => new RegExp(`addPatch\\('${species}'[^\\n]*, 1, [^\\n]*, true\\)`).test(viewSource)), '15종의 희귀 생물은 각 맵에서 정확히 한 번만 배치하는 전용 스폰')
+assert(viewSource.includes('if (marker.rare)') && viewSource.includes('아주 희귀한 친구를 만났어요') && viewSource.includes('pendingObservation.rare'), '희귀 생물은 빛나는 흔적으로 구분하고 접근 후 발견 장면에도 희귀 등급을 표시')
+assert(viewSource.includes('const fishSpecies') && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+
+console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
+
+// World layout should read as planned habitat scenes rather than uniform random scatter.
+assert(source.includes('grovePreferences') && source.includes('groveOffsets'), '나무는 여러 숲 군락 중심으로 배치')
+assert(source.includes('fiberPreferences') && source.includes('fiberOffsets'), '풀·섬유 자원은 초지별 작은 무리로 배치')
+assert(source.includes('deerPreferences') && source.includes('herdOffsets'), '사슴은 초지 가장자리의 무리로 배치')
+assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('const meadows =') && viewSource.includes('const groves =') && viewSource.includes('const riverbanks ='), '꽃·곤충·새는 초지·숲·강가 서식지에 맞춰 군집 배치')
+assert(viewSource.includes('function createScenicTreePoints') && viewSource.includes('const scenicTreeMarkers'), '장식용 나무도 정해진 숲 군락을 따라 배치')
+assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('const insectSpecies') && viewSource.includes('const plantSpecies'), '곤충·식물의 형태를 그림자와 음영을 넣은 2.5D 도형으로 렌더링')
+
+// Original wildlife art is used at a larger size and with depth/shadows.
+assert(viewSource.includes('animal.species === \'rabbit\' ? 57 : 63') && viewSource.includes('ctx.shadowBlur = 7'), '토끼·다람쥐의 원본 일러스트 크기와 입체 음영 복원')
+assert(viewSource.includes('const deerH = 55') && viewSource.includes('deerArt'), '사슴 원본 일러스트를 큰 크기와 그림자로 렌더링')
+assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.includes('const h = 27 + (i % 2) * 4'), '새와 나비는 작은 단일 평면 아이콘이 아니라 무리와 큰 원본 그림으로 표시')
+
+// Materials and construction must be earned, and the build must take time.
+let economy = world.newGame(8821)
+assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
+const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
+assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
+const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }
+const treeRespawned = world.tickGame(treeRespawnProbe, 1)
+assert(treeRespawned.day === 6 && treeRespawned.nodes.find((node) => node.id === treeRespawnProbe.nodes.find((item) => item.kind === 'tree')?.id)?.amount > 0, '나무는 풀보다 느린 6일 주기로 재생')
+const stoneRespawnProbe = { ...economy, day: 11, tick: 12 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'stone')?.id ? { ...node, amount: 0 } : node) }
+const stoneRespawned = world.tickGame(stoneRespawnProbe, 1)
+assert(stoneRespawned.day === 12 && stoneRespawned.nodes.find((node) => node.id === stoneRespawnProbe.nodes.find((item) => item.kind === 'stone')?.id)?.amount > 0, '돌은 풀과 나무보다 느린 12일 주기로 재생')
+const hutCost = world.BUILDINGS.find((item) => item.kind === 'hut').cost
+assert(economy.stock.wood < hutCost.wood && economy.stock.fiber < hutCost.fiber, '새 마을 시작 재료만으로는 움집을 즉시 건설할 수 없음')
+assert(!world.canBuild(economy, 'hut'), '초기 재료로 움집 건설 차단')
+const fiberSource = economy.nodes.find((item) => item.kind === 'fiber' && item.amount > 0)
+assert(Boolean(fiberSource), '시작 마을 근처에 채집할 풀·섬유가 생성')
+for (const kind of ['tree', 'stone']) {
+  const requiredNode = economy.nodes.find((item) => item.kind === kind && item.amount > 0)
+  assert(Boolean(requiredNode), `${kind} 자원 노드 존재`)
+  const noToolOrder = world.orderGather(economy, 'aru', requiredNode.id)
+  assert(noToolOrder.units.find((unit) => unit.id === 'aru')?.order !== 'gather', `${kind} 채집은 돌도끼 없이 시작할 수 없음`)
+}
+assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
+const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
+assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
+const legacyToolSave = { ...economy, stoneAxeDurability: undefined, stoneAxeCraftCount: undefined, toolTutorialCompleted: undefined, stock: { ...economy.stock, wood: 0, stone: 0, fiber: 0 } }
+globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacyToolSave), setItem: () => {} } }
+const migratedToolSave = world.loadGame()
+assert(migratedToolSave.stock.wood >= 2 && migratedToolSave.stock.stone >= 1 && migratedToolSave.stock.fiber >= 1 && migratedToolSave.stoneAxeDurability === 0, '구버전 저장에도 첫 돌도끼 제작용 재료를 한 번 지급')
+const noToolTree = economy.nodes.find((node) => node.kind === 'tree' && node.amount > 0)
+const noToolTick = world.tickGame({
+  ...economy,
+  calmScene: true,
+  units: economy.units.map((unit) => unit.id === 'aru' ? { ...unit, x: noToolTree.x - 1, y: noToolTree.y, targetId: noToolTree.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(noToolTick.nodes.find((node) => node.id === noToolTree.id)?.amount > 0 && noToolTick.stock.wood === economy.stock.wood, '자동·이전 명령도 도끼 없이 실제 채집을 할 수 없음')
+let axeVillage = world.craftStoneAxe(economy)
+assert(axeVillage.stoneAxeDurability === world.STONE_AXE_MAX_DURABILITY && axeVillage.toolTutorialCompleted, '첫 돌도끼 제작은 튜토리얼을 완료하고 내구도 24를 설정')
+assert(axeVillage.stock.wood === economy.stock.wood - 2 && axeVillage.stock.stone === economy.stock.stone - 1 && axeVillage.stock.fiber === economy.stock.fiber - 1, '돌도끼는 나무 2·돌 1·풀 1을 소비')
+const treeTarget = axeVillage.nodes.find((item) => item.kind === 'tree' && item.amount > 0)
+const treeBefore = axeVillage.stock.wood
+const treeHarvest = world.tickGame({
+  ...axeVillage,
+  calmScene: true,
+  units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, targetId: treeTarget.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(treeHarvest.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && treeHarvest.stock.wood === treeBefore + 4, '나무를 채집하면 나무 그림이 사라지고 목재 4개를 얻음')
+const stoneTarget = axeVillage.nodes.find((item) => item.kind === 'stone' && item.amount > 0)
+const stoneBefore = axeVillage.stock.stone
+const stoneHarvest = world.tickGame({
+  ...axeVillage,
+  calmScene: true,
+  units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: stoneTarget.x - 1, y: stoneTarget.y, targetId: stoneTarget.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(stoneHarvest.nodes.find((item) => item.id === stoneTarget.id)?.amount === 0 && stoneHarvest.stock.stone === stoneBefore + 2, '돌을 채집하면 돌 노두가 사라지고 돌 2개를 얻음')
+let fiberHarvest = {
+  ...axeVillage,
+  calmScene: true,
+  selectedUnit: 'aru',
+  units: axeVillage.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, x: fiberSource.x + 1, y: fiberSource.y, path: [], targetId: fiberSource.id, order: 'gather', progress: 0, companionTask: undefined }
+    : unit),
+}
+const fiberBefore = fiberHarvest.stock.fiber
+const axeBefore = fiberHarvest.stoneAxeDurability
+fiberHarvest = world.tickGame(fiberHarvest, 3)
+assert(fiberHarvest.stock.fiber === fiberBefore + 3, '풀 자원 채집은 섬유 재고를 증가')
+assert(fiberHarvest.nodes.find((item) => item.id === fiberSource.id)?.amount === 0, '풀을 채집하면 해당 풀 오브젝트가 지도에서 사라짐')
+assert(fiberHarvest.stoneAxeDurability === axeBefore - 1, '풀 채집 한 번에 돌도끼 내구도가 1 감소')
+const depletedFiber = { ...fiberHarvest, day: 1, tick: world.TICKS_PER_DAY - 1 }
+const regrownFiber = world.tickGame(depletedFiber, 1)
+assert(regrownFiber.day === 2 && regrownFiber.nodes.find((item) => item.id === fiberSource.id)?.amount > 0, '풀은 이틀 뒤 먼저 다시 자람')
+const brokenAxe = { ...fiberHarvest, stoneAxeDurability: 1 }
+const brokenUnit = brokenAxe.units.find((unit) => unit.id === 'aru')
+const secondFiber = brokenAxe.nodes.find((item) => item.kind === 'fiber' && item.amount > 0 && item.id !== fiberSource.id)
+if (secondFiber) {
+  const brokenHarvest = world.tickGame({
+    ...brokenAxe,
+    units: brokenAxe.units.map((unit) => unit.id === 'aru' ? { ...unit, x: secondFiber.x + 1, y: secondFiber.y, path: [], targetId: secondFiber.id, order: 'gather', progress: 0 } : unit),
+  }, 3)
+  assert(brokenHarvest.stoneAxeDurability === 0 && brokenHarvest.log.some((entry) => entry.includes('돌도끼가 오래 사용되어 부러졌어요')), '마지막 내구도 사용 후 돌도끼가 부러지고 교체 안내')
+}
+let workInProgress = world.newGame(8822)
+const builderUnit = workInProgress.units.find((unit) => unit.id === 'aru')
+const unfinishedHut = { id: 'test-hut-in-progress', kind: 'hut', x: builderUnit.x + 1, y: builderUnit.y, progress: 0 }
+workInProgress = {
+  ...workInProgress,
+  calmScene: true,
+  buildings: [...workInProgress.buildings, unfinishedHut],
+  units: workInProgress.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, targetId: unfinishedHut.id, order: 'build', progress: 0, path: [], companionTask: undefined }
+    : unit),
+}
+workInProgress = world.tickGame(workInProgress, 2)
+assert(workInProgress.buildings.find((item) => item.id === unfinishedHut.id).progress === 6, '움집은 재료를 확보해도 시뮬레이션 작업 시간이 지나야 완성')
+assert(viewSource.includes('const builderState = game.creativeMode ? { ...game, creativeMode: false } : game'), '오래된 저장의 무료 꾸미기 플래그가 재료 비용을 우회하지 못함')
+assert(viewSource.includes('const gardenState = game.creativeMode ? { ...game, creativeMode: false } : game'), '정원도 실제 재료가 필요')
+assert(viewSource.includes('건설') && viewSource.includes('Math.round(building.progress)') && viewSource.includes('건설 ${Math.round(building.progress)}%'), '공사 중 건물에는 비계와 진행률 표시')
+assert(viewSource.includes('kid-material-stock') && viewSource.includes('materialCostText(definition.cost)'), '꾸미기 메뉴에 현재 자원과 건물별 필요 재료 표시')
+
+// Visiting a completed building creates a unique event once, and repeats remain gentle.
+let visitTest = world.newGame(8823)
+const completedVisitHut = { id: 'visit-hut-test', kind: 'hut', x: world.MAP_HOME_OFFSET_X + 12, y: world.MAP_HOME_OFFSET_Y + 12, progress: 100 }
+visitTest = { ...visitTest, buildings: [...visitTest.buildings, completedVisitHut] }
+const firstVisit = world.recordBuildingVisit(visitTest, completedVisitHut.id)
+assert(firstVisit.visitedBuildings.includes(completedVisitHut.id), '건물 첫 방문을 저장')
+const visitLogCount = firstVisit.log.length
+const secondVisit = world.recordBuildingVisit(firstVisit, completedVisitHut.id)
+assert(secondVisit.visitedBuildings.length === firstVisit.visitedBuildings.length && secondVisit.log.length === visitLogCount, '건물 재방문에서 첫 발견 보상을 중복 실행하지 않음')
+assert(viewSource.includes('building-encounter-backdrop') && viewSource.includes('buildingVisitText'), '완성 건물에 도착하면 장소별 이야기 팝업')
+assert(viewSource.includes('pendingBuildingVisitRef.current') && viewSource.includes('recordBuildingVisit'), '건물로 걸어가 도착했을 때 방문 이벤트가 발생')
+
+// Controls: keyboard on PC, drag/zoom on mouse, joystick and two-finger camera gestures on mobile.
+assert(viewSource.includes("pressed.has('w')") && viewSource.includes("pressed.has('a')") && viewSource.includes("pressed.has('s')") && viewSource.includes("pressed.has('d')"), 'PC WASD 이동')
+assert(viewSource.includes('function handleJoystickPointerDown') && viewSource.includes('joystickRef.current'), '모바일 가상 조이스틱 이동')
+assert(viewSource.includes('pinchStartRef.current = {') && viewSource.includes('centerX') && viewSource.includes('start.panX + centerX - start.centerX'), '모바일 두 손가락 줌과 시야 이동')
+assert(viewSource.includes('cameraDragRef.current') && viewSource.includes('cameraPanRef.current.x += dx'), 'PC 마우스 드래그로 시야 이동')
+assert(viewSource.includes('function handleCanvasWheel') && viewSource.includes('function handleMinimapClick'), 'PC 휠 확대·축소와 미니맵 시야 전환')
+assert(viewSource.includes('className="game-minimap"') && viewSource.includes('className="mobile-joystick"'), '전체 맵 미니맵과 모바일 조이스틱 UI 존재')
+assert(cssSource.includes('.game-minimap') && cssSource.includes('background: rgba(23, 34, 27, .98)') && cssSource.includes('.mobile-joystick'), '미니맵 불투명 배경과 조이스틱 스타일 지정')
+
+console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
+

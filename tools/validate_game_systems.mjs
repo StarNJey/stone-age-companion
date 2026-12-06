@@ -540,6 +540,29 @@ assert(economy.stock.wood < hutCost.wood && economy.stock.fiber < hutCost.fiber,
 assert(!world.canBuild(economy, 'hut'), '초기 재료로 움집 건설 차단')
 const fiberSource = economy.nodes.find((item) => item.kind === 'fiber' && item.amount > 0)
 assert(Boolean(fiberSource), '시작 마을 근처에 채집할 풀·섬유가 생성')
+for (const kind of ['tree', 'stone']) {
+  const requiredNode = economy.nodes.find((item) => item.kind === kind && item.amount > 0)
+  assert(Boolean(requiredNode), `${kind} 자원 노드 존재`)
+  const noToolOrder = world.orderGather(economy, 'aru', requiredNode.id)
+  assert(noToolOrder.units.find((unit) => unit.id === 'aru')?.order !== 'gather', `${kind} 채집은 돌도끼 없이 시작할 수 없음`)
+}
+const treeTarget = axeVillage.nodes.find((item) => item.kind === 'tree' && item.amount > 0)
+const treeBefore = axeVillage.stock.wood
+const treeHarvest = world.tickGame({
+  ...axeVillage,
+  calmScene: true,
+  units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, targetId: treeTarget.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(treeHarvest.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && treeHarvest.stock.wood === treeBefore + 4, '나무를 채집하면 나무 그림이 사라지고 목재 4개를 얻음')
+const stoneTarget = axeVillage.nodes.find((item) => item.kind === 'stone' && item.amount > 0)
+const stoneBefore = axeVillage.stock.stone
+const stoneHarvest = world.tickGame({
+  ...axeVillage,
+  calmScene: true,
+  units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: stoneTarget.x - 1, y: stoneTarget.y, targetId: stoneTarget.id, order: 'gather', progress: 0, path: [] } : unit),
+}, 3)
+assert(stoneHarvest.nodes.find((item) => item.id === stoneTarget.id)?.amount === 0 && stoneHarvest.stock.stone === stoneBefore + 2, '돌을 채집하면 돌 노두가 사라지고 돌 2개를 얻음')
+
 assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
 const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
 assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')

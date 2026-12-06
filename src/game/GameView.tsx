@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
-import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2 } from 'lucide-react'
+import { ArrowLeftRight, Baby, BookOpen, Compass, Heart, Hammer, Home, Map as MapIcon, MapPin, Pause, Play, RotateCcw, Users, Handshake, Truck, Gift, Flower2, Sun, Moon, Cloud, CloudRain, Star } from 'lucide-react'
 import {
-  BUILDINGS, MAP_H, MAP_W, TILE_W, TRADE_OFFERS, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, TRADE_OFFERS, Weather, getWeatherForDay, advanceCompanionMovement, activeCaravanFor, advanceEra, assignWorkerRole, canAdvanceEra, canBuild, canInviteCaravan, canProposeAlliance, canStartJointProject, canTradeWithSettlement, caravanPosition, completeCaravanTrade,
   getCommunityMood, getDayPhase, getDiplomacyLabel, getLifeStageLabel, getLocalSpecialty, getRelationshipLabel, getSettlementProgress, getSettlementTier, getSpecialtyLabel, getVillageRoads, inviteTradeCaravan, loadGame, newGame, orderGather, orderMove, placeBuilding, populationCapacity, proposeAlliance, recommendBuildingSite, saveGame, sendDiplomaticGift, startJointProject, terrainAt, tickGame, tradePostReady, tradeWithSettlement, WORKER_ROLES, ARTIFACT_RECIPES, canNegotiateTerritoryAccess, negotiateTerritoryAccess, canSecureTerritory, secureTerritory, canCraftBronzeArtifact, craftBronzeArtifact, canHoldSeasonalRitual, holdSeasonalRitual, getRegionalStanding, canConveneRegionalCouncil, conveneRegionalCouncil, getTerritoryLabel, canHoldVillagePicnic, holdVillagePicnic, canTakeNatureWalk, takeNatureWalk, appointCommunityLeader, canHoldDolmenRite, holdDolmenRite, canDispatchExpedition, dispatchExpedition, canEstablishOutpost, establishOutpost, canSupportOutpost, supportOutpost, setCreativeMode, GARDEN_OPTIONS, NATURE_GUIDE, canPlantGarden, plantGarden, canObserveNature, observeNature, canHoldSeasonalFestival, holdSeasonalFestival, canCompanionCareGarden, assignCompanionGardenCare, canStartCompanionNatureWalk, startCompanionNatureWalk, canStartCompanionHearthRest, startCompanionHearthRest, canPrepareFestival, prepareFestival, steerUnit,
   type Building, type BuildingKind, type GameState, type ResourceKind, type Unit, type WorkerRole, type Point, SAVE_KEY
 } from './world'
@@ -44,6 +44,39 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
+function drawTreeEdgeFoliage(
+  ctx: CanvasRenderingContext2D,
+  treeWidth: number,
+  treeHeight: number,
+  seed: number,
+  season: GameState['season'],
+) {
+  const palette = season === '가을'
+    ? ['#9d8148', '#816b3f', '#ae8e50', '#b09a62']
+    : season === '겨울'
+      ? ['#71805b', '#607451', '#82906a', '#879675']
+      : ['#6f984c', '#588a42', '#7ba451', '#8ab35b']
+  // Add a small cluster beyond the tightly cropped right edge of the source art.
+  // It is drawn behind the tree image, so only the missing outer leaf silhouette shows.
+  const clusters: Array<[number, number, number, number]> = [
+    [treeWidth * .48, -treeHeight * .70, 8.5, 10],
+    [treeWidth * .51, -treeHeight * .59, 10, 11],
+    [treeWidth * .49, -treeHeight * .48, 9, 10],
+    [treeWidth * .52, -treeHeight * .38, 7.5, 8],
+  ]
+  clusters.forEach(([x, y, rx, ry], index) => {
+    const jitter = (seeded(seed, index, Math.floor(treeHeight), 8841) - .5) * 3
+    ctx.fillStyle = 'rgba(34,65,37,.28)'
+    ctx.beginPath(); ctx.ellipse(x + 1, y + 2, rx + 1.5, ry + 1.5, -.18, 0, Math.PI * 2); ctx.fill()
+    const leaf = ctx.createRadialGradient(x - rx * .34, y - ry * .38, 1, x, y, Math.max(rx, ry) * 1.15)
+    leaf.addColorStop(0, '#a8c978')
+    leaf.addColorStop(.34, palette[index % palette.length])
+    leaf.addColorStop(1, '#315c35')
+    ctx.fillStyle = leaf
+    ctx.beginPath(); ctx.ellipse(x + jitter, y, rx, ry, -.18, 0, Math.PI * 2); ctx.fill()
+  })
+}
+
 function costText(cost: Partial<GameState['stock']>) { return Object.entries(cost).map(([key, value]) => `${({ food: '식량', wood: '나무', stone: '돌', fiber: '섬유', hide: '천연 섬유', clay: '점토', copper: '구리', tin: '주석', iron: '철' } as Record<string, string>)[key] ?? key} ${value}`).join(' · ') }
 
 
@@ -56,6 +89,7 @@ type AmbientAnimal = {
   fur: string
   accent: string
   waypoints: Point[]
+  perchedOnTreeId?: string
 }
 
 function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings: GameState['buildings']): AmbientAnimal[] {
@@ -71,39 +105,58 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
   ]
   specs.forEach((spec, index) => {
     let chosen: Point | null = null
-    for (let attempt = 0; attempt < 240 && !chosen; attempt += 1) {
-      const nearVillage = index < 2
-      const x = nearVillage
-        ? 3 + Math.floor(seeded(seed, index * 31 + attempt, 17, 901) * 12)
-        : 2 + Math.floor(seeded(seed, index * 23 + attempt, 37, 903) * (MAP_W - 4))
-      const y = nearVillage
-        ? 6 + Math.floor(seeded(seed, index * 19 + attempt, 29, 902) * 10)
-        : 2 + Math.floor(seeded(seed, index * 17 + attempt, 53, 904) * (MAP_H - 4))
-      const terrain = terrainAt(x, y, seed)
-      const key = `${x},${y}`
-      if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || reserved.has(key)) continue
-      if (spec.species === 'rabbit' && terrain === 'forest' && attempt < 40) continue
-      if (spec.species === 'squirrel' && terrain !== 'forest' && attempt < 35) continue
-      chosen = { x, y }
+    let perchedOnTreeId: string | undefined
+    if (spec.species === 'squirrel') {
+      const nearbyTrees = nodes.filter((node) =>
+        node.kind === 'tree' && node.amount > 0 &&
+        Math.hypot(node.x - (MAP_HOME_OFFSET_X + 8), node.y - (MAP_HOME_OFFSET_Y + 11)) < 34
+      )
+      const treeCandidates = nearbyTrees.length ? nearbyTrees : nodes.filter((node) => node.kind === 'tree' && node.amount > 0)
+      if (!treeCandidates.length) return
+      const tree = treeCandidates[Math.floor(seeded(seed, 3, 7, 906) * treeCandidates.length)]
+      chosen = { x: tree.x, y: tree.y }
+      perchedOnTreeId = tree.id
+    } else {
+      for (let attempt = 0; attempt < 240 && !chosen; attempt += 1) {
+        const nearVillage = index < 2
+        const x = nearVillage
+          ? MAP_HOME_OFFSET_X + 3 + Math.floor(seeded(seed, index * 31 + attempt, 17, 901) * 12)
+          : 2 + Math.floor(seeded(seed, index * 23 + attempt, 37, 903) * (MAP_W - 4))
+        const y = nearVillage
+          ? MAP_HOME_OFFSET_Y + 6 + Math.floor(seeded(seed, index * 19 + attempt, 29, 902) * 10)
+          : 2 + Math.floor(seeded(seed, index * 17 + attempt, 53, 904) * (MAP_H - 4))
+        const terrain = terrainAt(x, y, seed)
+        const key = `${x},${y}`
+        if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || reserved.has(key)) continue
+        chosen = { x, y }
+      }
     }
     if (!chosen) return
     reserved.add(`${chosen.x},${chosen.y}`)
     const waypoints: Point[] = [chosen]
-    for (let step = 0; step < 5; step += 1) {
-      let waypoint: Point | null = null
-      for (let attempt = 0; attempt < 40 && !waypoint; attempt += 1) {
-        const x = Math.max(1, Math.min(MAP_W - 2, chosen.x + Math.round((seeded(seed, index * 29 + step * 7 + attempt, 71, 921) - .5) * 5)))
-        const y = Math.max(1, Math.min(MAP_H - 2, chosen.y + Math.round((seeded(seed, index * 31 + step * 11 + attempt, 73, 923) - .5) * 5)))
-        const terrain = terrainAt(x, y, seed)
-        const key = `${x},${y}`
-        if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || (waypoints.length && Math.abs(x - waypoints[waypoints.length - 1].x) + Math.abs(y - waypoints[waypoints.length - 1].y) > 2)) continue
-        waypoint = { x, y }
+    if (!perchedOnTreeId) {
+      for (let step = 0; step < 5; step += 1) {
+        let waypoint: Point | null = null
+        for (let attempt = 0; attempt < 40 && !waypoint; attempt += 1) {
+          const x = Math.max(1, Math.min(MAP_W - 2, chosen.x + Math.round((seeded(seed, index * 29 + step * 7 + attempt, 71, 921) - .5) * 5)))
+          const y = Math.max(1, Math.min(MAP_H - 2, chosen.y + Math.round((seeded(seed, index * 31 + step * 11 + attempt, 73, 923) - .5) * 5)))
+          const terrain = terrainAt(x, y, seed)
+          const key = `${x},${y}`
+          if (terrain === 'water' || terrain === 'hill' || occupied.has(key) || (waypoints.length && Math.abs(x - waypoints[waypoints.length - 1].x) + Math.abs(y - waypoints[waypoints.length - 1].y) > 2)) continue
+          waypoint = { x, y }
+        }
+        if (waypoint) waypoints.push(waypoint)
       }
-      if (waypoint) waypoints.push(waypoint)
+      if (waypoints.length > 2) waypoints.push(...waypoints.slice(1, -1).reverse())
     }
-    // Return along the same short route so a critter never makes a sudden cross-map jump.
-    if (waypoints.length > 2) waypoints.push(...waypoints.slice(1, -1).reverse())
-    result.push({ id: `${spec.species}-${index}`, ...spec, ...chosen, waypoints, phase: seeded(seed, index * 13 + 1, index * 7 + 3, 907) * Math.PI * 2 })
+    result.push({
+      id: `${spec.species}-${index}`,
+      ...spec,
+      ...chosen,
+      waypoints,
+      perchedOnTreeId,
+      phase: seeded(seed, index * 13 + 1, index * 7 + 3, 907) * Math.PI * 2,
+    })
   })
   return result
 }
@@ -165,6 +218,7 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
 
 function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement) {
   const pos = ambientAnimalPosition(animal, time)
+  const perched = Boolean(animal.perchedOnTreeId)
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
@@ -173,15 +227,25 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .075 : .06)
-  const hop = animal.species === 'rabbit' ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08) : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
+  const moving = !perched && (cycle - segment) < (animal.species === 'rabbit' ? .075 : .06)
+  const hop = perched ? Math.sin(t * .55) * .08 : animal.species === 'rabbit'
+    ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08)
+    : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
   ctx.save()
-  ctx.translate(p.x, p.y + hop)
+  // The squirrel's anchor is the tree trunk, not an arbitrary ground tile.
+  ctx.translate(p.x + (perched ? 10 : 0), p.y + (perched ? -78 : hop))
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
-  if (to.x < from.x) ctx.scale(-1, 1)
-  ctx.fillStyle = 'rgba(17,25,18,.27)'
-  ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
+  if (!perched && to.x < from.x) ctx.scale(-1, 1)
+  if (perched) {
+    ctx.strokeStyle = '#5a3e2c'; ctx.lineWidth = 3; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-10, 4); ctx.quadraticCurveTo(0, 1, 11, 4); ctx.stroke()
+    ctx.strokeStyle = 'rgba(219,181,123,.6)'; ctx.lineWidth = .8
+    ctx.beginPath(); ctx.moveTo(-7, 3); ctx.lineTo(8, 3); ctx.stroke()
+  } else {
+    ctx.fillStyle = 'rgba(17,25,18,.27)'
+    ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
+  }
   if (sprite?.complete && sprite.naturalWidth > 0) {
     const h = animal.species === 'rabbit' ? 42 : 46
     const w = h * sprite.naturalWidth / sprite.naturalHeight
@@ -190,11 +254,9 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     return
   }
   if (animal.species === 'rabbit') {
-    // Compact field rabbit with soft fur shading and a distinct ear silhouette.
     ctx.fillStyle = animal.fur
     ctx.beginPath(); ctx.ellipse(-1, -1, 7.4, 4.7, -.14, 0, Math.PI * 2); ctx.fill()
     ctx.beginPath(); ctx.ellipse(5, -5.1, 4.5, 4, .12, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = animal.fur
     ctx.beginPath(); ctx.ellipse(3.8, -10, 1.65, 5.6, -.24, 0, Math.PI * 2); ctx.ellipse(7.5, -9.7, 1.55, 5.2, .2, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = animal.accent
     ctx.beginPath(); ctx.ellipse(3.8, -10.1, .68, 3.8, -.24, 0, Math.PI * 2); ctx.ellipse(7.5, -9.8, .62, 3.4, .2, 0, Math.PI * 2); ctx.fill()
@@ -206,7 +268,6 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
     ctx.strokeStyle = 'rgba(255,245,225,.48)'; ctx.lineWidth = .8
     ctx.beginPath(); ctx.arc(-2, -2.2, 2.8, 3.4, 5.3); ctx.stroke()
   } else {
-    // Squirrel with a curled tail; the tail sways slightly as it looks around.
     const sway = Math.sin(t * .55) * .55
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     ctx.strokeStyle = '#67472f'; ctx.lineWidth = 5.4

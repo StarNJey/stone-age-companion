@@ -466,14 +466,14 @@ export default function GameView() {
         const key = `${x},${y}`
         const terrain = terrainAt(x, y, current.seed)
         const roll = seeded(current.seed, x, y, 1221)
-        if (terrain === 'forest' && !occupiedTreeTiles.has(key) && roll > .82) {
+        if (terrain === 'forest' && !occupiedTiles.has(key) && !occupiedTreeTiles.has(key) && roll > .86) {
           scenicTreePoints.push({ x, y })
         }
         if (!occupiedTiles.has(key)) {
           const p = iso(x, y)
           const detailRoll = seeded(current.seed, x, y, 1222)
-          if (flowerArtForScenery?.complete && flowerArtForScenery.naturalWidth > 0 &&
-            ((terrain === 'meadow' && detailRoll > .50) || (terrain === 'grass' && detailRoll > .997))) {
+          if (current.season !== '겨울' && flowerArtForScenery?.complete && flowerArtForScenery.naturalWidth > 0 &&
+            ((terrain === 'meadow' && detailRoll > .68) || (terrain === 'grass' && detailRoll > .997))) {
             const h = 25 + seeded(current.seed, x, y, 1223) * 8
             const w = h * flowerArtForScenery.naturalWidth / flowerArtForScenery.naturalHeight
             const sway = Math.sin(animationTimeRef.current / 1850 + x * .8 + y * .6) * .018

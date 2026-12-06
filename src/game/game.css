@@ -842,75 +842,12 @@
   .parent-panel-hint { left: 8px; bottom: 8px; }
 }
 
-/* Prototype 19 — tactile mobile movement and restrained, wood-toned controls. */
-.move-stick {
-  position: absolute;
-  z-index: 6;
-  left: 13px;
-  bottom: clamp(190px, calc(28dvh + 74px), 304px);
-  width: 82px;
-  min-height: 92px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  color: rgba(235, 225, 203, .78);
-  font-size: 9px;
-  font-weight: 650;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
-  pointer-events: auto;
-}
-.move-stick-base {
-  position: relative;
-  display: block;
-  width: 72px;
-  height: 72px;
-  border: 1px solid rgba(218, 203, 169, .42);
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 30%, rgba(120, 132, 100, .46), rgba(27, 42, 34, .82) 72%);
-  box-shadow: inset 0 1px 8px rgba(5, 13, 9, .42), 0 5px 16px rgba(5, 13, 9, .25);
-  backdrop-filter: blur(5px);
-}
-.move-stick-base::before,
-.move-stick-base::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background: rgba(225, 213, 184, .17);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.move-stick-base::before { width: 1px; height: 43px; }
-.move-stick-base::after { width: 43px; height: 1px; }
-.move-stick-knob {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  display: block;
-  width: 29px;
-  height: 29px;
-  border: 1px solid rgba(236, 220, 187, .6);
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 30%, #b8a77f, #74664e 72%);
-  box-shadow: 0 2px 8px rgba(4, 10, 7, .55), inset 0 1px 2px rgba(255,255,255,.22);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  will-change: transform;
-}
 @media (min-width: 761px) {
-  .move-stick { display: none; }
 }
 @media (max-width: 760px) {
   .game-canvas { touch-action: none; }
-  .move-stick { left: 10px; bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 680px) and (max-width: 760px) {
-  .move-stick { bottom: calc(72px + env(safe-area-inset-bottom)); transform: scale(.88); transform-origin: bottom left; }
 }
 
 /* Prototype 22 visual direction: a softly lit 2.5D garden, not a dark strategy map. */
@@ -1017,9 +954,7 @@
 .kid-tabs { background: rgba(65,58,43,.57); border-color: rgba(245,227,190,.25); box-shadow: 0 6px 20px rgba(25,35,24,.16); }
 .kid-tabs button { min-height: 38px; }
 .kid-tabs button strong { font-size: 9px; }
-.move-stick { opacity: .68; transform: scale(.88); transform-origin: bottom left; }
 @media (max-width: 760px) {
-  .move-stick { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .kid-hub { bottom: max(8px, env(safe-area-inset-bottom)); }
   .game-controls button { width: 32px; height: 32px; }
 }
@@ -1039,7 +974,6 @@
   .kid-tabs button { min-height: 34px; background: transparent; }
   .kid-tabs button strong { font-size: 8px; }
   .kid-panel { max-height: min(25dvh, 190px); padding: 8px 9px; }
-  .move-stick { bottom: calc(55px + env(safe-area-inset-bottom)); opacity: .54; transform: scale(.78); }
 }
 .game-title-block { backdrop-filter: blur(7px); }
 .kid-toast { display: none; }

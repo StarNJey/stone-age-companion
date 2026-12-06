@@ -1063,6 +1063,37 @@ export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameS
   }
 }
 
+/** Advances Aru and Ara independently of the slower world-economy clock. */
+export function advanceCompanionMovement(state: GameState): GameState {
+  if (!state.calmScene) return state
+  const selectedBeforeStep = state.units.find((unit) => unit.id === state.selectedUnit)
+  const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
+  let moved = false
+  const units = state.units.map((unit) => {
+    if ((unit.id !== 'aru' && unit.id !== 'ara') || !unit.path.length) return unit
+    const [point, ...rest] = unit.path
+    moved = true
+    return {
+      ...unit,
+      x: point.x,
+      y: point.y,
+      path: rest,
+      order: (rest.length === 0 && unit.order === 'move' ? 'idle' : unit.order) as Unit['order'],
+    }
+  })
+  if (!moved) return state
+  let next: GameState = { ...state, units }
+  if (selectedPreviousPoint && (state.selectedUnit === 'aru' || state.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
+    const buddyId = state.selectedUnit === 'aru' ? 'ara' : 'aru'
+    const buddy = next.units.find((unit) => unit.id === buddyId)
+    if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
+      const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
+      if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
+    }
+  }
+  return next
+}
+
 export function orderGather(state: GameState, unitId: UnitId, nodeId: string): GameState {
   const target = state.nodes.find((item) => item.id === nodeId && item.amount > 0)
   const unit = state.units.find((item) => item.id === unitId)
@@ -1807,6 +1838,8 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
       if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+      // Companion movement is advanced on its own short clock in the canvas view.
+      if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {
         const [point, ...rest] = unit.path
         return { ...unit, x: point.x, y: point.y, path: rest, order: (rest.length === 0 && unit.order === 'move' ? 'idle' : unit.order) as Unit['order'] }
@@ -1815,7 +1848,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
     })
     // When the selected sibling is exploring, the other one gently follows into
     // the tile just left behind. Explicit tasks always take priority.
-    if (selectedPreviousPoint && (next.selectedUnit === 'aru' || next.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
+    if (!next.calmScene && selectedPreviousPoint && (next.selectedUnit === 'aru' || next.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
       const buddyId = next.selectedUnit === 'aru' ? 'ara' : 'aru'
       const buddy = next.units.find((unit) => unit.id === buddyId)
       if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {

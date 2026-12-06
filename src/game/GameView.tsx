@@ -2342,19 +2342,20 @@ export default function GameView() {
   }
 
   function runSimpleBuild(kind: BuildingKind) {
+    const builderState = game.creativeMode ? { ...game, creativeMode: false } : game
     const definition = BUILDINGS.find((item) => item.kind === kind)
-    if (!canBuild(game, kind)) {
+    if (!canBuild(builderState, kind)) {
       if (definition && definition.unlock > (game.era === '신석기 정착기' ? 0 : game.era === '청동기' ? 1 : 2)) {
         setToast('이 건물은 마을이 조금 더 자란 뒤에 만들 수 있어요.')
       } else {
-        const missing = Object.entries(definition?.cost ?? {}).filter(([key, amount]) => (game.stock[key as keyof GameState['stock']] ?? 0) < (amount ?? 0))
+        const missing = Object.entries(definition?.cost ?? {}).filter(([key, amount]) => (builderState.stock[key as keyof GameState['stock']] ?? 0) < (amount ?? 0))
         setToast(missing.length ? `재료가 더 필요해요: ${missing.map(([key, amount]) => `${key === 'wood' ? '나무' : key === 'fiber' ? '풀' : key === 'stone' ? '돌' : key} ${Math.max(0, (amount ?? 0) - (game.stock[key as keyof GameState['stock']] ?? 0))}`).join(' · ')}. 주변에서 먼저 모아 봐요.` : '아직 만들 수 없는 건물이에요.')
       }
       return
     }
-    const point = recommendBuildingSite(game, kind)
+    const point = recommendBuildingSite(builderState, kind)
     if (!point) { setToast('마을에 새로 만들 자리가 없어요. 주변을 조금 둘러봐요.'); return }
-    const next = placeBuilding(game, kind, point)
+    const next = placeBuilding(builderState, kind, point)
     const placed = next.buildings.find((building) => !game.buildings.some((old) => old.id === building.id))
     if (!placed) { setToast(next.log[0] ?? '이곳에는 건물을 만들 수 없어요.'); return }
     setGame(next)
@@ -2363,11 +2364,12 @@ export default function GameView() {
   }
 
   function plantSimpleGarden(kind: 'wildflower' | 'berry' | 'herb' | 'waterlily') {
-    if (!canPlantGarden(game, kind)) {
+    const gardenState = game.creativeMode ? { ...game, creativeMode: false } : game
+    if (!canPlantGarden(gardenState, kind)) {
       setToast('정원 재료가 부족하거나 마땅한 자리가 없어요. 풀과 열매를 먼저 모아 봐요.')
       return
     }
-    const next = plantGarden(game, kind)
+    const next = plantGarden(gardenState, kind)
     if ((next.gardens?.length ?? 0) === (game.gardens?.length ?? 0)) { setToast(next.log[0] ?? '아직 정원을 만들 수 없어요.'); return }
     setGame(next)
     setKidPanelOpen(false)

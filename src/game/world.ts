@@ -1041,8 +1041,9 @@ function findPath(start: Point, goal: Point, state: GameState): Point[] {
   const points = new Map<string, Point>([[key(start), start]])
   let found: Point | null = null
   const steps = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]
-  while (queue.length) {
-    const current = queue.shift()!
+  let queueIndex = 0
+  while (queueIndex < queue.length) {
+    const current = queue[queueIndex++]
     if (current.x === goal.x && current.y === goal.y) { found = current; break }
     for (const step of steps) {
       const next = { x: current.x + step.x, y: current.y + step.y }

@@ -438,7 +438,7 @@ let fogWalk = world.orderMove(shallowWorld, 'aru', { x: world.MAP_HOME_OFFSET_X 
 const fogInitial = new Set(shallowWorld.exploredChunks ?? [])
 for (let step = 0; step < 40 && fogWalk.units.find((unit) => unit.id === 'aru').path.length; step += 1) fogWalk = world.advanceCompanionMovement(fogWalk)
 assert((fogWalk.exploredChunks ?? []).some((key) => !fogInitial.has(key)), '동료가 이동하면 새 탐험 청크가 추가되고 이전 탐험 기록은 유지')
-assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '추가된 사막·얕은 물 생물이 자연 도감에 등록')
+assert(['cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus'].every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '추가된 사막·얕은 물 생물이 자연 도감에 등록')
 assert(viewSource.includes("addPatch('cactus', desert ?? undefined, 5, ['desert']") && viewSource.includes("addPatch('scorpion', desert ?? undefined, 3, ['desert']") && viewSource.includes("addPatch('desertFox', desert ?? undefined, 1, ['desert']") && viewSource.includes("addPatch('oasis', desert ?? undefined, 1, ['desert']"), '선인장·전갈·사막 여우·오아시스는 사막 안에만 등장')
 assert(viewSource.includes("addPatch('fish', shallowBanks[0], 4, ['shallowWater']") && viewSource.includes("addPatch('frog', shallowBanks[0], 3, ['shallowWater']") && viewSource.includes("addPatch('lotus', shallowBanks[1] ?? shallowBanks[0], 4, ['shallowWater']"), '물고기·개구리·연꽃은 얕은 물가에만 등장')
 console.log('사막·얕은 물·이동·탐험 시야 검사 통과: 깊은 물 차단, 얕은 물 통과, 사막 중심, 탐험 기록 저장')

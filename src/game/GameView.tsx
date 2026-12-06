@@ -1091,18 +1091,83 @@ export default function GameView() {
     const phase = getDayPhase(current.tick)
     const tint = phase === '밤' ? 'rgba(35,49,72,.25)' : phase === '저녁' ? 'rgba(218,151,94,.10)' : phase === '새벽' ? 'rgba(143,176,184,.10)' : phase === '아침' ? 'rgba(240,196,126,.055)' : 'rgba(255,231,176,.015)'
     ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height)
+    const weather = getWeatherForDay(current.seed, current.day)
+    const reduceSkyMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (weather === 'cloudy' || weather === 'rainy') {
+      const cloudAlpha = phase === '밤' ? .24 : weather === 'rainy' ? .44 : .34
+      const cloudDrift = reduceSkyMotion ? 0 : animationTimeRef.current / 90
+      ctx.save()
+      for (let cloudIndex = 0; cloudIndex < 4; cloudIndex += 1) {
+        const cloudWidth = 74 + seeded(current.seed, cloudIndex, 2, 7801) * 54
+        const baseX = seeded(current.seed, cloudIndex, 5, 7802) * (width + 120) - 60
+        const x = ((baseX + cloudDrift + width + 120) % (width + 120)) - 60
+        const y = 34 + seeded(current.seed, cloudIndex, 8, 7803) * Math.min(150, height * .23)
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.shadowColor = 'rgba(24,34,41,.16)'
+        ctx.shadowBlur = 11
+        ctx.fillStyle = phase === '밤' ? `rgba(128,145,162,${cloudAlpha})` : `rgba(235,239,226,${cloudAlpha})`
+        ctx.beginPath()
+        ctx.ellipse(0, 4, cloudWidth * .47, 9, 0, 0, Math.PI * 2)
+        ctx.ellipse(-cloudWidth * .17, -2, cloudWidth * .22, 13, 0, 0, Math.PI * 2)
+        ctx.ellipse(cloudWidth * .06, -7, cloudWidth * .25, 17, 0, 0, Math.PI * 2)
+        ctx.ellipse(cloudWidth * .27, 0, cloudWidth * .2, 11, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      if (weather === 'rainy' && !reduceSkyMotion) {
+        const rainTime = animationTimeRef.current
+        ctx.strokeStyle = phase === '밤' ? 'rgba(184,205,220,.32)' : 'rgba(223,239,238,.48)'
+        ctx.lineWidth = .85
+        ctx.lineCap = 'round'
+        for (let drop = 0; drop < 76; drop += 1) {
+          const seedX = seeded(current.seed, drop, 31, 7811) * width
+          const seedY = seeded(current.seed, drop, 37, 7812) * height
+          const speed = 180 + seeded(current.seed, drop, 41, 7813) * 190
+          const y = (seedY + rainTime / 1000 * speed) % (height + 36) - 18
+          const x = (seedX - rainTime / 1000 * 24 + width) % width
+          const length = 5 + seeded(current.seed, drop, 43, 7814) * 5
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2.5, y + length); ctx.stroke()
+        }
+      }
+      ctx.restore()
+    }
     if (phase === '밤') {
-      for (let i = 0; i < 24; i += 1) {
+      for (let i = 0; i < 46; i += 1) {
         const sx = seeded(current.seed, i, 2, 511) * width
         const sy = 12 + seeded(current.seed, i, 5, 512) * Math.min(95, height * .24)
         ctx.fillStyle = `rgba(244,235,206,${.18 + seeded(current.seed, i, 8, 513) * .3})`
         ctx.beginPath(); ctx.arc(sx, sy, .65 + seeded(current.seed, i, 11, 514) * .7, 0, Math.PI * 2); ctx.fill()
       }
+      const meteorStart = meteorStartAtRef.current
+      if (meteorStart !== null) {
+        const age = activePlayTimeRef.current - meteorStart
+        if (age >= 0 && age < 2400 && !reduceSkyMotion) {
+          const progress = age / 2400
+          const x = width * (.82 - progress * .44)
+          const y = height * (.055 + progress * .16)
+          ctx.save()
+          ctx.lineCap = 'round'
+          ctx.strokeStyle = 'rgba(221,236,255,.22)'
+          ctx.lineWidth = 7
+          ctx.shadowColor = '#d9edff'
+          ctx.shadowBlur = 14
+          ctx.beginPath(); ctx.moveTo(x + 54, y - 29); ctx.lineTo(x, y); ctx.stroke()
+          ctx.strokeStyle = 'rgba(255,255,240,.96)'
+          ctx.lineWidth = 1.8
+          ctx.beginPath(); ctx.moveTo(x + 48, y - 25); ctx.lineTo(x, y); ctx.stroke()
+          ctx.fillStyle = '#fffdf0'
+          ctx.beginPath(); ctx.arc(x, y, 2.1, 0, Math.PI * 2); ctx.fill()
+          ctx.restore()
+        } else if (age >= 2400) {
+          meteorStartAtRef.current = null
+        }
+      }
     }
 
     // A restrained seasonal atmosphere adds life without turning the screen
     // into a busy particle effect. Honor the device's reduced-motion setting.
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const reduceMotion = reduceSkyMotion
     if (!mapOverview && !reduceMotion) {
       const time = animationTimeRef.current
       const isWinter = current.season === '겨울'
@@ -1158,8 +1223,24 @@ export default function GameView() {
       frame = window.requestAnimationFrame(animate)
       if (now - lastPaint < 32) return
       lastPaint = now
-      if (!paused && !kidPanelOpen && !mapOverview && !showParentPanel) animationTimeRef.current = now
       const latest = stateRef.current
+      const activePlay = !paused && !kidPanelOpen && !mapOverview && !showParentPanel && document.visibilityState === 'visible'
+      if (activePlay) {
+        const previousFrame = lastActiveFrameRef.current
+        if (previousFrame !== null) activePlayTimeRef.current += Math.min(120, Math.max(0, now - previousFrame))
+        lastActiveFrameRef.current = now
+        animationTimeRef.current = now
+        while (activePlayTimeRef.current >= nextMeteorAtRef.current) {
+          meteorPendingRef.current = true
+          nextMeteorAtRef.current += 60 * 60 * 1000
+        }
+        if (meteorPendingRef.current && getDayPhase(latest.tick) === '밤') {
+          meteorPendingRef.current = false
+          meteorStartAtRef.current = activePlayTimeRef.current
+        }
+      } else {
+        lastActiveFrameRef.current = null
+      }
       for (const unit of latest.units) {
         const visual = visualUnitsRef.current[unit.id] ?? (visualUnitsRef.current[unit.id] = { x: unit.x, y: unit.y })
         const dx = unit.x - visual.x

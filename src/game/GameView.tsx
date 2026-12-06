@@ -692,9 +692,26 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.fillStyle = '#231f1a'; ctx.beginPath(); ctx.arc(10, -22, 1, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-5, -14, 5, 2.1, -.3, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#986c39'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(-4, 2); ctx.moveTo(5, -3); ctx.lineTo(6, 2); ctx.stroke()
+  } else if (butterflySpecies.includes(species)) {
+    const palettes: Record<string,[string,string,string]> = {
+      butterfly:['#f6d98d','#e98f85','#9c5368'], swallowtail:['#ffdf83','#d9a647','#433c36'], monarch:['#f9a34f','#df683b','#312c2b'],
+      blueMorpho:['#a4e1ef','#368fc2','#284f80'], redAdmiral:['#f0b5a0','#cb5360','#493d4d'], peacockButterfly:['#dfb4d7','#986a9c','#443a52'],
+      whiteButterfly:['#fff4d8','#d7d9ca','#899e91'], moonMoth:['#d8e9a9','#a3bf83','#688a73'], pearlButterfly:['#fff7e0','#e5c9a7','#b38f7b'],
+    }
+    const [upper,lower,edge]=palettes[species]??palettes.butterfly
+    const flap=.72+Math.abs(Math.sin(time/135+marker.x))*.28
+    for(const side of [-1,1]){
+      const wing=ctx.createLinearGradient(0,-25,side*12,-5);wing.addColorStop(0,upper);wing.addColorStop(1,lower)
+      ctx.fillStyle=wing;ctx.strokeStyle=edge;ctx.lineWidth=.85
+      ctx.beginPath();ctx.ellipse(side*6,-17,6.5*flap,9,side*.23,0,Math.PI*2);ctx.fill();ctx.stroke()
+      ctx.beginPath();ctx.ellipse(side*6,-7,4.8,5.5,side*.5,0,Math.PI*2);ctx.fill();ctx.stroke()
+      if(['monarch','swallowtail','peacockButterfly'].includes(species)){ctx.fillStyle='#fff0d4';ctx.beginPath();ctx.arc(side*8,-18,1.1,0,Math.PI*2);ctx.arc(side*5,-8,.8,0,Math.PI*2);ctx.fill()}
+      if(species==='moonMoth'){ctx.fillStyle='#e9dcae';ctx.beginPath();ctx.arc(side*8,-15,1.8,0,Math.PI*2);ctx.fill()}
+    }
+    ctx.strokeStyle='#51463a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(0,-1);ctx.moveTo(0,-12);ctx.quadraticCurveTo(-4,-20,-6,-21);ctx.moveTo(0,-12);ctx.quadraticCurveTo(4,-20,6,-21);ctx.stroke()
   } else if (insectSpecies.includes(species)) {
     const wing = 3.2 + Math.abs(Math.sin(time / 140 + marker.x)) * 1.1
-    const shellColor = species === 'ladybug' ? '#d85d4c' : species === 'honeybee' ? '#e4ba55' : species === 'grasshopper' ? '#85a85c' : species === 'stagBeetle' ? '#70513d' : species === 'rhinocerosBeetle' ? '#675448' : '#d2a5b5'
+    const shellColor = species === 'ladybug' ? '#d85d4c' : species === 'honeybee' ? '#e4ba55' : species === 'grasshopper' || species === 'cricket' ? '#85a85c' : species === 'stagBeetle' ? '#70513d' : species === 'rhinocerosBeetle' ? '#675448' : species === 'jewelBeetle' ? '#2b9a88' : species === 'tigerBeetle' ? '#4d7658' : species === 'cicada' ? '#8f9a6e' : species === 'prayingMantis' ? '#71944d' : '#d2a5b5'
     ctx.save()
     ctx.globalAlpha = .82
     ctx.fillStyle = 'rgba(247,244,218,.92)'
@@ -706,7 +723,19 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     shell.addColorStop(1, '#473e32')
     ctx.fillStyle = shell
     ctx.beginPath(); ctx.ellipse(0, -12, species === 'grasshopper' ? 8 : 7, 5.2, species === 'grasshopper' ? -.24 : .08, 0, Math.PI * 2); ctx.fill()
-    if (species === 'ladybug') {
+    if (species === 'dragonfly' || species === 'giantDragonfly') {
+      ctx.fillStyle='rgba(190,226,232,.72)';ctx.strokeStyle='rgba(235,248,245,.76)';ctx.lineWidth=.7
+      const wingLength=species==='giantDragonfly'?12:9
+      ctx.beginPath();ctx.ellipse(-5,-16,wingLength,2.2,-.35,0,Math.PI*2);ctx.ellipse(5,-16,wingLength,2.2,.35,0,Math.PI*2);ctx.fill();ctx.stroke()
+      ctx.strokeStyle=species==='giantDragonfly'?'#bd6a4d':'#538c87';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(-1,-18);ctx.lineTo(3,-7);ctx.stroke()
+      ctx.fillStyle='#2a403d';ctx.beginPath();ctx.arc(-1,-18,2,0,Math.PI*2);ctx.arc(3,-18,2,0,Math.PI*2);ctx.fill()
+    } else if (species === 'prayingMantis') {
+      ctx.strokeStyle='#678a49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-3,-12);ctx.lineTo(-8,-3);ctx.moveTo(3,-12);ctx.lineTo(8,-3);ctx.moveTo(-2,-15);ctx.lineTo(-7,-21);ctx.lineTo(-1,-19);ctx.moveTo(2,-15);ctx.lineTo(8,-21);ctx.lineTo(2,-19);ctx.stroke()
+      ctx.fillStyle='#9db66a';ctx.beginPath();ctx.ellipse(0,-13,4,7,-.3,0,Math.PI*2);ctx.fill()
+    } else if (species === 'cicada') {
+      ctx.fillStyle='rgba(206,224,194,.75)';ctx.beginPath();ctx.ellipse(-5,-14,9,3,-.5,0,Math.PI*2);ctx.ellipse(5,-14,9,3,.5,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#89966d';ctx.beginPath();ctx.ellipse(0,-12,6,5,0,0,Math.PI*2);ctx.fill()
+    } else if (species === 'ladybug') {
       ctx.fillStyle = '#3b3029'
       for (const [x, y] of [[-3,-14],[2,-14],[-1,-10]] as number[][]) { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill() }
       ctx.strokeStyle = '#4d342c'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0,-17); ctx.lineTo(0,-7); ctx.stroke()

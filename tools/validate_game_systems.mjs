@@ -19,7 +19,10 @@ const assert = (condition, message) => {
 // Background props must not be culled when Aru or Ara approaches them.
 assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
 assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
-assert(viewSource.includes('const blendWidth = 6'), '서로 다른 바닥 재질 사이에 연속적인 색상 전환을 적용')
+assert(viewSource.includes('const blendWidth = 18'), '서로 다른 바닥 재질 사이에 충분히 넓은 색상 전환을 적용')
+assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
+assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
+assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
@@ -73,7 +76,9 @@ calmMotion = {
 }
 calmMotion.units.push({ id: 'quiet-settler', name: '주민', color: '#9a8a70', x: 2, y: 2, path: [{ x: 3, y: 2 }], targetId: null, order: 'move', progress: 0, health: 100, autonomous: true, role: 'general', mood: 70, ageDays: 420, lifeStage: 'adult', generation: 0, parents: [] })
 calmMotion = world.tickGame(calmMotion, 1)
-assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 8, '선택된 주인공은 직접 이동 가능')
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 7, '차분한 장면의 주인공 이동은 경제 시계와 분리')
+calmMotion = world.advanceCompanionMovement(calmMotion)
+assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === 8, '선택된 주인공은 빠른 이동 시계로 실제 이동')
 assert(calmMotion.units.find((unit) => unit.id === 'player')?.x === 4 && calmMotion.units.find((unit) => unit.id === 'player')?.path.length === 0, '익명 플레이어 경로는 차분한 장면에서 정지')
 assert(calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.x === 2 && calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.path.length === 0, '배경 주민은 차분한 장면에서 움직이지 않음')
 
@@ -331,9 +336,9 @@ let exploration = world.newGame(3321)
 exploration = { ...exploration, selectedUnit: 'aru' }
 const oldLogLength = exploration.log.length
 const guided = world.steerUnit(exploration, 'aru', { x: 9, y: 11 })
-assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '방향 패드는 아루에게 실제 이동 경로를 지정')
-assert(guided.log.length === oldLogLength, '방향 패드의 연속 조작은 활동 기록을 과도하게 쌓지 않음')
-const walking = world.tickGame(guided, 1)
+assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '목표 지점 선택은 아루에게 실제 이동 경로를 지정')
+assert(guided.log.length === oldLogLength, '이동 경로 변경은 활동 기록을 과도하게 쌓지 않음')
+const walking = world.advanceCompanionMovement(guided)
 assert(walking.units.find((unit) => unit.id === 'aru').x !== exploration.units.find((unit) => unit.id === 'aru').x || walking.units.find((unit) => unit.id === 'aru').y !== exploration.units.find((unit) => unit.id === 'aru').y, '이동 중인 아루는 실제 타일을 이동')
 assert(walking.units.find((unit) => unit.id === 'ara').path.length > 0 || walking.units.find((unit) => unit.id === 'ara').order === 'move', '선택하지 않은 아라는 아루가 지나온 길을 따라오기 시작')
 assert(world.NATURE_GUIDE.some((entry) => entry.species === 'rabbit') && world.NATURE_GUIDE.some((entry) => entry.species === 'squirrel'), '숲토끼와 다람쥐는 자연 도감에 등록')

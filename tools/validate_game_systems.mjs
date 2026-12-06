@@ -210,7 +210,9 @@ let natureVillage = world.newGame(2026)
 assert(Array.isArray(natureVillage.gardens) && natureVillage.gardens.length === 0, '새 마을은 빈 정원으로 시작')
 assert(Array.isArray(natureVillage.natureDiscoveries) && natureVillage.natureDiscoveries.length === 0, '새 자연 도감은 비어 있음')
 assert(Array.isArray(natureVillage.festivals) && natureVillage.festivals.length === 0, '새 축제 기록은 비어 있음')
-assert(world.canPlantGarden(natureVillage, 'wildflower'), '초원에 들꽃 정원을 만들 수 있음')
+// Supply the materials used by this isolated garden test; a fresh town now has to gather them.
+natureVillage = { ...natureVillage, stock: { ...natureVillage.stock, fiber: 2 } }
+assert(world.canPlantGarden(natureVillage, 'wildflower'), '재료를 준비한 뒤 초원에 들꽃 정원을 만들 수 있음')
 natureVillage = world.plantGarden(natureVillage, 'wildflower')
 assert(natureVillage.gardens.length === 1 && natureVillage.gardens[0].kind === 'wildflower', '들꽃 정원이 지도 좌표와 함께 저장')
 const oldGrowth = natureVillage.gardens[0].growth

@@ -214,7 +214,7 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean }
-type NatureMarker = { species: NatureSpecies; x: number; y: number }
+type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean }
 
 function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
@@ -402,7 +402,7 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
     { x: -3, y: 0 }, { x: 3, y: 0 }, { x: 0, y: -3 }, { x: 0, y: 3 },
     { x: -3, y: -2 }, { x: 3, y: -2 }, { x: -3, y: 2 }, { x: 3, y: 2 },
   ]
-  const addPatch = (species: NatureSpecies, anchor: Point | undefined, count: number, allowed: ReturnType<typeof terrainAt>[], salt: number) => {
+  const addPatch = (species: NatureSpecies, anchor: Point | undefined, count: number, allowed: ReturnType<typeof terrainAt>[], salt: number, rare = false) => {
     if (!anchor) return
     const start = Math.floor(seeded(seed, salt, count, 9841) * spiral.length)
     for (let i = 0; i < count; i += 1) {
@@ -420,7 +420,7 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
         occupied.add(key)
         break
       }
-      if (chosen) markers.push({ species, ...chosen })
+      if (chosen) markers.push({ species, ...chosen, ...(rare ? { rare: true } : {}) })
     }
   }
   const meadow = (index: number) => meadows[index % Math.max(1, meadows.length)]
@@ -456,6 +456,55 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('fish', shallowBanks[0], 4, ['shallowWater'], 9874)
   addPatch('frog', shallowBanks[0], 3, ['shallowWater'], 9875)
   addPatch('lotus', shallowBanks[1] ?? shallowBanks[0], 4, ['shallowWater'], 9876)
+
+  // Far more everyday wildlife lives in distinct habitat pockets. These are
+  // small local groups, not one giant mixed crowd in the starting clearing.
+  addPatch('heron', bank(0), 2, ['shore'], 9881)
+  addPatch('egret', bank(1), 2, ['shore'], 9882)
+  addPatch('crane', shallowBanks[1] ?? shallowBanks[0], 2, ['shallowWater'], 9883)
+  addPatch('owl', grove(1), 2, ['forest'], 9884)
+  addPatch('woodpecker', grove(0), 3, ['forest'], 9885)
+  addPatch('pheasant', grove(2), 2, ['forest', 'meadow'], 9886)
+  addPatch('swallow', meadow(2), 3, ['meadow', 'grass'], 9887)
+
+  addPatch('trout', shallowBanks[0], 3, ['shallowWater'], 9891)
+  addPatch('carp', shallowBanks[1] ?? shallowBanks[0], 3, ['shallowWater'], 9892)
+  addPatch('catfish', shallowBanks[0], 2, ['shallowWater'], 9893)
+  addPatch('eel', shallowBanks[1] ?? shallowBanks[0], 2, ['shallowWater'], 9894)
+  addPatch('minnow', shallowBanks[0], 4, ['shallowWater'], 9895)
+  addPatch('loach', shallowBanks[1] ?? shallowBanks[0], 3, ['shallowWater'], 9896)
+  addPatch('salmon', shallowBanks[0], 2, ['shallowWater'], 9897)
+
+  addPatch('dragonfly', shallowBanks[0], 3, ['shallowWater'], 9901)
+  addPatch('prayingMantis', meadow(1), 2, ['meadow', 'grass'], 9902)
+  addPatch('cicada', grove(0), 3, ['forest'], 9903)
+  addPatch('tigerBeetle', desert ?? undefined, 2, ['desert'], 9904)
+  addPatch('cricket', meadow(2), 3, ['meadow', 'grass'], 9905)
+
+  addPatch('swallowtail', meadow(0), 3, ['meadow', 'grass'], 9911)
+  addPatch('monarch', meadow(1), 3, ['meadow', 'grass'], 9912)
+  addPatch('blueMorpho', meadow(2), 2, ['meadow', 'grass'], 9913)
+  addPatch('redAdmiral', meadow(0), 2, ['meadow', 'grass'], 9914)
+  addPatch('peacockButterfly', meadow(1), 2, ['meadow', 'grass'], 9915)
+  addPatch('whiteButterfly', meadow(2), 3, ['meadow', 'grass'], 9916)
+
+  // Every rare creature below has exactly one deterministic spawn per map.
+  // They are spread across the whole world, so the first meeting is a surprise.
+  addPatch('whiteStag', meadow(2), 1, ['meadow', 'grass'], 9921, true)
+  addPatch('riverOtter', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9922, true)
+  addPatch('goldenCarp', shallowBanks[0], 1, ['shallowWater'], 9923, true)
+  addPatch('blackSwan', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9924, true)
+  addPatch('moonMoth', grove(2), 1, ['forest'], 9925, true)
+  addPatch('jewelBeetle', grove(1), 1, ['forest'], 9926, true)
+  addPatch('giantDragonfly', shallowBanks[0], 1, ['shallowWater'], 9927, true)
+  addPatch('crimsonPheasant', grove(0), 1, ['forest'], 9928, true)
+  addPatch('silverFox', desert ?? grove(2), 1, ['desert', 'forest'], 9929, true)
+  addPatch('goldenTurtle', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9930, true)
+  addPatch('mountainCat', grove(1), 1, ['forest'], 9931, true)
+  addPatch('snowyOwl', grove(0), 1, ['forest'], 9932, true)
+  addPatch('pearlButterfly', meadow(1), 1, ['meadow', 'grass'], 9933, true)
+  addPatch('rainbowTrout', shallowBanks[0], 1, ['shallowWater'], 9934, true)
+  addPatch('giantSalamander', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9935, true)
   return markers
 }
 

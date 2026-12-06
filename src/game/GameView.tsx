@@ -1309,7 +1309,14 @@ export default function GameView() {
     let lastPaint = 0
     const animate = (now: number) => {
       frame = window.requestAnimationFrame(animate)
-      if (now - lastPaint < 32) return
+      const cameraScale = Math.max(.001, layoutRef.current.scale)
+      const visibleColumns = Math.min(MAP_W, canvas.clientWidth / (TILE_W * cameraScale))
+      const visibleRows = Math.min(MAP_H, canvas.clientHeight / (DEPTH_STEP * cameraScale))
+      const visibleTileCount = visibleColumns * visibleRows
+      // When fully zoomed out, fewer animation frames keep the 52,000-tile map
+      // comfortable on phones while close-up walking remains smooth.
+      const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 80 : visibleTileCount > 6500 ? 48 : 32
+      if (now - lastPaint < paintInterval) return
       lastPaint = now
       const latest = stateRef.current
       const activePlay = !paused && !kidPanelOpen && !mapOverview && !showParentPanel && document.visibilityState === 'visible'

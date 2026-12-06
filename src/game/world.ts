@@ -2063,7 +2063,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
           target = next.nodes.find((item) => item.id === unit.targetId)
           if (!target) continue
           target.amount = Math.max(0, target.amount - 1)
-          const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind
+          const key: keyof Stock = target.kind === 'tree' ? 'wood' : target.kind === 'berry' || target.kind === 'fish' || target.kind === 'deer' ? 'food' : target.kind === 'stone' ? 'stone' : target.kind === 'clay' ? 'clay' : target.kind === 'copper' ? 'copper' : target.kind === 'tin' ? 'tin' : target.kind === 'iron' ? 'iron' : 'food'
           let yieldAmount = target.kind === 'fish' ? 3 : target.kind === 'berry' ? 2 : target.kind === 'tree' ? 2 : 1
           if (unit.role === 'hunter' && target.kind === 'fish') yieldAmount += 2
           if (unit.role === 'forager' && (target.kind === 'berry' || target.kind === 'fish')) yieldAmount += 1

@@ -1375,3 +1375,48 @@
   .stone-axe-status { top: 139px; left: 8px; padding: 7px 9px; }
 }
 
+
+
+/* Opt-in, low-volume Star Route background music. */
+.bgm-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+.bgm-control > button[aria-pressed="true"] {
+  border-color: rgba(235, 204, 145, .7);
+  color: #f1d39a;
+  background: rgba(83, 75, 48, .82);
+}
+.bgm-control > button:disabled { opacity: .6; cursor: progress; }
+.bgm-volume-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 174px;
+  padding: 11px 12px;
+  border: 1px solid rgba(235, 218, 180, .28);
+  border-radius: 12px;
+  color: #f6ecd7;
+  background: rgba(29, 44, 34, .96);
+  box-shadow: 0 9px 26px rgba(7, 16, 11, .3);
+  backdrop-filter: blur(12px);
+}
+.bgm-volume-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+}
+.bgm-volume-panel label b { color: #e8cb95; font-variant-numeric: tabular-nums; }
+.bgm-volume-panel input { display: block; width: 100%; margin: 10px 0 7px; accent-color: #d8bd89; cursor: pointer; }
+.bgm-volume-panel small { color: rgba(244, 233, 211, .68); font-size: 8px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .bgm-control { gap: 3px; }
+  .bgm-control > button { width: 29px; height: 30px; }
+  .bgm-volume-panel { width: min(174px, calc(100vw - 24px)); }
+}

@@ -1628,14 +1628,6 @@ export default function GameView() {
             baseCtx.fillStyle = tileColor(terrain, .75, current.season)
             baseCtx.fillRect(mx, my, 1, 1)
           }
-          for (const resource of current.nodes) if (resource.kind === 'tree' && resource.amount > 0) {
-            baseCtx.fillStyle = '#365b35'
-            baseCtx.fillRect(Math.floor(resource.x / MAP_W * 130), Math.floor(resource.y / MAP_H * 100), 1, 1)
-          }
-          for (const building of current.buildings) {
-            baseCtx.fillStyle = building.progress >= 100 ? '#f3d79a' : '#ba9864'
-            baseCtx.fillRect(Math.floor(building.x / MAP_W * 130) - 1, Math.floor(building.y / MAP_H * 100) - 1, 3, 3)
-          }
           base = { seed: current.seed, season: current.season, canvas: baseCanvas }
           minimapBaseRef.current = base
         }
@@ -1648,6 +1640,25 @@ export default function GameView() {
         miniCtx.strokeStyle = 'rgba(239,225,185,.82)'; miniCtx.lineWidth = 1
         miniCtx.strokeRect(.5, .5, miniWidth - 1, miniHeight - 1)
         miniCtx.drawImage(base.canvas, 7, 7, 130, 94)
+        // Dynamic map markers are redrawn over the cached terrain so felled
+        // trees disappear and new buildings become visible without rebuilding terrain.
+        for (const resource of current.nodes) {
+          if (resource.amount <= 0) continue
+          const px = 7 + resource.x / MAP_W * 130
+          const py = 7 + resource.y / MAP_H * 94
+          if (resource.kind === 'tree') miniCtx.fillStyle = '#365b35'
+          else if (resource.kind === 'fiber') miniCtx.fillStyle = '#b8ca80'
+          else if (resource.kind === 'deer') miniCtx.fillStyle = '#d7a574'
+          else if (resource.kind === 'berry') miniCtx.fillStyle = '#a98fba'
+          else continue
+          miniCtx.fillRect(px, py, resource.kind === 'deer' ? 2 : 1.2, resource.kind === 'deer' ? 2 : 1.2)
+        }
+        for (const building of current.buildings) {
+          miniCtx.fillStyle = building.progress >= 100 ? '#f3d79a' : '#ba9864'
+          const px = 7 + building.x / MAP_W * 130
+          const py = 7 + building.y / MAP_H * 94
+          miniCtx.fillRect(px - 1.2, py - 1.2, 3, 3)
+        }
         for (const companion of current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')) {
           miniCtx.fillStyle = companion.id === 'aru' ? '#fff1c7' : '#ecacb0'
           miniCtx.beginPath(); miniCtx.arc(7 + companion.x / MAP_W * 130, 7 + companion.y / MAP_H * 94, 2.5, 0, Math.PI * 2); miniCtx.fill()

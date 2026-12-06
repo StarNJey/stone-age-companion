@@ -24,8 +24,6 @@ assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('h
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
-assert(game.mapVersion === 2, '새 마을은 확장 맵 버전으로 시작')
-assert(game.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '아루는 확장 맵 중앙 정착지에서 시작')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
@@ -37,6 +35,8 @@ assert(viewSource.includes('className="sky-status"') && viewSource.includes('<Cl
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
+assert(game.mapVersion === 2, '새 마을은 확장 맵 버전으로 시작')
+assert(game.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 7, '아루는 확장 맵 중앙 정착지에서 시작')
 assert(game.version === 16, '아루·아라 자율 일상 저장 버전')
 assert(game.seasonStartDay === game.day, '새 마을은 현재 계절 시작일을 저장')
 assert(game.calmScene === true && game.autoWork === false && game.companionAutonomy === false, '새 마을은 차분한 캐릭터 중심 모드로 시작')

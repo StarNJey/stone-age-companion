@@ -392,6 +392,10 @@ export default function GameView() {
   }, [game.calmScene, paused, kidPanelOpen, mapOverview, showParentPanel])
 
   const selectedUnit = game.units.find((unit) => unit.id === game.selectedUnit) ?? game.units[0]
+  const dayPhase = getDayPhase(game.tick)
+  const gameWeather: Weather = getWeatherForDay(game.seed, game.day)
+  const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
+  const isNight = dayPhase === '밤'
   const ageCheck = canAdvanceEra(game)
   const settlementTier = getSettlementTier(game)
   const settlementProgress = getSettlementProgress(game)
@@ -1832,7 +1836,18 @@ export default function GameView() {
     <section className="game-view" aria-label="한반도의 새벽 게임">
       <canvas ref={canvasRef} className="game-canvas" onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove} onPointerUp={handleCanvasPointerUp} onPointerCancel={handleCanvasPointerUp} onWheel={handleCanvasWheel} onClick={handleCanvasClick} aria-label="마을 지도. 아루나 아라를 선택한 뒤 가고 싶은 바닥을 누르면 그곳으로 이동합니다. 두 손가락이나 확대·축소 버튼으로 화면 배율을 바꿀 수 있어요." />
       <div className="game-topline">
-        <div className="game-title-block"><span className="game-eyebrow">서두르지 않아도 되는 곳</span><strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong><span>{game.season} · {getDayPhase(game.tick)}</span></div>
+        <div className="game-title-block">
+          <span className="game-eyebrow">서두르지 않아도 되는 곳</span>
+          <strong>{showParentPanel ? settlementTier : '강가의 숲'}</strong>
+          <span>{game.season} · {dayPhase}</span>
+          <div className="sky-status" aria-label={`${isNight ? '밤' : dayPhase} · ${weatherLabel}`}>
+            {isNight ? <Moon size={15} aria-hidden="true"/> : <Sun size={15} aria-hidden="true"/>}
+            {gameWeather === 'cloudy' && <Cloud size={15} aria-hidden="true"/>}
+            {gameWeather === 'rainy' && <CloudRain size={15} aria-hidden="true"/>}
+            <b>{isNight ? '밤' : dayPhase} · {weatherLabel}</b>
+            {isNight && <Star size={11} aria-hidden="true" className="sky-star"/>}
+          </div>
+        </div>
         <div className="game-controls"><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button><button type="button" className="grownup-toggle" onClick={() => { setKidPanelOpen(false); setShowParentPanel((value) => !value) }} aria-expanded={showParentPanel}>{showParentPanel ? '놀이 화면' : '부모 메뉴'}</button></div>
       </div>
       {showParentPanel && <div className="resource-bar">

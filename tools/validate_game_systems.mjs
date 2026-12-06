@@ -37,7 +37,7 @@ assert(viewSource.includes('edge + 18') && viewSource.includes('drawTreeEdgeFoli
 assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('animal.perchedOnTreeId'), '다람쥐는 나무 줄기와 연결된 가지 위치에 고정')
 assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
-assert(source.includes('let queueIndex = 0'), '대형 맵 길찾기는 선형 큐 인덱스를 사용')
+assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
 assert(viewSource.includes('const scenicTreeKeys = new Set') && viewSource.includes('scenicTreeKeys.has(key)'), '전체 맵 장식물 배치는 집합 조회로 최적화')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
 assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
@@ -426,4 +426,30 @@ assert(expandedSave.buildings.find((building) => building.kind === 'campfire')?.
 assert(expandedSave.nodes.every((node) => node.x >= world.MAP_HOME_OFFSET_X && node.x < world.MAP_HOME_OFFSET_X + 26), '기존 자원 좌표를 새 맵으로 옮김')
 console.log('확장 맵 저장 이전 검사 통과: 기존 마을·주민·자원을 중앙에 보존')
 
+// Large-map responsiveness: preserve immutable resource arrays between ticks,
+// reuse scene indices, and only search a small village area for decorations.
+assert(source.includes('let nodesCloned = false') && source.includes('nodes: state.nodes'), '자원 노드 배열은 실제 채집이 바뀌기 전까지 틱마다 복제하지 않음')
+assert(source.includes('const minX = Math.max(1, Math.floor(centerX - 18))') && source.includes('const maxX = Math.min(MAP_W - 2, Math.ceil(centerX + 18))'), '건물 추천은 정착지 주변 반경에서만 후보를 탐색')
+assert(source.includes('const terrainCache = new Map<number, Uint8Array>()') && source.includes('function calculateTerrainAt'), '지형 계산 결과는 월드별 캐시')
+assert(viewSource.includes('nodesByChunk') && viewSource.includes('occupiedSignature !== occupiedSignature'), '화면 자원 렌더링은 청크 인덱스를 재사용')
+assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '동물 배치 계산은 매 틱 건물 배열 복제로 다시 실행되지 않음')
+assert(viewSource.includes('const timer = window.setTimeout(() => setSaveState(saveGame(game) ? \'saved\' : \'error\'), 700)'), '대형 저장 데이터는 상태 변경마다 연속 직렬화하지 않음')
+assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
+
+const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew']
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물 15종이 자연 도감에 등록')
+assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
+assert(viewSource.includes('function natureGreeting') && newNatureSpecies.every((species) => viewSource.includes(`${species}:`)), '새로 추가한 모든 종에 아루·아라의 개별 인사말')
+assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
+assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
+assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
+assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
+assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
+assert(viewSource.includes('아이 놀이 메뉴 열기') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 아이 놀이 메뉴에 유지')
+let natureCatalogTest = world.newGame(7766)
+for (const species of newNatureSpecies) {
+  natureCatalogTest = world.observeNature(natureCatalogTest, species)
+}
+assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
+console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
 

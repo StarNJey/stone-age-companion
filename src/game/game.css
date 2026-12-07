@@ -1159,6 +1159,22 @@
   font-size: 10px;
   line-height: 1.4;
 }
+
+.nature-friendship-meter {
+  display: grid; grid-template-columns: auto minmax(50px, 1fr) auto;
+  align-items: center; gap: 7px; margin-top: 9px;
+  color: #6d7652; font-size: 10px; font-weight: 800;
+}
+.nature-friendship-meter > div { height: 7px; overflow: hidden; border-radius: 99px; background: rgba(102,119,76,.16); }
+.nature-friendship-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#9cb77a,#d4b66d); transition: width .25s ease; }
+.nature-interaction-feedback { margin: 8px 0 0; color: #61734d; font-size: 11px; font-weight: 700; line-height: 1.45; }
+.nature-interaction-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.nature-interaction-actions button {
+  min-height: 38px; padding: 7px 8px; border: 1px solid rgba(111,134,82,.32);
+  border-radius: 11px; color: #526344; background: rgba(255,255,255,.72);
+  font-size: 11px; font-weight: 800; line-height: 1.3; cursor: pointer;
+}
+.nature-interaction-actions button:active { transform: translateY(1px); }
 .nature-encounter-done {
   grid-column: 1 / -1;
   justify-self: end;

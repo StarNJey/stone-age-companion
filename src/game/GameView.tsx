@@ -1914,10 +1914,7 @@ export default function GameView() {
   const dailyMoment = getDailyMoment(game)
   const dailyMomentRecorded = hasExperiencedDailyMoment(game)
   const dailyMomentPoint = useMemo(() => {
-    if (dailyMoment.id === 'hearth-stars') {
-      const hearth = game.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100)
-      return hearth ? { x: hearth.x, y: hearth.y - 1 } : { x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 10 }
-    }
+    if (dailyMoment.id === 'hearth-stars') return { x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 11 }
     const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
     const riverX = Math.round(MAP_W * .577 + Math.sin(home.y * .038) * 22 + Math.sin(home.y * .017) * 13)
     const isWaterMoment = ['dragonfly-water','kingfisher-shadow','bird-bath','lotus-bloom','fish-under-ice'].includes(dailyMoment.id)
@@ -1930,7 +1927,7 @@ export default function GameView() {
         : ['meadow','grass','flowerHill'] as ReturnType<typeof terrainAt>[]
     const salt = dailyMoment.id.split('').reduce((value, char) => value + char.charCodeAt(0), 12000)
     return findNatureAnchor(game.seed, preferred, allowed, 42, salt) ?? preferred
-  }, [game.seed, game.day, dailyMoment.id, game.buildings])
+  }, [game.seed, game.day, dailyMoment.id])
   const isNight = dayPhase === '밤'
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])

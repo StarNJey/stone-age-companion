@@ -2509,7 +2509,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = processMilitaryEvents(next)
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
-      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat' && unit.companionTask !== 'daily_moment') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
       // Companion movement is advanced on its own short clock in the canvas view.
       if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {

@@ -1494,7 +1494,6 @@ export function orderGather(state: GameState, unitId: UnitId, nodeId: string): G
   const target = state.nodes.find((item) => item.id === nodeId && item.amount > 0)
   const unit = state.units.find((item) => item.id === unitId)
   if (!target || !unit) return state
-  if (requiresStoneAxe(target.kind) && (state.stoneAxeDurability ?? 0) <= 0) return addLog(state, '나무·풀·돌을 채집하려면 먼저 돌도끼를 만들어야 해요. 화면 위의 돌도끼 만들기를 눌러 보세요.')
   if ((unit.ageDays ?? 420) < 48) return addLog(state, `${unit.name}은(는) 아직 어려서 작업할 수 없습니다.`)
   const path = routeAdjacent(unit, target, state)
   if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')

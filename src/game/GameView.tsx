@@ -103,6 +103,9 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
   if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
   if (terrain === 'desert') return variation > .5 ? '#856143' : '#735039'
+  if (terrain === 'flowerHill') return variation > .5 ? '#d6a6bd' : '#c18eac'
+  if (terrain === 'rockMountain') return variation > .5 ? '#8e8f91' : '#686f75'
+  if (terrain === 'snowMountain') return variation > .5 ? '#e3e8e6' : '#bfcfd2'
   if (season === '겨울') {
     if (terrain === 'shore') return variation > .5 ? '#d1c6aa' : '#c5b99d'
     if (terrain === 'forest') return variation > .5 ? '#84977a' : '#758a70'
@@ -132,114 +135,97 @@ function drawProceduralTreeCanopy(
   ctx.save()
   ctx.scale(size, size)
   ctx.translate(sway, 0)
-
   const palette = season === '가을'
-    ? { base: '#786844', light: '#c09a58', mid: '#9b854c', dark: '#4f673b', leaf: '#c7a25d' }
+    ? { deep: '#604d31', shadow: '#79613b', mid: '#9b8147', light: '#c5a65e', tip: '#d7b86d' }
     : season === '겨울'
-      ? { base: '#536b50', light: '#91a071', mid: '#71865f', dark: '#3b5941', leaf: '#a7b48a' }
+      ? { deep: '#354d3d', shadow: '#4c6749', mid: '#68845a', light: '#91a477', tip: '#b6c4a0' }
       : season === '봄'
-        ? { base: '#527f43', light: '#a7c96f', mid: '#7da653', dark: '#385f36', leaf: '#b5d77a' }
-        : { base: '#4b793e', light: '#9fbe65', mid: '#739c4e', dark: '#345b34', leaf: '#a8c96f' }
+        ? { deep: '#315b36', shadow: '#477442', mid: '#6f984e', light: '#9cbd65', tip: '#c0d77c' }
+        : { deep: '#294f32', shadow: '#3c6939', mid: '#5e8745', light: '#86aa59', tip: '#b0c96f' }
 
-  // One continuous crown silhouette: broad, asymmetrical and finished on both sides.
+  // Irregular crown with visible branch gaps: a tree silhouette, not a round green balloon.
   const crown = new Path2D()
-  crown.moveTo(-48, -43)
-  crown.bezierCurveTo(-61, -51, -61, -67, -52, -79)
-  crown.bezierCurveTo(-57, -95, -43, -107, -27, -105)
-  crown.bezierCurveTo(-22, -120, -5, -125, 8, -116)
-  crown.bezierCurveTo(24, -124, 43, -113, 45, -98)
-  crown.bezierCurveTo(60, -91, 63, -73, 53, -61)
-  crown.bezierCurveTo(58, -47, 43, -38, 28, -40)
-  crown.bezierCurveTo(11, -33, -28, -34, -48, -43)
+  crown.moveTo(-4, -38)
+  crown.bezierCurveTo(-17, -48, -34, -45, -40, -58)
+  crown.bezierCurveTo(-51, -68, -42, -83, -31, -88)
+  crown.bezierCurveTo(-37, -103, -23, -115, -9, -111)
+  crown.bezierCurveTo(-4, -129, 15, -127, 20, -111)
+  crown.bezierCurveTo(39, -117, 49, -101, 41, -87)
+  crown.bezierCurveTo(56, -77, 52, -60, 39, -55)
+  crown.bezierCurveTo(30, -43, 12, -48, 5, -38)
+  crown.bezierCurveTo(1, -34, -1, -34, -4, -38)
   crown.closePath()
-
-  const base = ctx.createRadialGradient(-20, -108, 4, -3, -77, 83)
-  base.addColorStop(0, palette.light)
-  base.addColorStop(.32, palette.mid)
-  base.addColorStop(.78, palette.base)
-  base.addColorStop(1, palette.dark)
-  ctx.fillStyle = base
-  ctx.shadowColor = 'rgba(24,42,25,.25)'
-  ctx.shadowBlur = 6
+  const fill = ctx.createLinearGradient(-34, -118, 34, -39)
+  fill.addColorStop(0, palette.light)
+  fill.addColorStop(.36, palette.mid)
+  fill.addColorStop(.76, palette.shadow)
+  fill.addColorStop(1, palette.deep)
+  ctx.fillStyle = fill
+  ctx.shadowColor = 'rgba(17,31,20,.34)'
+  ctx.shadowBlur = 7
   ctx.shadowOffsetY = 4
   ctx.fill(crown)
   ctx.shadowColor = 'transparent'
   ctx.shadowBlur = 0
   ctx.shadowOffsetY = 0
-
   ctx.save()
   ctx.clip(crown)
 
-  // Broad connected color planes create depth without a pile of round "bubble" leaves.
-  const shadowPlane = new Path2D()
-  shadowPlane.moveTo(-66,-73)
-  shadowPlane.bezierCurveTo(-38,-88,-20,-76,-6,-83)
-  shadowPlane.bezierCurveTo(12,-91,35,-78,66,-63)
-  shadowPlane.lineTo(70,8); shadowPlane.lineTo(-70,8); shadowPlane.closePath()
-  const shadow = ctx.createLinearGradient(0,-85,0,-35)
-  shadow.addColorStop(0,'rgba(43,75,42,0)')
-  shadow.addColorStop(.55,'rgba(28,61,36,.12)')
-  shadow.addColorStop(1,'rgba(24,49,31,.43)')
-  ctx.fillStyle=shadow
-  ctx.fill(shadowPlane)
-
-  const lightPlane = new Path2D()
-  lightPlane.moveTo(-58,-79)
-  lightPlane.bezierCurveTo(-43,-112,-13,-118,6,-101)
-  lightPlane.bezierCurveTo(-10,-91,-19,-79,-36,-76)
-  lightPlane.bezierCurveTo(-45,-68,-53,-70,-58,-79)
-  lightPlane.closePath()
-  ctx.fillStyle='rgba(194,220,132,.24)'
-  ctx.fill(lightPlane)
-
-  const rightPlane = new Path2D()
-  rightPlane.moveTo(1,-108)
-  rightPlane.bezierCurveTo(25,-123,48,-105,49,-88)
-  rightPlane.bezierCurveTo(57,-72,43,-60,25,-61)
-  rightPlane.bezierCurveTo(17,-72,11,-87,1,-108)
-  rightPlane.closePath()
-  ctx.fillStyle='rgba(36,75,40,.18)'
-  ctx.fill(rightPlane)
-
-  // Fine tapered leaves grouped along branches; their pointed ends read as foliage,
-  // while their low contrast keeps the canopy from looking like polka-dot spheres.
-  const leafRows: Array<[number, number, number, number]> = [
-    [-43,-86,5,-.7],[-30,-100,6,-.35],[-15,-107,5,.2],[1,-111,6,.45],
-    [20,-106,5,.7],[38,-93,5,1],[-48,-68,5,-.9],[-32,-75,6,-.35],
-    [-14,-83,5,.1],[5,-88,6,.6],[25,-79,5,.9],[43,-70,5,1.1],
-    [-35,-55,5,-.4],[-15,-59,6,.15],[7,-62,5,.55],[28,-57,5,1],
+  // Layered foliage follows the branch structure and leaves narrow dark gaps between boughs.
+  const boughs: Array<[number, number, number, number, number]> = [
+    [-26,-81,20,9,-.55],[-12,-101,20,9,-.2],[10,-104,22,10,.25],[30,-83,17,9,.65],
+    [-28,-62,21,9,-.35],[-5,-73,25,10,.05],[20,-63,22,10,.4],[2,-49,20,8,.1],
   ]
-  for (let i=0;i<leafRows.length;i+=1) {
-    const [x,y,length,angle]=leafRows[i]
+  for (let i=0;i<boughs.length;i+=1) {
+    const [x,y,rx,ry,angle]=boughs[i]
     ctx.save()
     ctx.translate(x,y)
     ctx.rotate(angle)
-    ctx.fillStyle=i%4===0?palette.leaf:i%4===1?palette.light:i%4===2?palette.mid:'#5f8b45'
+    const shade=ctx.createLinearGradient(0,-ry,0,ry)
+    shade.addColorStop(0,i%3===0?palette.tip:palette.light)
+    shade.addColorStop(.48,palette.mid)
+    shade.addColorStop(1,palette.deep)
+    ctx.fillStyle=shade
     ctx.beginPath()
-    ctx.moveTo(-length,0)
-    ctx.quadraticCurveTo(-length*.2,-3.5, length,0)
-    ctx.quadraticCurveTo(length*.05,3.3,-length,0)
+    ctx.moveTo(-rx,-ry*.1)
+    ctx.quadraticCurveTo(-rx*.8,-ry*1.25,-rx*.12,-ry)
+    ctx.quadraticCurveTo(rx*.72,-ry*1.15,rx,0)
+    ctx.quadraticCurveTo(rx*.55,ry*.95,-rx*.28,ry*.72)
+    ctx.quadraticCurveTo(-rx*1.12,ry*.52,-rx,-ry*.1)
     ctx.closePath()
     ctx.fill()
-    ctx.strokeStyle='rgba(231,241,190,.22)'
-    ctx.lineWidth=.65
-    ctx.beginPath();ctx.moveTo(-length*.7,0);ctx.quadraticCurveTo(0,-.4,length*.72,0);ctx.stroke()
     ctx.restore()
   }
-
-  // A few quiet branch veins tie the foliage into one crown.
-  ctx.strokeStyle='rgba(47,76,39,.34)'
-  ctx.lineWidth=1.3
+  // Small leaf strokes sit on the outer edges of the boughs to give the crown a fine silhouette.
+  for (let i=0;i<38;i+=1) {
+    const x=-39+((i*37)%79)
+    const y=-113+((i*23)%68)
+    const length=3.2+(i%4)*.8
+    const angle=((i*17)%11-5)*.12
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.rotate(angle)
+    ctx.fillStyle=i%5===0?palette.tip:i%2===0?palette.light:palette.shadow
+    ctx.beginPath()
+    ctx.moveTo(-length,0)
+    ctx.quadraticCurveTo(-1,-3,length,0)
+    ctx.quadraticCurveTo(0,2,-length,0)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  // Branches are visible only through small gaps, grounding the foliage in the trunk.
+  ctx.strokeStyle='rgba(64,54,35,.56)'
+  ctx.lineWidth=2.2
   ctx.lineCap='round'
   ctx.beginPath()
-  ctx.moveTo(-3,-45);ctx.quadraticCurveTo(-18,-66,-39,-80)
-  ctx.moveTo(0,-47);ctx.quadraticCurveTo(10,-68,35,-88)
-  ctx.moveTo(-1,-57);ctx.quadraticCurveTo(-3,-82,1,-105)
+  ctx.moveTo(0,-42);ctx.quadraticCurveTo(-8,-65,-29,-80)
+  ctx.moveTo(1,-47);ctx.quadraticCurveTo(13,-69,34,-82)
+  ctx.moveTo(0,-54);ctx.quadraticCurveTo(-2,-84,2,-111)
   ctx.stroke()
-
   ctx.restore()
-  ctx.strokeStyle='rgba(38,69,37,.62)'
-  ctx.lineWidth=1.6
+  ctx.strokeStyle='rgba(35,65,39,.72)'
+  ctx.lineWidth=1.25
   ctx.stroke(crown)
   ctx.restore()
 }
@@ -448,22 +434,33 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     reserved.add(`${chosen.x},${chosen.y}`)
     const waypoints: Point[] = [chosen]
     {
-      const loop: Point[] = [
-        { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
-        { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 },
-      ]
-      const loopStart = Math.floor(seeded(seed, index, 21, 922) * loop.length)
-      for (let step = 1; step < loop.length; step += 1) {
-        const offset = loop[(loopStart + step) % loop.length]
-        const x = chosen.x + offset.x
-        const y = chosen.y + offset.y
-        const terrain = terrainAt(x, y, seed)
-        const key = `${x},${y}`
-        if ((terrain !== 'meadow' && terrain !== 'grass') || occupied.has(key)) continue
-        if (waypoints.length && Math.abs(x - waypoints[waypoints.length - 1].x) + Math.abs(y - waypoints[waypoints.length - 1].y) > 2) continue
-        waypoints.push({ x, y })
+      // Wildlife explores a broad home range instead of pacing a tiny 1-tile square.
+      // Squirrels roam around a grove; rabbits make wider loops across open grass.
+      const radius = spec.species === 'squirrel' ? 7 + seeded(seed,index,31,924)*4 : 5 + seeded(seed,index,32,924)*4
+      const startAngle = seeded(seed,index,33,924) * Math.PI * 2
+      const steps = 14
+      for (let step=1;step<steps;step+=1) {
+        const angle=startAngle + step/steps*Math.PI*2
+        const wobble=.72+seeded(seed,index,step,925)*.52
+        const x=Math.round(chosen.x+Math.cos(angle)*radius*wobble)
+        const y=Math.round(chosen.y+Math.sin(angle)*radius*.72*wobble)
+        const terrain=terrainAt(x,y,seed)
+        const key=`${x},${y}`
+        if (!['forest','meadow','grass','flowerHill','rockMountain'].includes(terrain) || occupied.has(key) || reserved.has(key)) continue
+        if (Math.abs(x-chosen.x)+Math.abs(y-chosen.y)<3) continue
+        if (waypoints.some((point)=>Math.hypot(point.x-x,point.y-y)<2)) continue
+        waypoints.push({x,y})
       }
-      if (waypoints.length > 2) waypoints.push(...waypoints.slice(1, -1).reverse())
+      // Keep a varied, continuous route with a few intermediate resting places.
+      if (waypoints.length<5) {
+        for(let step=0;step<16&&waypoints.length<7;step+=1){
+          const angle=startAngle+step/16*Math.PI*2
+          const x=Math.round(chosen.x+Math.cos(angle)*4)
+          const y=Math.round(chosen.y+Math.sin(angle)*3)
+          const terrain=terrainAt(x,y,seed)
+          if(['forest','meadow','grass','flowerHill'].includes(terrain)&&!occupied.has(`${x},${y}`)&&!waypoints.some(p=>p.x===x&&p.y===y))waypoints.push({x,y})
+        }
+      }
     }
     result.push({
       id: `${spec.species}-${index}`,
@@ -478,14 +475,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? .20 : .23
+  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .84 : .80))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .78))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,

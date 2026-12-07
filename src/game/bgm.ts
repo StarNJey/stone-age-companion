@@ -205,3 +205,213 @@ export async function startStarRouteBgm(initialVolume = .24): Promise<BgmControl
     },
   }
 }
+
+
+export type NatureSoundScene = {
+  terrain: string
+  phase: string
+  season: string
+  weather: string
+  nearWater: boolean
+  nearForest: boolean
+  nearHearth: boolean
+}
+
+export type NatureAmbienceController = {
+  setVolume: (volume: number) => void
+  setScene: (scene: NatureSoundScene) => void
+  stop: () => void
+}
+
+function createSoftNoise(context: AudioContext, seconds = 2.4): AudioBuffer {
+  const length = Math.max(1, Math.floor(context.sampleRate * seconds))
+  const buffer = context.createBuffer(1, length, context.sampleRate)
+  const channel = buffer.getChannelData(0)
+  let smooth = 0
+  for (let i = 0; i < length; i += 1) {
+    const white = Math.random() * 2 - 1
+    smooth = smooth * .965 + white * .035
+    channel[i] = white * .42 + smooth * .58
+  }
+  return buffer
+}
+
+/**
+ * A quiet, original procedural soundscape. It uses filtered noise and short
+ * synthesized bird calls rather than copied recordings, so it can be shipped
+ * with the game without introducing third-party audio assets.
+ */
+export async function startNatureAmbience(initialVolume = .34): Promise<NatureAmbienceController> {
+  const context = new AudioContext()
+  await context.resume()
+
+  const master = context.createGain()
+  const compressor = context.createDynamicsCompressor()
+  compressor.threshold.value = -24
+  compressor.knee.value = 20
+  compressor.ratio.value = 2
+  compressor.attack.value = .025
+  compressor.release.value = .45
+  master.connect(compressor)
+  compressor.connect(context.destination)
+
+  const noise = createSoftNoise(context)
+  const fireNoise = createSoftNoise(context, .18)
+
+  const makeNoiseLayer = (type: BiquadFilterType, frequencyHz: number, q = .55) => {
+    const source = context.createBufferSource()
+    source.buffer = noise
+    source.loop = true
+    const filter = context.createBiquadFilter()
+    filter.type = type
+    filter.frequency.value = frequencyHz
+    filter.Q.value = q
+    const gain = context.createGain()
+    gain.gain.value = .0001
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(master)
+    source.start()
+    return gain
+  }
+
+  const wind = makeNoiseLayer('lowpass', 620)
+  const leaves = makeNoiseLayer('bandpass', 820, .7)
+  const river = makeNoiseLayer('bandpass', 360, .42)
+  const surf = makeNoiseLayer('lowpass', 230, .5)
+  const rain = makeNoiseLayer('lowpass', 1450, .55)
+
+  const insect = context.createOscillator()
+  const insectFilter = context.createBiquadFilter()
+  const insectGain = context.createGain()
+  insect.type = 'sine'
+  insect.frequency.value = 2850
+  insectFilter.type = 'lowpass'
+  insectFilter.frequency.value = 3600
+  insectGain.gain.value = .0001
+  insect.connect(insectFilter)
+  insectFilter.connect(insectGain)
+  insectGain.connect(master)
+  insect.start()
+
+  let scene: NatureSoundScene = {
+    terrain: 'meadow',
+    phase: '낮',
+    season: '봄',
+    weather: 'sunny',
+    nearWater: false,
+    nearForest: false,
+    nearHearth: false,
+  }
+  let stopped = false
+  let birdTimer: number | undefined
+  let fireTimer: number | undefined
+
+  const setGain = (node: GainNode, value: number, time = .8) => {
+    node.gain.setTargetAtTime(Math.max(.0001, value), context.currentTime, time)
+  }
+
+  const chirp = () => {
+    if (stopped) return
+    const start = context.currentTime + .025
+    const oscillator = context.createOscillator()
+    const envelope = context.createGain()
+    const pan = context.createStereoPanner()
+    const low = 1550 + Math.random() * 520
+    oscillator.type = 'sine'
+    oscillator.frequency.setValueAtTime(low, start)
+    oscillator.frequency.exponentialRampToValueAtTime(low * (1.2 + Math.random() * .16), start + .095)
+    oscillator.frequency.exponentialRampToValueAtTime(low * .82, start + .24)
+    envelope.gain.setValueAtTime(.0001, start)
+    envelope.gain.exponentialRampToValueAtTime(.012, start + .025)
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + .29)
+    pan.pan.setValueAtTime((Math.random() - .5) * .62, start)
+    oscillator.connect(envelope)
+    envelope.connect(pan)
+    pan.connect(master)
+    oscillator.start(start)
+    oscillator.stop(start + .32)
+  }
+
+  const crackle = () => {
+    if (stopped) return
+    const start = context.currentTime + .02
+    const source = context.createBufferSource()
+    const filter = context.createBiquadFilter()
+    const envelope = context.createGain()
+    source.buffer = fireNoise
+    filter.type = 'bandpass'
+    filter.frequency.value = 900 + Math.random() * 1050
+    filter.Q.value = .8
+    envelope.gain.setValueAtTime(.0001, start)
+    envelope.gain.exponentialRampToValueAtTime(.004 + Math.random() * .004, start + .012)
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + .14)
+    source.connect(filter)
+    filter.connect(envelope)
+    envelope.connect(master)
+    source.start(start)
+    source.stop(start + .17)
+  }
+
+  const scheduleBird = () => {
+    if (stopped) return
+    const delay = scene.phase === '아침' || scene.phase === '낮' || scene.phase === '새벽'
+      ? 2600 + Math.random() * 2400
+      : 4600 + Math.random() * 2800
+    birdTimer = window.setTimeout(() => {
+      if (stopped) return
+      const birdsAllowed = ['아침', '낮', '새벽'].includes(scene.phase) && scene.weather !== 'rainy'
+      if (birdsAllowed) {
+        chirp()
+        if (Math.random() > .62) window.setTimeout(chirp, 260 + Math.random() * 320)
+      }
+      scheduleBird()
+    }, delay)
+  }
+
+  const scheduleFire = () => {
+    if (stopped) return
+    fireTimer = window.setTimeout(() => {
+      if (stopped) return
+      if (scene.nearHearth) crackle()
+      scheduleFire()
+    }, 620 + Math.random() * 1050)
+  }
+
+  const setVolume = (volume: number) => {
+    const safe = Math.max(0, Math.min(.6, volume))
+    master.gain.setTargetAtTime(safe * .68, context.currentTime, .22)
+  }
+
+  const setScene = (next: NatureSoundScene) => {
+    scene = next
+    const forested = next.nearForest || next.terrain === 'forest'
+    const openField = ['meadow', 'grass', 'flowerHill', 'hill'].includes(next.terrain)
+    const coast = next.terrain === 'shore' || next.terrain === 'water' || next.terrain === 'shallowWater'
+    const warmEvening = (next.season === '여름' || next.season === '가을') && (next.phase === '저녁' || next.phase === '밤')
+    setGain(wind, forested ? .009 : .0055)
+    setGain(leaves, forested || openField ? .008 : .002)
+    setGain(river, next.nearWater ? .018 : .0001)
+    setGain(surf, coast ? .017 : .0001)
+    setGain(rain, next.weather === 'rainy' ? .018 : next.weather === 'cloudy' ? .0025 : .0001)
+    setGain(insectGain, warmEvening ? .0015 : .0001)
+  }
+
+  setVolume(initialVolume)
+  setScene(scene)
+  scheduleBird()
+  scheduleFire()
+
+  return {
+    setVolume,
+    setScene,
+    stop: () => {
+      if (stopped) return
+      stopped = true
+      if (birdTimer !== undefined) window.clearTimeout(birdTimer)
+      if (fireTimer !== undefined) window.clearTimeout(fireTimer)
+      master.gain.setTargetAtTime(0, context.currentTime, .18)
+      window.setTimeout(() => { void context.close() }, 650)
+    },
+  }
+}

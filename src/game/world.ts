@@ -204,6 +204,8 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)
   const seaEdge = (smoothNoise(seed, x, y, 811, 9) - .5) * .26
   if (seaDistance < .78 + seaEdge) return 'water'
+  if (seaDistance < 1.02 + seaEdge) return 'shallowWater'
+  if (seaDistance < 1.28 + seaEdge) return 'shore'
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
   // A broad sea basin in the south-west joins the existing winding river system.

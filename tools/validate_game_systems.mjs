@@ -312,6 +312,27 @@ globalThis.window = { localStorage: { getItem: () => JSON.stringify(v13Save), se
 const v15Migrated = world.loadGame()
 assert(v15Migrated.version === 16 && v15Migrated.calmScene === true && v15Migrated.companionAutonomy === false && Array.isArray(v15Migrated.gardens) && Array.isArray(v15Migrated.natureDiscoveries) && Array.isArray(v15Migrated.festivals) && Array.isArray(v15Migrated.companionActivities), 'v13 세이브에 동료 활동·정원·도감·축제·자율 일상 필드 자동 추가')
 
+// Daily seasonal moments are deterministic, rotate through the whole season, and never require attendance.
+const dailyMomentBase = world.newGame(77421)
+const repeatedDailyMoment = world.getDailyMoment(dailyMomentBase)
+assert(JSON.stringify(repeatedDailyMoment) === JSON.stringify(world.getDailyMoment(dailyMomentBase)), '같은 날짜와 세이브에서는 오늘의 장면이 항상 동일')
+for (const season of ['봄', '여름', '가을', '겨울']) {
+  const titles = Array.from({ length: 7 }, (_, offset) => world.getDailyMoment({ ...dailyMomentBase, season, day: offset + 1 }).title)
+  assert(new Set(titles).size === 7, `${season}의 일주일 동안 오늘의 장면 7개가 중복 없이 순환`)
+}
+const dailyMomentNextDay = world.getDailyMoment({ ...dailyMomentBase, day: dailyMomentBase.day + 1 })
+assert(repeatedDailyMoment.title !== dailyMomentNextDay.title, '게임 날짜가 바뀌면 새로운 계절 장면이 나타남')
+let dailyMomentMemory = world.recordDailyMoment(dailyMomentBase)
+assert(world.hasExperiencedDailyMoment(dailyMomentMemory), '오늘의 장면을 기록하면 해당 날짜의 경험 상태가 저장')
+assert(dailyMomentMemory.companionActivities.some((item) => item.kind === 'daily_moment' && item.title === repeatedDailyMoment.title), '오늘의 장면과 대화가 동료 일지에 보존')
+assert(dailyMomentMemory.units.find((unit) => unit.id === 'aru')?.ambientText === repeatedDailyMoment.aruLine && dailyMomentMemory.units.find((unit) => unit.id === 'ara')?.ambientText === repeatedDailyMoment.araLine, '장면을 함께 보면 아루와 아라의 대사가 실제 말풍선에 표시')
+assert(dailyMomentMemory.units.find((unit) => unit.id === 'aru')?.mood === (dailyMomentBase.units.find((unit) => unit.id === 'aru')?.mood ?? 70) + 2, '오늘의 장면은 소모품 없이 두 친구의 기분을 조금 북돋움')
+const duplicateDailyMemory = world.recordDailyMoment(dailyMomentMemory)
+assert(duplicateDailyMemory.companionActivities.length === dailyMomentMemory.companionActivities.length, '같은 날 장면을 다시 눌러도 일지 항목이 중복되지 않음')
+assert(!world.hasExperiencedDailyMoment({ ...dailyMomentMemory, day: dailyMomentMemory.day + 1 }), '다음 게임 날짜에는 새 장면을 경험할 수 있음')
+assert(viewSource.includes('kid-daily-moment') && viewSource.includes('recordDailyMoment(current)') && viewSource.includes('kid-daily-dot'), '관찰 메뉴에 오늘의 장면 카드와 기록 버튼, 새 장면 표시가 제공')
+assert(cssSource.includes('.kid-daily-moment') && cssSource.includes('.kid-daily-dot'), '오늘의 장면 카드와 관찰 메뉴 표시가 모바일 스타일을 가짐')
+
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = { ...world.newGame(2190), calmScene: false }
 livedVillage = { ...livedVillage, stock: { ...livedVillage.stock, fiber: 2 } }

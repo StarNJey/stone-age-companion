@@ -1751,7 +1751,7 @@ function drawDailyMomentScene(
   ctx.restore()
 }
 
-function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point, movementVector: Point = { x: 1, y: 0 }) {
+function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, _art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point, movementVector: Point = { x: 1, y: 0 }) {
   const basePoint = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']

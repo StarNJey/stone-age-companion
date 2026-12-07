@@ -99,6 +99,133 @@ function drawGroundBoundaryBlend(
   ctx.restore()
 }
 
+
+/** Large, seed-stable silhouettes make the four distant regions readable at a glance. */
+function drawRegionalLandmarks(
+  ctx: CanvasRenderingContext2D,
+  seed: number,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+) {
+  const landmarks = [
+    { kind: 'flower', x: MAP_W * .18, y: MAP_H * .17, label: '꽃바람 고개' },
+    { kind: 'snow', x: MAP_W * .82, y: MAP_H * .15, label: '흰눈 능선' },
+    { kind: 'rock', x: MAP_W * .84, y: MAP_H * .78, label: '거인의 바위문' },
+    { kind: 'coast', x: MAP_W * .13 + 23, y: MAP_H * .86, label: '바람곶 해안' },
+  ] as const
+
+  for (const landmark of landmarks) {
+    if (landmark.x < minX - 12 || landmark.x > maxX + 12 || landmark.y < minY - 14 || landmark.y > maxY + 14) continue
+    const p = iso(landmark.x, landmark.y)
+    const scale = worldPerspective(landmark.y)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.scale(scale, scale)
+
+    // A compact, soft footprint keeps each large feature attached to the ground.
+    ctx.fillStyle = 'rgba(25,35,36,.20)'
+    ctx.beginPath()
+    ctx.ellipse(0, 8, landmark.kind === 'snow' ? 154 : landmark.kind === 'rock' ? 126 : 82, 18, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    if (landmark.kind === 'flower') {
+      // A small grove of tall alpine flowers: curved stems, leaves and layered petals.
+      ctx.fillStyle = 'rgba(65,111,62,.45)'
+      ctx.beginPath(); ctx.ellipse(0, 0, 91, 13, 0, 0, Math.PI * 2); ctx.fill()
+      const blooms = [
+        { x: -43, h: 66, color: '#d99ac5', petal: '#f6c5dc' },
+        { x: -13, h: 93, color: '#aa8dcc', petal: '#dfc9f1' },
+        { x: 22, h: 78, color: '#e7b3a2', petal: '#ffe0c5' },
+        { x: 50, h: 57, color: '#d69ab6', petal: '#f6c4d8' },
+      ]
+      for (let i = 0; i < blooms.length; i += 1) {
+        const bloom = blooms[i]
+        const lean = (seeded(seed, i, 41, 8818) - .5) * 12
+        ctx.strokeStyle = '#587d50'; ctx.lineWidth = 3; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(bloom.x, 3); ctx.quadraticCurveTo(bloom.x + lean, -bloom.h * .52, bloom.x + lean * .65, -bloom.h); ctx.stroke()
+        ctx.fillStyle = 'rgba(86,132,73,.88)'
+        ctx.beginPath(); ctx.ellipse(bloom.x - 9, -bloom.h * .38, 12, 4, -.42, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(bloom.x + 8, -bloom.h * .58, 11, 3.6, .48, 0, Math.PI * 2); ctx.fill()
+        const cx = bloom.x + lean * .65, cy = -bloom.h
+        for (let petal = 0; petal < 7; petal += 1) {
+          const angle = petal / 7 * Math.PI * 2
+          ctx.fillStyle = petal % 2 ? bloom.color : bloom.petal
+          ctx.beginPath()
+          ctx.ellipse(cx + Math.cos(angle) * 9, cy + Math.sin(angle) * 8, 6.5, 4.4, angle, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = '#e8c66d'; ctx.beginPath(); ctx.arc(cx, cy, 4.1, 0, Math.PI * 2); ctx.fill()
+      }
+    } else if (landmark.kind === 'snow') {
+      // Three overlapping ridges create a distant mountain skyline, not a single tile-sized cone.
+      ctx.fillStyle = '#778e9a'
+      ctx.beginPath(); ctx.moveTo(-174, 5); ctx.lineTo(-111, -148); ctx.lineTo(-48, 5); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#647d8b'
+      ctx.beginPath(); ctx.moveTo(-102, 5); ctx.lineTo(4, -245); ctx.lineTo(111, 5); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#8aa0a8'
+      ctx.beginPath(); ctx.moveTo(48, 5); ctx.lineTo(132, -174); ctx.lineTo(204, 5); ctx.closePath(); ctx.fill()
+      // Shaded rock faces give each peak volume.
+      ctx.fillStyle = 'rgba(43,66,80,.28)'
+      ctx.beginPath(); ctx.moveTo(4, -245); ctx.lineTo(26, -117); ctx.lineTo(4, -84); ctx.lineTo(-18, -130); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(-111, -148); ctx.lineTo(-80, -42); ctx.lineTo(-119, -67); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(132, -174); ctx.lineTo(158, -58); ctx.lineTo(119, -81); ctx.closePath(); ctx.fill()
+      // Snow caps follow the mountain ridgelines.
+      ctx.fillStyle = '#f5f7f1'
+      ctx.beginPath(); ctx.moveTo(4, -245); ctx.lineTo(34, -174); ctx.lineTo(10, -186); ctx.lineTo(-2, -159); ctx.lineTo(-29, -178); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(-111, -148); ctx.lineTo(-82, -88); ctx.lineTo(-107, -101); ctx.lineTo(-123, -84); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(132, -174); ctx.lineTo(160, -113); ctx.lineTo(137, -126); ctx.lineTo(119, -105); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,255,.68)'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(-3, -236); ctx.lineTo(-15, -202); ctx.moveTo(4, -226); ctx.lineTo(27, -183); ctx.stroke()
+    } else if (landmark.kind === 'rock') {
+      // A natural stone arch makes the rocky range recognizable even when zoomed far out.
+      ctx.fillStyle = '#626d73'
+      ctx.beginPath()
+      ctx.moveTo(-137, 7); ctx.lineTo(-113, -101); ctx.quadraticCurveTo(-102, -154, -65, -150)
+      ctx.lineTo(-20, -73); ctx.quadraticCurveTo(0, -107, 25, -139)
+      ctx.quadraticCurveTo(65, -176, 94, -127); ctx.lineTo(137, 7); ctx.closePath()
+      ctx.moveTo(-83, 12); ctx.lineTo(-70, -69); ctx.quadraticCurveTo(-62, -111, -43, -111)
+      ctx.lineTo(-15, -55); ctx.quadraticCurveTo(0, -32, 17, -58)
+      ctx.lineTo(53, -112); ctx.quadraticCurveTo(73, -125, 81, -83); ctx.lineTo(96, 12); ctx.closePath()
+      ctx.fill('evenodd')
+      ctx.strokeStyle = 'rgba(219,226,222,.52)'; ctx.lineWidth = 3
+      ctx.beginPath(); ctx.moveTo(-110, -97); ctx.lineTo(-96, -132); ctx.lineTo(-73, -137); ctx.moveTo(36, -127); ctx.lineTo(65, -160); ctx.lineTo(86, -132); ctx.stroke()
+      ctx.fillStyle = 'rgba(42,51,56,.30)'
+      ctx.beginPath(); ctx.moveTo(-136, 7); ctx.lineTo(-114, -34); ctx.lineTo(-92, 7); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(91, 7); ctx.lineTo(113, -51); ctx.lineTo(139, 7); ctx.closePath(); ctx.fill()
+    } else {
+      // Dark sea stacks and a pale surf line mark the coast where shallow water meets sand.
+      ctx.strokeStyle = 'rgba(235,247,238,.75)'; ctx.lineWidth = 4; ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-147, 1); ctx.quadraticCurveTo(-104, -12, -61, 1)
+      ctx.quadraticCurveTo(-18, 14, 24, 0); ctx.quadraticCurveTo(83, -14, 143, 1)
+      ctx.stroke()
+      ctx.fillStyle = '#657a79'
+      ctx.beginPath(); ctx.moveTo(-72, 4); ctx.lineTo(-61, -69); ctx.lineTo(-44, -91); ctx.lineTo(-24, -55); ctx.lineTo(-16, 4); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#81908a'
+      ctx.beginPath(); ctx.moveTo(24, 4); ctx.lineTo(36, -112); ctx.lineTo(58, -145); ctx.lineTo(82, -87); ctx.lineTo(91, 4); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = 'rgba(39,61,66,.35)'
+      ctx.beginPath(); ctx.moveTo(36, -112); ctx.lineTo(58, -145); ctx.lineTo(82, -87); ctx.lineTo(58, -100); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#d6c8a5'
+      ctx.beginPath(); ctx.ellipse(-92, 3, 9, 3.5, -.2, 0, Math.PI * 2); ctx.ellipse(111, -1, 8, 3, .2, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = 'rgba(226,244,234,.68)'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(-116, -5); ctx.quadraticCurveTo(-90, -16, -64, -7); ctx.moveTo(83, -8); ctx.quadraticCurveTo(108, -18, 132, -8); ctx.stroke()
+    }
+
+    // Small in-world place names reward close exploration without adding a HUD panel.
+    ctx.font = '600 15px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 4
+    ctx.strokeStyle = 'rgba(33,43,40,.62)'
+    ctx.strokeText(landmark.label, 0, 35)
+    ctx.fillStyle = 'rgba(255,249,227,.94)'
+    ctx.fillText(landmark.label, 0, 35)
+    ctx.restore()
+  }
+}
+
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
   if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
   if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
@@ -1653,6 +1780,9 @@ export default function GameView() {
     groundLighting.addColorStop(1, 'rgba(20,31,24,.075)')
     ctx.fillStyle = groundLighting
     ctx.fillRect(renderMinX * TILE_W - TILE_W, renderMinY * DEPTH_STEP - DEPTH_STEP * 2, (renderMaxX - renderMinX + 3) * TILE_W, (renderMaxY - renderMinY + 5) * DEPTH_STEP)
+
+    // Distinct large-scale landmarks sit above the ground wash and below foreground props.
+    drawRegionalLandmarks(ctx, current.seed, renderMinX, renderMinY, renderMaxX, renderMaxY)
 
     // Neighbor-aware tile colors now create continuous terrain transitions.
 

@@ -81,26 +81,32 @@ function drawImageWithHorizontalBleed(
   const sourceWidth = image.naturalWidth
   const cropHeight = Math.max(1, Math.min(image.naturalHeight, sourceHeight))
   const edgeWidth = Math.min(width * bleedRatio, width * .18)
-  const sourceEdgeWidth = Math.max(1, sourceWidth * bleedRatio)
+  // The source art is asymmetrically cropped on its right border. Use the
+  // naturally rounded left silhouette for BOTH outer edges, and discard the
+  // clipped rightmost source strip instead of reflecting the damaged edge.
+  const sourceEdgeRatio = Math.min(.24, Math.max(.16, bleedRatio * 2))
+  const sourceEdgeWidth = Math.max(1, sourceWidth * sourceEdgeRatio)
+  const centerSourceWidth = sourceWidth - sourceEdgeWidth
   const centerWidth = width - edgeWidth * 2
 
-  // The full width is the intended, centered silhouette. The middle is drawn
-  // once at its correct aspect, while each outer strip continues its own edge.
-  ctx.drawImage(image, 0, 0, sourceWidth, cropHeight, x + edgeWidth, y, centerWidth, height)
+  // Keep the uncropped body centered and preserve its original aspect ratio.
+  ctx.drawImage(image, 0, 0, centerSourceWidth, cropHeight, x + edgeWidth, y, centerWidth, height)
 
+  // Left edge: mirror the original rounded left silhouette outward.
   ctx.save()
   ctx.translate(x + edgeWidth, y)
   ctx.scale(-1, 1)
   ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
   ctx.restore()
 
+  // Right edge: mirror that SAME natural left silhouette, not the cropped
+  // right border. This is the key to making the two sides equally rounded.
   ctx.save()
   ctx.translate(x + width, y)
   ctx.scale(-1, 1)
-  ctx.drawImage(image, sourceWidth - sourceEdgeWidth, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
+  ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
   ctx.restore()
 }
-
 type AmbientAnimal = {
   id: string
   species: 'rabbit' | 'squirrel'

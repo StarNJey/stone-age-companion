@@ -802,5 +802,9 @@ assert(viewSource.includes('const flutteringButterfly = isFlyingButterfly && com
 assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
 assert(viewSource.includes('...natureMarkers') && viewSource.includes('const nearbyWildlife = ['), '아루와 아라의 시선은 토끼·다람쥐뿐 아니라 주변 새·나비·포유류도 인식')
 
+assert(viewSource.includes('const flockPulse = startledBird && nearbyCompanion') && viewSource.includes('birdDriftX') && viewSource.includes('birdLift'), '가까운 새들은 방문객에게 함께 반응하는 동조된 비행 움직임')
+assert(viewSource.includes('const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)') && viewSource.includes('const orbitTarget = nearbyCompanion'), '나비는 캐릭터 근처에서 부드럽게 원을 그리며 이동')
+assert(viewSource.includes('const alertTilt = alertMammal') && viewSource.includes('ctx.rotate(alertTilt)'), '사슴·수달·여우·산고양이는 가까운 방문객을 향해 고개를 듦')
+
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

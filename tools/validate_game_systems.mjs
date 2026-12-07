@@ -58,7 +58,7 @@ assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNo
 assert(viewSource.includes('Soft, irregular ground-cover patches') && viewSource.includes('bladeCount = 4 +') && viewSource.includes('if (detail > .27)') && viewSource.includes('leafX'), '초지에 불규칙한 풀 무리·낮은 잎·드문 꽃 디테일 추가')
 assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
 assert(viewSource.includes('function createScenicPropPoints') && viewSource.includes('const scenicPropMarkers') && viewSource.includes("addCluster('fern'") && viewSource.includes("addCluster('mushrooms'"), '수풀·양치식물·버섯은 숲 중심을 기준으로 설계된 군락에 배치')
-assert(viewSource.includes('const coverCell = 5') && viewSource.includes('One jittered sample per 5×5 cell') && viewSource.includes('const densityRoll = seeded(seed, cellX, cellY, 11403)'), '큰 군락 사이 빈 공간은 시드 기반 지그재그 셀 배치로 자연스럽게 메움')
+assert(viewSource.includes('const coverCell = 4') && viewSource.includes('for (let sample = 0; sample < 2; sample += 1)') && viewSource.includes('const densityRoll = seeded(seed, cellX + sample * 19, cellY, 11403)'), '큰 군락 사이 빈 공간은 셀마다 두 군데씩 낮은 지면 식생을 배치해 채움')
 assert(viewSource.includes("terrain === 'forest'") && viewSource.includes("terrain === 'meadow'") && viewSource.includes("terrain === 'flowerHill'") && viewSource.includes("terrain === 'snowMountain'") && viewSource.includes("terrain === 'rockMountain'"), '숲·초원·꽃산·설산·바위산은 지형별 다른 지면 식생 밀도를 사용')
 assert(viewSource.includes("'grass-tuft'") && viewSource.includes("'flower-patch'") && viewSource.includes("'pebble-patch'") && viewSource.includes("'dry-scrub'") && viewSource.includes("'snow-tuft'"), '넓은 공터에는 낮은 풀·꽃무리·자갈·건조 관목·눈풀 디테일을 추가')
 assert(viewSource.includes('Math.hypot(x - homeCenter.x, y - homeCenter.y) < 8.5') && viewSource.includes('if (crowded) continue'), '시작 야영지와 기존 자원·건물·나무 주변의 시야와 간격을 보호')
@@ -627,6 +627,8 @@ assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('
 // Original wildlife art is used at a larger size and with depth/shadows.
 assert(viewSource.includes('animal.species === \'rabbit\' ? 57 : 63') && viewSource.includes('ctx.shadowBlur = 7'), '토끼·다람쥐의 원본 일러스트 크기와 입체 음영 복원')
 assert(viewSource.includes('const deerH = 55') && viewSource.includes('deerArt'), '사슴 원본 일러스트를 큰 크기와 그림자로 렌더링')
+assert(viewSource.includes('function deerVisualMotion(node: ResourceNode, time: number)') && viewSource.includes('const x = node.x + xWave * 2.35') && viewSource.includes('const y = node.y + yWave * 1.05'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
+assert(viewSource.includes('if (deerMotion?.direction === -1) ctx.scale(-1, 1)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴의 이동 방향에 따라 좌우를 전환하고 걸음·몸 흔들림을 동기화')
 assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.includes('const h = 27 + (i % 2) * 4'), '새와 나비는 작은 단일 평면 아이콘이 아니라 무리와 큰 원본 그림으로 표시')
 
 // Materials and construction must be earned, and the build must take time.
@@ -803,6 +805,9 @@ assert(viewSource.includes('const wildlifeLookDirection = nearestWildlife') && v
 assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
 assert(viewSource.includes('const startledBird = isFlyingBird && companionDistance < 3.8') && viewSource.includes('time / (startledBird ? 105 : 300)'), '새는 캐릭터가 가까이 오면 날갯짓이 빨라지며 놀라는 반응')
 assert(viewSource.includes('const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2') && viewSource.includes('flutteringButterfly ? 7.2 : 4.2'), '나비는 캐릭터 주변에서 더 빠르고 크게 날갯짓')
+assert(viewSource.includes('const markerBefore = natureMarkerPosition(marker, animationTimeRef.current - 110)') && viewSource.includes('const markerAfter = natureMarkerPosition(marker, animationTimeRef.current + 110)'), '야생동물의 실제 이동 궤적에서 진행 방향을 계산')
+assert(viewSource.includes('const creatureFacing: -1 | 1') && viewSource.includes('ctx.scale(creatureFacing, 1)'), '새와 포유류의 몸 방향은 이동 방향 또는 마주 보는 캐릭터 방향에 맞춰 전환')
+assert(viewSource.includes('for (let sample = 0; sample < 2; sample += 1)') && viewSource.includes('Two jittered samples per habitat cell'), '낮은 식생은 기존 배치보다 촘촘한 두 겹의 불규칙 군락으로 보강')
 assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
 assert(viewSource.includes('...natureMarkers') && viewSource.includes('const nearbyWildlife = ['), '아루와 아라의 시선은 토끼·다람쥐뿐 아니라 주변 새·나비·포유류도 인식')
 

@@ -3082,17 +3082,21 @@ export default function GameView() {
       // pose files can be added later without changing the renderer.
       const idlePoses = ['idle', 'look-left', 'idle', 'look-right', 'idle', 'confident']
       const idlePose = idlePoses[Math.floor(animationTimeRef.current / 7800) % idlePoses.length]
+      const dailyMomentPoses = [facing < 0 ? 'look-left' : 'look-right', 'inspect', 'sit']
+      const dailyMomentPose = dailyMomentPoses[Math.floor(animationTimeRef.current / 4200 + (unit.id === 'ara' ? 1 : 0)) % dailyMomentPoses.length]
       const spriteKey = moving
         ? (Math.floor(animationTimeRef.current / 180) % 2 === 0 ? 'walk-a' : 'walk-b')
-        : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
-          ? 'wave'
-          : unit.order === 'sleep' || unit.companionTask === 'hearth_chat'
-            ? 'sit'
-            : unit.order === 'hunt' || unit.companionTask === 'garden_care'
-              ? 'inspect'
-              : unit.companionTask === 'nature_walk'
-                ? 'look-left'
-                : idlePose
+        : unit.companionTask === 'daily_moment'
+          ? dailyMomentPose
+          : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
+            ? 'wave'
+            : unit.order === 'sleep' || unit.companionTask === 'hearth_chat'
+              ? 'sit'
+              : unit.order === 'hunt' || unit.companionTask === 'garden_care'
+                ? 'inspect'
+                : unit.companionTask === 'nature_walk'
+                  ? 'look-left'
+                  : idlePose
       const spriteSet = companionSpritesRef.current[unit.id]
       const sprite = spriteSet[spriteKey] ?? spriteSet.idle
       if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -3144,9 +3148,12 @@ export default function GameView() {
         ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f0d7a7'; ctx.fillText(tool, 12, -9)
       }
     }
-    // Keep the play view visually quiet: nameplates appear on the selected friend;
-    // parents can still see every name while using the management panel.
-    if (selected && unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick) {
+    // During a shared nature visit, Aru and Ara take turns speaking so their
+    // speech bubbles never collide above the nearby characters.
+    const dailyMomentSpeaker = Math.floor(animationTimeRef.current / 3000) % 2 === 0 ? 'aru' : 'ara'
+    const speechIsCurrent = Boolean(unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick)
+    const showSpeechBubble = speechIsCurrent && (unit.companionTask === 'daily_moment' ? unit.id === dailyMomentSpeaker : selected)
+    if (showSpeechBubble && unit.ambientText) {
       // The character sprite itself is mirrored to face left. Cancel that transform
       // for Korean text so the name or speech never appears backwards.
       ctx.save()
@@ -3833,9 +3840,9 @@ export default function GameView() {
                 <span><b>아루</b>{dailyMoment.aruLine}</span>
                 <span><b>아라</b>{dailyMoment.araLine}</span>
               </div>
-              {dailyMomentVisitActive && <p>아루와 아라가 장면을 향해 걷고 있어요. 두 친구가 모두 도착하면 대화와 추억이 남아요.</p>}
+              {dailyMomentVisitActive && <p>{dailyMomentRecorded ? '두 친구가 잠시 머물며 주변을 살펴보고 있어요.' : '아루와 아라가 장면을 향해 걷고 있어요. 모두 도착하면 함께 바라보아요.'}</p>}
               <button type="button" disabled={dailyMomentRecorded || dailyMomentVisitActive} onClick={inviteCompanionsToDailyMoment}>
-                {dailyMomentRecorded ? '오늘의 추억으로 남겼어요' : dailyMomentVisitActive ? '함께 보러 가는 중이에요…' : '아루와 아라와 함께 보러 가기'}
+                {dailyMomentRecorded ? dailyMomentVisitActive ? '함께 바라보고 있어요…' : '오늘의 추억으로 남겼어요' : dailyMomentVisitActive ? '함께 보러 가는 중이에요…' : '아루와 아라와 함께 보러 가기'}
               </button>
             </article>
             <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>우리 주변에서 만난 자연 친구들</strong></div>

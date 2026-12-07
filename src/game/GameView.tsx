@@ -3,7 +3,7 @@ import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flo
 import { Music2, Volume2, VolumeX } from 'lucide-react'
 import { startStarRouteBgm, type BgmController } from './bgm'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, recordDailyMoment, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, startDailyMomentVisit, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
 } from './world'
 import './game.css'
@@ -1924,6 +1924,7 @@ export default function GameView() {
   const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
   const dailyMoment = getDailyMoment(game)
   const dailyMomentRecorded = hasExperiencedDailyMoment(game)
+  const dailyMomentVisitActive = game.units.some((unit) => (unit.id === 'aru' || unit.id === 'ara') && unit.companionTask === 'daily_moment')
   const dailyMomentPoint = useMemo(() => {
     if (dailyMoment.id === 'hearth-stars') return { x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 11 }
     const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
@@ -3234,7 +3235,7 @@ export default function GameView() {
   }
 
 
-  function focusDailyMomentOnMap() {
+  function focusDailyMomentOnMap(message = '오늘의 작은 장면을 지도에서 찾아보세요.') {
     const width = layoutRef.current.width
     const height = layoutRef.current.height
     const scale = layoutRef.current.scale
@@ -3249,7 +3250,21 @@ export default function GameView() {
     setMapOverview(false)
     setKidPanelOpen(false)
     setCameraPanVersion((version) => version + 1)
-    setToast('오늘의 작은 장면을 지도에서 찾아보세요.')
+    setToast(message)
+  }
+
+  function inviteCompanionsToDailyMoment() {
+    const current = stateRef.current
+    const next = startDailyMomentVisit(current, dailyMomentPoint)
+    if (next === current) return
+    const started = next.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+      .every((unit) => unit.companionTask === 'daily_moment')
+    setGame(next)
+    if (!started) {
+      setToast(next.log[0] ?? '오늘의 장면으로 가는 길을 찾지 못했어요.')
+      return
+    }
+    focusDailyMomentOnMap('아루와 아라가 오늘의 장면을 향해 함께 걷고 있어요.')
   }
 
   function handleMinimapClick(event: ReactMouseEvent<HTMLCanvasElement>) {
@@ -3818,8 +3833,9 @@ export default function GameView() {
                 <span><b>아루</b>{dailyMoment.aruLine}</span>
                 <span><b>아라</b>{dailyMoment.araLine}</span>
               </div>
-              <button type="button" disabled={dailyMomentRecorded} onClick={() => { setGame((current) => recordDailyMoment(current)); setToast('오늘의 작은 순간을 추억으로 남겼어요.') }}>
-                {dailyMomentRecorded ? '오늘의 추억으로 남겼어요' : '함께 바라보고 기록하기'}
+              {dailyMomentVisitActive && <p>아루와 아라가 장면을 향해 걷고 있어요. 두 친구가 모두 도착하면 대화와 추억이 남아요.</p>}
+              <button type="button" disabled={dailyMomentRecorded || dailyMomentVisitActive} onClick={inviteCompanionsToDailyMoment}>
+                {dailyMomentRecorded ? '오늘의 추억으로 남겼어요' : dailyMomentVisitActive ? '함께 보러 가는 중이에요…' : '아루와 아라와 함께 보러 가기'}
               </button>
             </article>
             <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>우리 주변에서 만난 자연 친구들</strong></div>

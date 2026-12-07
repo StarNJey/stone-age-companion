@@ -16,7 +16,7 @@ export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: num
 export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander' | 'whale'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
-export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
+export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat' | 'daily_moment'
 export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival' | 'daily_moment'; title: string; detail: string }
 export type DailyMoment = { id: string; icon: string; title: string; description: string; aruLine: string; araLine: string }
 export type ResourceNode = Point & { id: string; kind: ResourceKind; amount: number; max: number; territoryId?: string }
@@ -1589,6 +1589,72 @@ export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameS
   }
 }
 
+/**
+ * Sends both companions to the two nearest walkable sides of today's nature scene.
+ * The memory is deliberately not recorded here: it is recorded only after both
+ * characters have physically arrived at their own positions.
+ */
+export function startDailyMomentVisit(state: GameState, point: Point): GameState {
+  if (hasExperiencedDailyMoment(state)) return state
+  const companions = (['aru', 'ara'] as const)
+    .map((id) => state.units.find((unit) => unit.id === id))
+    .filter((unit): unit is Unit => Boolean(unit))
+  if (companions.length !== 2) return addLog(state, '아루와 아라가 모두 있어야 함께 장면을 보러 갈 수 있어요.')
+  if (companions.some((unit) => unit.companionTask === 'daily_moment')) return state
+
+  const center = { x: Math.round(point.x), y: Math.round(point.y) }
+  const offsets: Point[] = [
+    { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 },
+    { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: -1, y: -1 },
+  ]
+  const occupied = new Set(state.units
+    .filter((unit) => unit.id !== 'aru' && unit.id !== 'ara')
+    .map((unit) => `${Math.round(unit.x)},${Math.round(unit.y)}`))
+  const candidates = offsets
+    .map((offset) => ({ x: center.x + offset.x, y: center.y + offset.y }))
+    .filter((target) => passable(target.x, target.y, state) && !occupied.has(`${target.x},${target.y}`))
+
+  const routes = companions.map((unit) => candidates.flatMap((target) => {
+    const alreadyThere = unit.x === target.x && unit.y === target.y
+    const path = alreadyThere ? [] : findPath(unit, target, state)
+    return alreadyThere || path.length ? [{ target, path }] : []
+  }))
+  let best: { first: (typeof routes)[number][number]; second: (typeof routes)[number][number]; score: number } | null = null
+  for (const first of routes[0]) for (const second of routes[1]) {
+    const separation = Math.abs(first.target.x - second.target.x) + Math.abs(first.target.y - second.target.y)
+    if (first.target.x === second.target.x && first.target.y === second.target.y) continue
+    const score = first.path.length + second.path.length + Math.max(0, separation - 2) * 1.25
+    if (!best || score < best.score) best = { first, second, score }
+  }
+  if (!best) return addLog(state, '오늘의 장면 가까이 갈 수 있는 길을 찾지 못했어요.')
+
+  const targets = { aru: best.first, ara: best.second }
+  const units = state.units.map((unit) => {
+    if (unit.id !== 'aru' && unit.id !== 'ara') return unit
+    const route = targets[unit.id]
+    return {
+      ...unit,
+      path: route.path,
+      targetId: null,
+      order: (route.path.length ? 'move' : 'idle') as Unit['order'],
+      progress: 0,
+      manualGather: false,
+      gatheringStarted: false,
+      companionTask: 'daily_moment' as const,
+      companionTaskTarget: route.target,
+      ambientText: undefined,
+      ambientUntilTick: undefined,
+    }
+  })
+  return {
+    ...state,
+    calmScene: true,
+    autoWork: false,
+    companionAutonomy: false,
+    units,
+  }
+}
+
 /** Advances Aru and Ara independently of the slower world-economy clock. */
 export function advanceCompanionMovement(state: GameState): GameState {
   if (!state.calmScene) return state
@@ -1605,10 +1671,30 @@ export function advanceCompanionMovement(state: GameState): GameState {
       order: (rest.length === 0 && unit.order === 'move' ? 'idle' : unit.order) as Unit['order'],
     }
   })
-  if (!moved) return state
   const explorer = units.find((unit) => unit.id === state.selectedUnit) ?? units.find((unit) => unit.id === 'aru')
-  let next: GameState = { ...state, units, exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks }
-  return next
+  let next: GameState = {
+    ...state,
+    units,
+    exploredChunks: moved && explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks,
+  }
+  const visitors = units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+  const bothArrived = visitors.length === 2 && visitors.every((unit) =>
+    unit.companionTask === 'daily_moment' &&
+    unit.path.length === 0 &&
+    Boolean(unit.companionTaskTarget) &&
+    unit.x === unit.companionTaskTarget?.x &&
+    unit.y === unit.companionTaskTarget?.y
+  )
+  if (bothArrived) {
+    if (!hasExperiencedDailyMoment(next)) next = recordDailyMoment(next)
+    next = {
+      ...next,
+      units: next.units.map((unit) => unit.companionTask === 'daily_moment'
+        ? { ...unit, companionTask: null, companionTaskTarget: undefined, order: 'idle' as const }
+        : unit),
+    }
+  }
+  return moved || bothArrived ? next : state
 }
 
 export function canCraftStoneAxe(state: GameState): boolean {

@@ -331,7 +331,12 @@ const duplicateDailyMemory = world.recordDailyMoment(dailyMomentMemory)
 assert(duplicateDailyMemory.companionActivities.length === dailyMomentMemory.companionActivities.length, '같은 날 장면을 다시 눌러도 일지 항목이 중복되지 않음')
 assert(!world.hasExperiencedDailyMoment({ ...dailyMomentMemory, day: dailyMomentMemory.day + 1 }), '다음 게임 날짜에는 새 장면을 경험할 수 있음')
 assert(viewSource.includes('kid-daily-moment') && viewSource.includes('recordDailyMoment(current)') && viewSource.includes('kid-daily-dot'), '관찰 메뉴에 오늘의 장면 카드와 기록 버튼, 새 장면 표시가 제공')
-assert(cssSource.includes('.kid-daily-moment') && cssSource.includes('.kid-daily-dot'), '오늘의 장면 카드와 관찰 메뉴 표시가 모바일 스타일을 가짐')
+assert(viewSource.includes('function drawDailyMomentScene') && viewSource.includes('drawDailyMomentScene(ctx, dailyMoment.id, dailyMomentPoint') && viewSource.includes('dailyMomentPoint'), '오늘의 장면이 실제 지도에 애니메이션 소품으로 렌더링')
+assert(viewSource.includes('focusDailyMomentOnMap') && viewSource.includes('지도에서 장면 찾기'), '관찰 카드에서 오늘의 장면 위치로 카메라 이동 가능')
+const dailySceneIds = ['dew-dandelion','swallow-nest','butterfly-rest','seed-travel','deer-tracks','bird-bath','new-leaves','cicada-song','dragonfly-water','firefly-lights','kingfisher-shadow','summer-rain','leaf-shade','lotus-bloom','squirrel-acorn','leaf-carpet','migrating-birds','mushroom-ring','berry-scent','silver-web','acorn-crunch','frost-flowers','fox-tracks','owl-call','fish-under-ice','hearth-stars','winter-bird','quiet-snow']
+assert(dailySceneIds.every((id) => viewSource.includes(`'${id}'`)), '28개의 계절 장면이 지도 장면 렌더러에서 각각 처리')
+assert(viewSource.includes('dailyMoment.id, dailyMomentPoint'), '게임 날짜에 따른 장면 변경이 캔버스 렌더링에 반영')
+assert(cssSource.includes('.kid-daily-moment') && cssSource.includes('.kid-daily-dot') && cssSource.includes('.kid-daily-moment-find'), '오늘의 장면 카드·탐색 버튼·관찰 메뉴 표시가 모바일 스타일을 가짐')
 
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = { ...world.newGame(2190), calmScene: false }

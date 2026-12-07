@@ -1426,7 +1426,7 @@
   z-index: 40;
   top: calc(100% + 8px);
   right: 0;
-  width: 174px;
+  width: 218px;
   padding: 11px 12px;
   border: 1px solid rgba(235, 218, 180, .28);
   border-radius: 12px;
@@ -1444,11 +1444,11 @@
 }
 .bgm-volume-panel label b { color: #e8cb95; font-variant-numeric: tabular-nums; }
 .bgm-volume-panel input { display: block; width: 100%; margin: 10px 0 7px; accent-color: #d8bd89; cursor: pointer; }
-.bgm-volume-panel small { color: rgba(244, 233, 211, .68); font-size: 8px; white-space: nowrap; }
+.bgm-volume-panel small { display:block; margin-top:3px; color: rgba(244, 233, 211, .68); font-size: 8px; line-height:1.4; white-space:normal; }
 @media (max-width: 760px) {
   .bgm-control { gap: 3px; }
   .bgm-control > button { width: 29px; height: 30px; }
-  .bgm-volume-panel { width: min(174px, calc(100vw - 24px)); }
+  .bgm-volume-panel { width: min(218px, calc(100vw - 24px)); }
 }
 
 

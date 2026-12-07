@@ -20,34 +20,57 @@ const assert = (condition, message) => {
 // Background props must not be culled when Aru or Ara approaches them.
 assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
 assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
-assert(viewSource.includes('const blendWidth = 14'), '서로 다른 바닥 재질 사이에 충분히 넓은 색상 전환을 적용')
+assert(viewSource.includes('const neighborTerrain = dx === 0 && dy === 0 ? terrain : terrainAt(nx, ny, seed)') && viewSource.includes('Math.exp(-(dx * dx + dy * dy) * .72)') && !viewSource.includes('const blendWidth = 38'), '서로 다른 바닥 재질은 주변 3×3 지형 팔레트를 섞어 타일 경계가 완만하게 연결')
+assert(viewSource.includes('function tileColorAt') && viewSource.includes('const shifts = [16, 8, 0]') && viewSource.includes("const result = '#' + rgb.map"), '바닥색은 이웃 지형 색상을 반영한 혼합 팔레트로 계산')
+assert(viewSource.includes('function drawGroundBoundaryBlend') && viewSource.includes('const edgeColor = blendGroundColors(ownColor, neighborColor, .5)') && viewSource.includes('const width = 19'), '서로 다른 지형 타일의 양쪽 경계가 같은 중간색으로 19px씩 부드럽게 전이')
 assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
+assert(viewSource.includes("const pairOffset = unit.id === 'aru' ? -.72 : unit.id === 'ara' ? .72 : 0"), '아루와 아라는 이동 중에도 서로 다른 화면 위치를 유지')
+assert(viewSource.includes('const dx = (wx - p.x) / 58') && viewSource.includes('.sort((a, b) => a.score - b.score)[0]?.unit'), '겹치는 캐릭터 터치 영역은 손가락과 가까운 친구를 선택')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
 
 assert(viewSource.includes('stone-axe-panel') && viewSource.includes('STONE_AXE_MAX_DURABILITY') && viewSource.includes('craftStoneAxe(current)'), '첫 도끼 튜토리얼·제작 버튼·내구도 UI가 게임 화면에 표시')
-assert(!viewSource.includes('// Keep unvisited ground almost black') && !viewSource.includes("rgba(3, 9, 13, .88)") && viewSource.includes('// Foreground canopy occlusion'), '시야 음영 없이 전체 지도를 표시하면서 전경 나무 수관 가림은 유지')
+assert(!viewSource.includes('// Keep unvisited ground almost black') && !viewSource.includes("rgba(3, 9, 13, .88)") && viewSource.includes('// Repaint only the exact procedural canopy'), '시야 음영 없이 전체 지도를 표시하면서 전경 나무 수관 가림은 유지')
 
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('sunny'), '날씨 주기에 맑은 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
 assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
-assert(viewSource.includes('perchedOnTreeId') && viewSource.includes('perchedTreeIds.has(node.id)'), '다람쥐는 실제 나무에 앉고 해당 나무 수관이 다람쥐를 덮지 않음')
-assert(viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * .78'), '나무 우측 잎 확장과 동일 비율의 전경 수관')
+assert(viewSource.includes('squirrelOffsets') && viewSource.includes('Wildlife explores a broad home range') && viewSource.includes('const radius = spec.species === \'squirrel\' ? 7 +') && !viewSource.includes('perchedOnTreeId') && !viewSource.includes('perchedTreeIds'), '다람쥐는 나무 꼭대기가 아니라 넓은 서식지 경로를 지면에서 이동')
+
+assert(source.includes("'flowerHill'") && source.includes("'rockMountain'") && source.includes("'snowMountain'"), '꽃산·바위산·설산이 서로 다른 지형으로 생성')
+assert(source.includes('seaDistance') && source.includes('MAP_H * .86'), '남서쪽에 넓은 바다와 해안 지형을 생성')
+assert(viewSource.includes('terrain === \'flowerHill\'') && viewSource.includes('terrain === \'rockMountain\'') && viewSource.includes('terrain === \'snowMountain\''), '꽃산·바위산·설산은 각각 다른 지표 장식을 렌더링')
+assert(source.includes("'rockMountain') && random01(seed, x, y, 206)") && source.includes("'flowerHill') && random01(seed, x, y, 203)"), '꽃산에는 열매, 바위산에는 돌 자원이 추가로 생성')
+assert(viewSource.includes('flowerRidge') && viewSource.includes('snowRidge') && viewSource.includes('rockRidge') && viewSource.includes('seaShelf'), '네 지역마다 독립된 서식지 기준점이 생성')
+assert(viewSource.includes("addPatch('snowyOwl', snowRidge") && viewSource.includes("addPatch('mountainCat', rockRidge") && viewSource.includes("addPatch('pearlButterfly', flowerRidge") && viewSource.includes("addPatch('blackSwan', seaShelf"), '희귀 동물은 설산·바위산·꽃산·바닷가에 각각 배치')
+assert((viewSource.match(/const segmentDuration = animal\.species === 'rabbit' \? 1\.05 : 1\.45/g) ?? []).length >= 2, '동물 위치 계산과 다리 애니메이션이 같은 이동 주기를 사용')
+assert(viewSource.includes('const segmentDuration = animal.species === \'rabbit\' ? 1.05 : 1.45'), '야생동물은 넓은 서식지를 천천히 돌아다님')
+assert(viewSource.includes('function drawProceduralTreeCanopy') && viewSource.includes('Irregular crown with visible branch gaps') && viewSource.includes('Layered foliage follows the branch structure') && !viewSource.includes('ctx.ellipse(x, y, rx, ry'), '나무는 둥근 풍선형 수관 대신 가지 틈이 보이는 층진 수관을 사용')
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 assert(viewSource.includes("gameWeather === 'sunny'") && viewSource.includes("gameWeather === 'cloudy'") && viewSource.includes('<Moon'), '상단 상태 아이콘은 밤·맑음·흐림·비에 맞춰 구분')
-assert(viewSource.includes('bezierCurveTo(edge + 40, -treeHeight * .43') && viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight'), '나무 우측 잎은 원래 수관과 연결된 곡선 외곽으로 이어짐')
-assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('animal.perchedOnTreeId'), '다람쥐는 나무 줄기와 연결된 가지 위치에 고정')
+assert(viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway)') && viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway, .84)'), '나무 전경 가림은 기본 렌더러와 같은 절차적 수관 형태를 재사용')
+assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && viewSource.includes('Every animal is anchored to a walkable ground tile'), '다람쥐와 토끼는 그림자와 함께 지면 접점에 고정')
 assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
+assert(viewSource.includes('Soft, irregular ground-cover patches') && viewSource.includes('bladeCount = 4 +') && viewSource.includes('if (detail > .27)') && viewSource.includes('leafX'), '초지에 불규칙한 풀 무리·낮은 잎·드문 꽃 디테일 추가')
 assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
-assert(viewSource.includes('const scenicTreeKeys = new Set') && viewSource.includes('scenicTreeKeys.has(key)'), '전체 맵 장식물 배치는 집합 조회로 최적화')
+assert(viewSource.includes('function createScenicPropPoints') && viewSource.includes('const scenicPropMarkers') && viewSource.includes("addCluster('fern'") && viewSource.includes("addCluster('mushrooms'"), '수풀·양치식물·버섯은 숲 중심을 기준으로 설계된 군락에 배치')
+assert(viewSource.includes('const coverCell = 5') && viewSource.includes('One jittered sample per 5×5 cell') && viewSource.includes('const densityRoll = seeded(seed, cellX, cellY, 11403)'), '큰 군락 사이 빈 공간은 시드 기반 지그재그 셀 배치로 자연스럽게 메움')
+assert(viewSource.includes("terrain === 'forest'") && viewSource.includes("terrain === 'meadow'") && viewSource.includes("terrain === 'flowerHill'") && viewSource.includes("terrain === 'snowMountain'") && viewSource.includes("terrain === 'rockMountain'"), '숲·초원·꽃산·설산·바위산은 지형별 다른 지면 식생 밀도를 사용')
+assert(viewSource.includes("'grass-tuft'") && viewSource.includes("'flower-patch'") && viewSource.includes("'pebble-patch'") && viewSource.includes("'dry-scrub'") && viewSource.includes("'snow-tuft'"), '넓은 공터에는 낮은 풀·꽃무리·자갈·건조 관목·눈풀 디테일을 추가')
+assert(viewSource.includes('Math.hypot(x - homeCenter.x, y - homeCenter.y) < 8.5') && viewSource.includes('if (crowded) continue'), '시작 야영지와 기존 자원·건물·나무 주변의 시야와 간격을 보호')
+assert(viewSource.includes('Broken staggered rows make each grove read as a planted stand') && viewSource.includes('const offsets: Point[] = [') && !viewSource.includes('seeded(seed, x, y, 9880) < .11'), '배경 나무는 어긋난 줄의 숲 군락으로 정렬되고 독립 확률 배치를 사용하지 않음')
+assert(viewSource.includes("addCluster('snow-pine'") && viewSource.includes("addCluster('crystal'") && viewSource.includes("addCluster('sea-grass'") && viewSource.includes("addCluster('shell'") && viewSource.includes("addCluster('alpine-shrub'"), '설산 침엽수·바위산 수정 결정·해초·조개·고산 관목이 각 지역에만 배치')
+assert(viewSource.includes('Curved alpine flower drifts') && viewSource.includes('const seaDistance = Math.pow((x - MAP_W * .13)') && viewSource.includes('layered wave crests') && viewSource.includes("rgba(227,219,198,.40)"), '지역 내부 지면에 연속 꽃밭·바위층·파도선·조수 반짝임 표현')
+assert(!viewSource.includes('const roll = seeded(current.seed, x, y, 3301)') && !viewSource.includes('if (roll < .11)'), '수풀 장식의 타일별 무작위 살포 로직 제거')
+assert(!source.includes('Math.hypot(offset.x, offset.y) > 5.1 && random01(seed, x, y, 3201)'), '자원 나무 군락의 바깥 나무도 무작위로 솎지 않고 배치 패턴 유지')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
 assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
-assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐는 나무 줄기에서 뻗은 가지 위에 앉음')
-assert(!viewSource.slice(viewSource.indexOf('// Foreground canopy occlusion'), viewSource.indexOf('// No raid markers')).includes('drawTreeEdgeFoliage'), '나무가 가까워져도 우측 잎이 이중으로 그려지거나 크기가 달라지지 않음')
+assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && !viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐를 공중으로 띄우는 임시 가지 오프셋을 제거')
+assert(!viewSource.includes('drawImageWithHorizontalBleed') && !viewSource.includes('worldArtRef.current.tree') && !viewSource.includes('worldArtRef.current.rock'), '나무와 돌 렌더링은 잘린 원본 비트맵에 의존하지 않음')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
 let game = world.newGame(12345)
@@ -226,6 +249,10 @@ assert(natureVillage.gardens[0].growth > oldGrowth, '봄철 들꽃 정원이 자
 assert(world.canObserveNature(natureVillage, 'butterfly') === true, '봄 낮에는 나비 관찰 가능')
 natureVillage = world.observeNature(natureVillage, 'butterfly')
 assert(natureVillage.natureDiscoveries.some((item) => item.species === 'butterfly'), '나비 관찰이 도감에 기록')
+let whaleVillage = { ...world.newGame(2038), tick: Math.floor(world.TICKS_PER_DAY * 8 / 24) }
+assert(world.canObserveNature(whaleVillage, 'whale'), '낮에는 앞바다의 고래를 관찰할 수 있음')
+whaleVillage = world.observeNature(whaleVillage, 'whale')
+assert(whaleVillage.natureDiscoveries.some((item) => item.species === 'whale'), '고래 관찰이 자연 도감에 기록')
 const discoveryCount = natureVillage.natureDiscoveries.length
 natureVillage = world.observeNature(natureVillage, 'butterfly')
 assert(natureVillage.natureDiscoveries.length === discoveryCount, '같은 동식물은 도감에 중복 기록되지 않음')
@@ -288,6 +315,56 @@ delete v13Save.festivals
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(v13Save), setItem: () => {} } }
 const v15Migrated = world.loadGame()
 assert(v15Migrated.version === 16 && v15Migrated.calmScene === true && v15Migrated.companionAutonomy === false && Array.isArray(v15Migrated.gardens) && Array.isArray(v15Migrated.natureDiscoveries) && Array.isArray(v15Migrated.festivals) && Array.isArray(v15Migrated.companionActivities), 'v13 세이브에 동료 활동·정원·도감·축제·자율 일상 필드 자동 추가')
+
+// Daily seasonal moments are deterministic, rotate through the whole season, and never require attendance.
+const dailyMomentBase = world.newGame(77421)
+const repeatedDailyMoment = world.getDailyMoment(dailyMomentBase)
+assert(JSON.stringify(repeatedDailyMoment) === JSON.stringify(world.getDailyMoment(dailyMomentBase)), '같은 날짜와 세이브에서는 오늘의 장면이 항상 동일')
+for (const season of ['봄', '여름', '가을', '겨울']) {
+  const titles = Array.from({ length: 7 }, (_, offset) => world.getDailyMoment({ ...dailyMomentBase, season, day: offset + 1 }).title)
+  assert(new Set(titles).size === 7, `${season}의 일주일 동안 오늘의 장면 7개가 중복 없이 순환`)
+}
+const dailyMomentNextDay = world.getDailyMoment({ ...dailyMomentBase, day: dailyMomentBase.day + 1 })
+assert(repeatedDailyMoment.title !== dailyMomentNextDay.title, '게임 날짜가 바뀌면 새로운 계절 장면이 나타남')
+let dailyMomentMemory = world.recordDailyMoment(dailyMomentBase)
+assert(world.hasExperiencedDailyMoment(dailyMomentMemory), '오늘의 장면을 기록하면 해당 날짜의 경험 상태가 저장')
+assert(dailyMomentMemory.companionActivities.some((item) => item.kind === 'daily_moment' && item.title === repeatedDailyMoment.title), '오늘의 장면과 대화가 동료 일지에 보존')
+assert(dailyMomentMemory.units.find((unit) => unit.id === 'aru')?.ambientText === repeatedDailyMoment.aruLine && dailyMomentMemory.units.find((unit) => unit.id === 'ara')?.ambientText === repeatedDailyMoment.araLine, '장면을 함께 보면 아루와 아라의 대사가 실제 말풍선에 표시')
+assert(dailyMomentMemory.units.find((unit) => unit.id === 'aru')?.mood === (dailyMomentBase.units.find((unit) => unit.id === 'aru')?.mood ?? 70) + 2, '오늘의 장면은 소모품 없이 두 친구의 기분을 조금 북돋움')
+const duplicateDailyMemory = world.recordDailyMoment(dailyMomentMemory)
+assert(duplicateDailyMemory.companionActivities.length === dailyMomentMemory.companionActivities.length, '같은 날 장면을 다시 눌러도 일지 항목이 중복되지 않음')
+assert(!world.hasExperiencedDailyMoment({ ...dailyMomentMemory, day: dailyMomentMemory.day + 1 }), '다음 게임 날짜에는 새 장면을 경험할 수 있음')
+let dailyMomentVisit = world.startDailyMomentVisit({ ...dailyMomentBase, calmScene: true }, { x: world.MAP_HOME_OFFSET_X + 10, y: world.MAP_HOME_OFFSET_Y + 10 })
+const dailyMomentVisitors = dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+assert(dailyMomentVisitors.length === 2 && dailyMomentVisitors.every((unit) => unit.companionTask === 'daily_moment' && Boolean(unit.companionTaskTarget)), '오늘의 장면을 선택하면 아루와 아라에게 서로 다른 도착 위치가 배정')
+assert(dailyMomentVisitors[0].companionTaskTarget.x !== dailyMomentVisitors[1].companionTaskTarget.x || dailyMomentVisitors[0].companionTaskTarget.y !== dailyMomentVisitors[1].companionTaskTarget.y, '두 친구가 같은 칸에 겹치지 않고 장면 양옆에 도착')
+assert(!world.hasExperiencedDailyMoment(dailyMomentVisit), '두 친구가 출발할 때는 아직 추억을 기록하지 않음')
+const dailyMomentWorldTick = world.tickGame(dailyMomentVisit, 1)
+assert(dailyMomentWorldTick.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => unit.companionTask === 'daily_moment' && (unit.path.length > 0 || (unit.companionTaskTarget && unit.x === unit.companionTaskTarget.x && unit.y === unit.companionTaskTarget.y))), '일반적인 시간 진행이 함께 걷기 경로와 방문 행동을 취소하지 않음')
+dailyMomentVisit = dailyMomentWorldTick
+for (let step = 0; step < 120 && !world.hasExperiencedDailyMoment(dailyMomentVisit); step += 1) {
+  dailyMomentVisit = world.advanceCompanionMovement(dailyMomentVisit)
+  if (step % 4 === 0 && !world.hasExperiencedDailyMoment(dailyMomentVisit)) dailyMomentVisit = world.tickGame(dailyMomentVisit, 1)
+}
+assert(world.hasExperiencedDailyMoment(dailyMomentVisit), '두 친구가 실제 경로를 따라 모두 도착한 뒤에만 오늘의 추억을 기록')
+assert(dailyMomentVisit.units.find((unit) => unit.id === 'aru')?.ambientText === repeatedDailyMoment.aruLine && dailyMomentVisit.units.find((unit) => unit.id === 'ara')?.ambientText === repeatedDailyMoment.araLine, '장면에 도착하면 두 친구의 전용 대사가 말풍선으로 표시')
+const pausingVisitors = dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+assert(pausingVisitors.every((unit) => unit.companionTask === 'daily_moment' && Number.isFinite(unit.companionTaskUntilTick) && unit.companionTaskUntilTick > dailyMomentVisit.tick), '추억을 기록한 뒤에도 두 친구가 지정된 시간 동안 장면 곁에 머묾')
+const dailyMomentPauseUntil = Math.max(...pausingVisitors.map((unit) => unit.companionTaskUntilTick ?? dailyMomentVisit.tick))
+while (dailyMomentVisit.tick < dailyMomentPauseUntil) {
+  dailyMomentVisit = world.tickGame(dailyMomentVisit, 1)
+  dailyMomentVisit = world.advanceCompanionMovement(dailyMomentVisit)
+}
+assert(dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask && !unit.companionTaskUntilTick && !unit.ambientText), '함께 바라보는 시간이 끝나면 두 친구가 말풍선과 방문 행동을 정리하고 일상으로 복귀')
+assert(viewSource.includes('kid-daily-moment') && viewSource.includes('startDailyMomentVisit(current, dailyMomentPoint)') && viewSource.includes('아루와 아라와 함께 보러 가기') && viewSource.includes('kid-daily-dot'), '관찰 메뉴에서 두 친구를 장면으로 보내고 도착 후 기록하는 조작 제공')
+assert(viewSource.includes('dailyMomentPoses') && viewSource.includes("'inspect', 'sit'") && viewSource.includes('dailyMomentSpeaker') && viewSource.includes('unit.id === dailyMomentSpeaker'), '두 친구가 바라보기·살펴보기·앉기 동작을 순환하고 말풍선을 번갈아 표시')
+assert(viewSource.includes('두 친구가 잠시 머물며 주변을 살펴보고 있어요.'), '함께 장면을 감상하는 동안 관찰 카드에 머무름 상태를 표시')
+assert(viewSource.includes('function drawDailyMomentScene') && viewSource.includes('drawDailyMomentScene(ctx, dailyMoment.id, dailyMomentPoint') && viewSource.includes('dailyMomentPoint'), '오늘의 장면이 실제 지도에 애니메이션 소품으로 렌더링')
+assert(viewSource.includes('focusDailyMomentOnMap') && viewSource.includes('지도에서 장면 찾기') && viewSource.includes('아루와 아라가 오늘의 장면을 향해 함께 걷고 있어요.'), '관찰 카드에서 장면을 찾거나 두 친구와 함께 방문할 수 있음')
+const dailySceneIds = ['dew-dandelion','swallow-nest','butterfly-rest','seed-travel','deer-tracks','bird-bath','new-leaves','cicada-song','dragonfly-water','firefly-lights','kingfisher-shadow','summer-rain','leaf-shade','lotus-bloom','squirrel-acorn','leaf-carpet','migrating-birds','mushroom-ring','berry-scent','silver-web','acorn-crunch','frost-flowers','fox-tracks','owl-call','fish-under-ice','hearth-stars','winter-bird','quiet-snow']
+assert(dailySceneIds.every((id) => viewSource.includes(`'${id}'`)), '28개의 계절 장면이 지도 장면 렌더러에서 각각 처리')
+assert(viewSource.includes('dailyMoment.id, dailyMomentPoint'), '게임 날짜에 따른 장면 변경이 캔버스 렌더링에 반영')
+assert(cssSource.includes('.kid-daily-moment') && cssSource.includes('.kid-daily-dot') && cssSource.includes('.kid-daily-moment-find'), '오늘의 장면 카드·탐색 버튼·관찰 메뉴 표시가 모바일 스타일을 가짐')
 
 // Aru and Ara now carry out garden care, nature walks, and festival preparation as real world tasks.
 let livedVillage = { ...world.newGame(2190), calmScene: false }
@@ -371,14 +448,31 @@ assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '목표 �
 assert(guided.log.length === oldLogLength, '이동 경로 변경은 활동 기록을 과도하게 쌓지 않음')
 const walking = world.advanceCompanionMovement(guided)
 assert(walking.units.find((unit) => unit.id === 'aru').x !== exploration.units.find((unit) => unit.id === 'aru').x || walking.units.find((unit) => unit.id === 'aru').y !== exploration.units.find((unit) => unit.id === 'aru').y, '이동 중인 아루는 실제 타일을 이동')
-assert(walking.units.find((unit) => unit.id === 'ara').path.length > 0 || walking.units.find((unit) => unit.id === 'ara').order === 'move', '선택하지 않은 아라는 아루가 지나온 길을 따라오기 시작')
+assert(walking.units.find((unit) => unit.id === 'ara').x === exploration.units.find((unit) => unit.id === 'ara').x && walking.units.find((unit) => unit.id === 'ara').y === exploration.units.find((unit) => unit.id === 'ara').y && walking.units.find((unit) => unit.id === 'ara').path.length === 0, '아루를 움직여도 아라는 독립적으로 현재 위치를 유지')
 assert(world.NATURE_GUIDE.some((entry) => entry.species === 'rabbit') && world.NATURE_GUIDE.some((entry) => entry.species === 'squirrel'), '숲토끼와 다람쥐는 자연 도감에 등록')
 assert(world.canObserveNature(exploration, 'rabbit') && world.canObserveNature(exploration, 'squirrel'), '숲토끼와 다람쥐는 시기 제한 없이 관찰 가능')
+let wildlifeFriend = world.newGame(7767)
+const quietWatch = world.interactWithNature(wildlifeFriend, 'rabbit', 'observe')
+assert(quietWatch.natureAffinity.rabbit === 1, '조용히 관찰하면 해당 생물의 친밀도가 저장')
+const offeredFood = world.interactWithNature(quietWatch, 'rabbit', 'feed')
+assert(offeredFood.stock.food === quietWatch.stock.food - 1 && offeredFood.natureAffinity.rabbit === 3, '먹이를 주면 식량을 소비하고 친밀도가 상승')
+const playfulFriend = world.interactWithNature(offeredFood, 'rabbit', 'play')
+assert(playfulFriend.natureAffinity.rabbit === 6 && playfulFriend.units.find((unit) => unit.id === 'aru').mood > offeredFood.units.find((unit) => unit.id === 'aru').mood, '친밀도가 쌓인 뒤 함께 놀면 친밀도와 기분이 상승')
+const nearBond = world.interactWithNature(playfulFriend, 'rabbit', 'play')
+const fullBond = world.interactWithNature(nearBond, 'rabbit', 'play')
+assert(fullBond.natureAffinity.rabbit === 10 && fullBond.natureBonds.includes('rabbit'), '친밀도 10 달성 시 숲의 친구 상태가 실제로 해금')
+assert(fullBond.stock.food === nearBond.stock.food + 3 && fullBond.knowledge === nearBond.knowledge + 2 && fullBond.culture.prestige === nearBond.culture.prestige + 3, '첫 우정 달성 보상으로 식량 3·지식 2·명성 3 지급')
+const repeatedBond = world.interactWithNature(fullBond, 'rabbit', 'play')
+assert(repeatedBond.stock.food === fullBond.stock.food && repeatedBond.knowledge === fullBond.knowledge && repeatedBond.culture.prestige === fullBond.culture.prestige, '이미 맺은 우정은 반복 상호작용으로 보상을 중복 지급하지 않음')
+const noFoodFriend = world.interactWithNature({ ...wildlifeFriend, stock: { ...wildlifeFriend.stock, food: 0 } }, 'rabbit', 'feed')
+assert(noFoodFriend.natureAffinity?.rabbit == null && noFoodFriend.stock.food === 0, '먹이가 없으면 먹이 주기 보상을 지급하지 않음')
+
 const rabbitObserved = world.observeNature(exploration, 'rabbit')
 assert(rabbitObserved.natureDiscoveries.some((entry) => entry.species === 'rabbit'), '숲토끼 발견이 도감에 저장')
 const squirrelObserved = world.observeNature(rabbitObserved, 'squirrel')
 assert(squirrelObserved.natureDiscoveries.some((entry) => entry.species === 'squirrel'), '다람쥐 발견이 도감에 저장')
-console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 따라오기, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
+assert(viewSource.includes('function applyNatureInteraction') && viewSource.includes('nature-bond-unlocked') && viewSource.includes('bonded:(current.natureBonds??[]).includes(marker.species)'), '친밀도 10 보상 UI와 지도 황금 하트 표식을 제공')
+console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 독립 이동, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
 
 // Terrain should form connected landscape regions rather than isolated tile noise.
 for (const seed of [123, 12345, 31415, 2026, 55555]) {
@@ -480,19 +574,26 @@ assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '�
 assert(viewSource.includes('const timer = window.setTimeout(() => { saveGame(game) }, 700)') && viewSource.includes('return () => window.clearTimeout(timer)'), '대형 저장 데이터는 상태 변경 후 700ms 지연 저장하고 이전 타이머를 취소')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
 
-const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']
-assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물 21종이 자연 도감에 등록')
+const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus', 'whale']
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물과 고래 22종이 자연 도감에 등록')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
 assert(viewSource.includes('function natureGreeting') && viewSource.includes('const fallback = { aru: `처음 보는') && viewSource.includes('lines[species] ?? fallback'), '확장된 모든 생물은 종별 인사말 또는 이름을 넣은 자연스러운 기본 대사로 소개')
 assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
 assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
-assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
-assert(viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)'), '자원 나무의 기본 그림과 전경 수관에 같은 잎 보정을 적용')
-assert(viewSource.includes('natureMarkerPosition') && viewSource.includes('time / (marker.species === \'desertFox\' ? 7200 : 9200)'), '자연 도감 대상도 천천히 이동하며 클릭 위치가 움직임을 따라감')
+assert(viewSource.includes('function drawProceduralRock') && viewSource.includes('stone: [') && viewSource.includes('copper: [') && viewSource.includes('iron: ['), '배경 돌과 광물은 독립적인 닫힌 외곽과 재질별 면 색상으로 그림')
+assert(!viewSource.includes('sourceEdgeRatio') && !viewSource.includes('centerSourceWidth') && !viewSource.includes('drawImageWithHorizontalBleed'), '좌우 이미지 조각을 반사해 붙이는 임시 보정 함수를 완전히 제거')
+assert(viewSource.includes('drawProceduralTree(ctx, current.season, sway)') && viewSource.includes('drawProceduralTree(ctx, current.season, sway, .84)'), '자원 나무와 배경 나무는 동일한 크기 체계의 절차적 모델을 사용')
+assert(viewSource.includes('function natureMarkerPosition') && viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('butterfly ? 1.6 : bird ? 1.35'), '나비와 새는 빠르고 넓은 범위로 움직이며 클릭 위치도 함께 따라감')
+assert(viewSource.includes("addPatch('butterfly', meadow(0), 1") && viewSource.includes("addPatch('swallowtail', meadow(2), 1") && viewSource.includes("addPatch('monarch', meadow(1), 1"), '나비 표식은 세 서식지에 각각 한 마리씩만 배치')
+assert(viewSource.includes('for (let i = 0; i < 1; i += 1) {\n        const butterfly = ambientButterflyPosition') && viewSource.includes('Array.from({ length: 1 }, (_, index) => ambientButterflyPosition'), '시작 마을의 별도 나비 무리는 한 마리로 제한')
+assert(viewSource.includes('screen: { x: base.x + Math.sin(phase) * 18') && viewSource.includes('base.y - 13 + Math.cos(phase * 1.3) * 7'), '배경 나비는 넓은 비행 궤적과 높낮이로 움직임')
+assert(viewSource.includes("const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45") && viewSource.includes("animal.species === 'rabbit' ? .82 : .78") && viewSource.includes('Math.sin(t * (retreating ? 27 : 20))') && viewSource.includes('const routeMoving ='), '토끼와 다람쥐가 평소에는 넓은 경로를 따라 이동하고 가까운 캐릭터에는 반응')
+assert(viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('time / 11500') && viewSource.includes('time / (flutteringButterfly ? 72 : 170) + marker.x'), '나비와 새의 비행 궤도가 몇 초 내에 눈에 띄게 이동하고 가까운 캐릭터에 반응')
+assert(viewSource.includes('const progress = ((time / 11500 + index * .38) % 1 + 1) % 1'), '새는 더 빠른 비행 주기로 화면을 가로질러 이동')
 assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
 assert(!viewSource.includes("rgba(3, 9, 13, .88)") && !viewSource.includes("globalCompositeOperation='destination-out'") && !viewSource.includes('vision.addColorStop('), '전체 화면을 항상 표시하고 시야 음영·원형 마스크를 사용하지 않음')
 assert(!viewSource.includes("miniCtx.fillStyle='rgba(4,10,11,.88)'") && !viewSource.includes("miniCtx.globalCompositeOperation='destination-out'") && !viewSource.includes('explored.has(`${Math.floor(resource.x/12)}') && !viewSource.includes('explored.has(`${Math.floor(building.x/12)}'), '미니맵 전체와 모든 자원·건물을 항상 표시')
-assert(viewSource.includes('나무 · 바위 · 풀을 눌러 채집') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)'), '화면에 자원 채집 조작 안내를 표시하고 클릭 시 실제 채집 명령')
+assert(viewSource.includes('자원에 다가간 뒤 채집 버튼을 눌러요') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)') && viewSource.includes('startGathering(current, selectedUnit.id)'), '자원에 접근한 뒤 채집 버튼을 직접 눌러야 작업 시작')
 assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
 assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
 assert(viewSource.includes('aria-label="어린이 놀이 메뉴"') && viewSource.includes('aria-label="놀이 메뉴"') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 부모 메뉴 없이 어린이 놀이 메뉴에 유지')
@@ -502,12 +603,13 @@ for (const species of newNatureSpecies) {
 }
 assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
 
-const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
-assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 40종이 모두 자연 도감에 등록')
-const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
-assert(uniqueRareSpecies.every((species) => new RegExp(`addPatch\\('${species}'[^\\n]*, 1, [^\\n]*, true\\)`).test(viewSource)), '15종의 희귀 생물은 각 맵에서 정확히 한 번만 배치하는 전용 스폰')
+const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander','whale']
+assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 41종이 모두 자연 도감에 등록')
+const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander','whale']
+assert(uniqueRareSpecies.every((species) => new RegExp(`addPatch\\('${species}'[^\\n]*, 1, [^\\n]*, true\\)`).test(viewSource)), '16종의 희귀 생물은 각 맵에서 정확히 한 번만 배치하는 전용 스폰')
 assert(viewSource.includes('if (marker.rare)') && viewSource.includes('아주 희귀한 친구를 만났어요') && viewSource.includes('pendingObservation.rare'), '희귀 생물은 빛나는 흔적으로 구분하고 접근 후 발견 장면에도 희귀 등급을 표시')
-assert(viewSource.includes('const fishSpecies') && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+assert(viewSource.includes('const fishSpecies') && viewSource.includes("'whale'") && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+assert(viewSource.includes("const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1") && viewSource.includes('breaching whale') && viewSource.includes('deepSea') && viewSource.includes('whale: { aru:'), '고래는 앞바다에서 크게 보이며 수면 위로 솟구치고 발견 시 전용 인사말 표시')
 
 console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
 
@@ -516,6 +618,9 @@ assert(source.includes('grovePreferences') && source.includes('groveOffsets'), '
 assert(source.includes('fiberPreferences') && source.includes('fiberOffsets'), '풀·섬유 자원은 초지별 작은 무리로 배치')
 assert(source.includes('deerPreferences') && source.includes('herdOffsets'), '사슴은 초지 가장자리의 무리로 배치')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('const meadows =') && viewSource.includes('const groves =') && viewSource.includes('const riverbanks ='), '꽃·곤충·새는 초지·숲·강가 서식지에 맞춰 군집 배치')
+assert(viewSource.includes('function drawRegionalLandmarks') && viewSource.includes('drawRegionalLandmarks(ctx, current.seed, renderMinX, renderMinY, renderMaxX, renderMaxY)'), '지역 대표 랜드마크는 현재 화면에 보일 때만 그라운드 위에 렌더링')
+assert(['꽃바람 고개','흰눈 능선','거인의 바위문','바람곶 해안'].every((label) => viewSource.includes(label)), '꽃산·설산·바위산·해안에 서로 다른 탐험 장소 이름을 표시')
+assert(viewSource.includes('ctx.fill(\'evenodd\')') && viewSource.includes('Snow caps follow the mountain ridgelines') && viewSource.includes('Dark sea stacks and a pale surf line'), '지역 랜드마크는 암문·눈 덮인 봉우리·파도선을 별도 실루엣으로 표현')
 assert(viewSource.includes('function createScenicTreePoints') && viewSource.includes('const scenicTreeMarkers'), '장식용 나무도 정해진 숲 군락을 따라 배치')
 assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('const insectSpecies') && viewSource.includes('const plantSpecies'), '곤충·식물의 형태를 그림자와 음영을 넣은 2.5D 도형으로 렌더링')
 
@@ -526,9 +631,10 @@ assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.inclu
 
 // Materials and construction must be earned, and the build must take time.
 let economy = world.newGame(8821)
-assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'tree').length > 115, '나무 군락 확장 후 채집용 나무가 맵 전역에 더 넉넉히 생성')
 assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
-assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'stone').length > 40, '확장된 노두 군락에 채집용 돌 자원이 더 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 60, '풀·섬유 채집 군락이 맵 여러 곳에 충분히 생성')
 const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
 assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
 const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }
@@ -546,11 +652,12 @@ for (const kind of ['tree', 'stone']) {
   const requiredNode = economy.nodes.find((item) => item.kind === kind && item.amount > 0)
   assert(Boolean(requiredNode), `${kind} 자원 노드 존재`)
   const noToolOrder = world.orderGather(economy, 'aru', requiredNode.id)
-  assert(noToolOrder.units.find((unit) => unit.id === 'aru')?.order !== 'gather', `${kind} 채집은 돌도끼 없이 시작할 수 없음`)
+  const selectedWithoutTool = noToolOrder.units.find((unit) => unit.id === 'aru')
+  assert(selectedWithoutTool?.order === 'gather' && selectedWithoutTool.manualGather === true && selectedWithoutTool.gatheringStarted === false, `${kind} 대상은 선택할 수 있지만 돌도끼 없이 작업은 시작되지 않음`)
 }
 assert(world.canCraftStoneAxe(economy), '초기 자원은 돌도끼를 한 번 만들 수 있게 준비')
 const blockedGather = world.orderGather(economy, 'aru', fiberSource.id)
-assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order !== 'gather', '돌도끼가 없으면 나무·풀·돌 채집을 시작할 수 없음')
+assert(blockedGather.units.find((unit) => unit.id === 'aru')?.order === 'gather' && blockedGather.units.find((unit) => unit.id === 'aru')?.manualGather === true && blockedGather.units.find((unit) => unit.id === 'aru')?.gatheringStarted === false, '도끼가 없어도 자원 대상은 지정되지만 직접 도구를 만들기 전까지 채집은 시작되지 않음')
 const legacyToolSave = { ...economy, stoneAxeDurability: undefined, stoneAxeCraftCount: undefined, toolTutorialCompleted: undefined, stock: { ...economy.stock, wood: 0, stone: 0, fiber: 0 } }
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(legacyToolSave), setItem: () => {} } }
 const migratedToolSave = world.loadGame()
@@ -573,6 +680,20 @@ const treeHarvest = world.tickGame({
   units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, targetId: treeTarget.id, order: 'gather', progress: 0, path: [] } : unit),
 }, 3)
 assert(treeHarvest.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && treeHarvest.stock.wood === treeBefore + 4, '나무를 채집하면 나무 그림이 사라지고 목재 4개를 얻음')
+const manualGatherOrder = world.orderGather(axeVillage, 'aru', treeTarget.id)
+const manualGatherReady = {
+  ...manualGatherOrder,
+  calmScene: true,
+  units: manualGatherOrder.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, path: [] } : unit),
+}
+const manualGatherWaiting = world.tickGame(manualGatherReady, 3)
+assert(manualGatherWaiting.nodes.find((item) => item.id === treeTarget.id)?.amount > 0 && manualGatherWaiting.stock.wood === treeBefore, '아루가 자원에 도착해도 플레이어가 행동을 누르기 전에는 채집하지 않음')
+const manualGatherStarted = world.startGathering(manualGatherWaiting, 'aru')
+assert(manualGatherStarted.units.find((unit) => unit.id === 'aru')?.gatheringStarted === true, '채집 버튼을 누르면 도구 사용 동작을 시작')
+const manualGatherInProgress = world.tickGame(manualGatherStarted, 2)
+assert(manualGatherInProgress.nodes.find((item) => item.id === treeTarget.id)?.amount > 0 && manualGatherInProgress.stock.wood === treeBefore, '채집 동작은 진행 시간이 지나야 자원 획득')
+const manualGatherComplete = world.tickGame(manualGatherInProgress, 1)
+assert(manualGatherComplete.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && manualGatherComplete.stock.wood === treeBefore + 4, '사용자 입력 후 작업이 완료되면 나무 4개를 획득')
 const stoneTarget = axeVillage.nodes.find((item) => item.kind === 'stone' && item.amount > 0)
 const stoneBefore = axeVillage.stock.stone
 const stoneHarvest = world.tickGame({
@@ -641,11 +762,53 @@ assert(viewSource.includes('pendingBuildingVisitRef.current') && viewSource.incl
 // Controls: keyboard on PC, drag/zoom on mouse, joystick and two-finger camera gestures on mobile.
 assert(viewSource.includes("pressed.has('w')") && viewSource.includes("pressed.has('a')") && viewSource.includes("pressed.has('s')") && viewSource.includes("pressed.has('d')"), 'PC WASD 이동')
 assert(viewSource.includes('function handleJoystickPointerDown') && viewSource.includes('joystickRef.current'), '모바일 가상 조이스틱 이동')
+assert(viewSource.includes('gatherActionRef') && viewSource.includes('gatherCard.style.left') && viewSource.includes('gatherCard.style.top'), '채집 조작 패널은 화면 구석이 아니라 선택한 자원 옆에 표시')
+assert(viewSource.includes('Math.abs(p.x - wx) <= 72') && viewSource.includes('wy >= p.y - 142'), '나무는 작은 밑동이 아니라 눈에 보이는 수관 전체를 눌러 선택 가능')
+assert(viewSource.includes('needsAxe ? \'🪓 돌도끼 만들기\' : actionLabel') && viewSource.includes('canCraftStoneAxe(game)'), '도끼가 없을 때도 나무 옆에서 바로 첫 돌도끼 제작 가능')
+assert(viewSource.includes('cardinalDirection(rawX, rawY') && viewSource.includes('cardinalDirection(moveX, moveY)'), '조이스틱·키보드의 대각선 입력은 네 방향으로 스냅')
+assert(world.cardinalDirection(1, 1).x === 1 && world.cardinalDirection(1, 1).y === 0, '오른쪽 위 대각선은 오른쪽으로만 이동')
+assert(world.cardinalDirection(-1, 1).x === -1 && world.cardinalDirection(-1, 1).y === 0, '왼쪽 아래 대각선은 왼쪽으로만 이동')
+assert(world.cardinalDirection(0, -1).x === 0 && world.cardinalDirection(0, -1).y === -1, '위쪽 입력은 위쪽으로만 이동')
+assert(cssSource.includes('.joystick-direction.up') && cssSource.includes('.joystick-direction.right') && cssSource.includes('.joystick-direction.down') && cssSource.includes('.joystick-direction.left'), '모바일 이동 패드에 상하좌우 방향 표시')
 assert(viewSource.includes('pinchStartRef.current = {') && viewSource.includes('centerX') && viewSource.includes('start.panX + centerX - start.centerX'), '모바일 두 손가락 줌과 시야 이동')
 assert(viewSource.includes('cameraDragRef.current') && viewSource.includes('cameraPanRef.current.x += dx'), 'PC 마우스 드래그로 시야 이동')
 assert(viewSource.includes('function handleCanvasWheel') && viewSource.includes('function handleMinimapClick'), 'PC 휠 확대·축소와 미니맵 시야 전환')
 assert(viewSource.includes('className="game-minimap"') && viewSource.includes('className="mobile-joystick"'), '전체 맵 미니맵과 모바일 조이스틱 UI 존재')
 assert(cssSource.includes('.game-minimap') && cssSource.includes('background: rgba(23, 34, 27, .98)') && cssSource.includes('.mobile-joystick'), '미니맵 불투명 배경과 조이스틱 스타일 지정')
+
+// Calm-scene companions occasionally exchange a short line without taking over player orders.
+let calmSocial = world.newGame(77421)
+calmSocial = {
+  ...calmSocial,
+  calmScene: true,
+  companionAutonomy: false,
+  tick: 8,
+  units: calmSocial.units.map((unit) => unit.id === 'aru' || unit.id === 'ara'
+    ? { ...unit, path: [], targetId: null, order: 'idle', progress: 0, companionTask: null, companionNextIdleTick: 0 }
+    : unit),
+}
+const calmSocialStarted = world.advanceCompanionMovement(calmSocial)
+assert(calmSocialStarted.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => unit.companionTask === 'playful_chat' && Boolean(unit.ambientText)), '기본 평온 모드에서 아루와 아라가 하루 한 번 짧은 대화를 나눔')
+let calmSocialFinished = calmSocialStarted
+for (let i = 0; i < 5; i += 1) calmSocialFinished = world.tickGame(calmSocialFinished, 1)
+assert(calmSocialFinished.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask), '일상 대화는 정해진 시간이 지나면 자동으로 끝남')
+assert(calmSocialFinished.companionActivities.some((item) => item.kind === 'playful_chat'), '짧은 대화가 동료 활동 기록에 남음')
+assert(world.newGame(77421).companionAutonomy === false, '별도의 장기 자율 일정 설정을 켜지 않아도 평온 모드의 짧은 행동은 독립적으로 동작')
+assert((world.newGame(77421).units.find((unit) => unit.id === 'aru')).companionNextIdleTick === undefined, '이전 저장 데이터와의 호환을 위해 자율 행동 대기값은 선택적 필드')
+assert(viewSource.includes("unit.companionTask === 'wildlife_watch'") && viewSource.includes("unit.companionTask === 'flower_pause'") && viewSource.includes("unit.companionTask === 'playful_chat'"), '동물 관찰·들꽃 살펴보기·서로 장난치기 전용 행동과 표현이 렌더링됨')
+assert(source.includes('function nearbyCalmNatureSpot') && source.includes('routeAdjacent(unit, deer, state)'), '주변 들꽃 지점과 사슴에 실제 이동 경로를 지정')
+assert(source.includes('companionNextIdleTick: state.tick + 36') && source.includes('const chattedToday = state.companionActivities.some'), '짧은 행동 사이에 충분한 휴식과 하루 한 번의 짝 대화 간격을 둠')
+assert(viewSource.includes('const retreating = (animal.species === \'rabbit\' && companionDistance < 4.8)') && viewSource.includes('const observing = animal.species === \'squirrel\' && companionDistance < 5.8'), '토끼는 캐릭터와 가까워지면 거리를 두고 다람쥐는 가까이서 잠시 관찰') 
+assert(viewSource.includes('const wildlifeLookDirection = nearestWildlife') && viewSource.includes('wildlifeLookDirection < 0 ? \'look-left\' : \'look-right\''), '아루와 아라는 가까운 야생동물 쪽으로 시선을 돌림')
+assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
+assert(viewSource.includes('const startledBird = isFlyingBird && companionDistance < 3.8') && viewSource.includes('time / (startledBird ? 105 : 300)'), '새는 캐릭터가 가까이 오면 날갯짓이 빨라지며 놀라는 반응')
+assert(viewSource.includes('const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2') && viewSource.includes('flutteringButterfly ? 7.2 : 4.2'), '나비는 캐릭터 주변에서 더 빠르고 크게 날갯짓')
+assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
+assert(viewSource.includes('...natureMarkers') && viewSource.includes('const nearbyWildlife = ['), '아루와 아라의 시선은 토끼·다람쥐뿐 아니라 주변 새·나비·포유류도 인식')
+
+assert(viewSource.includes('const flockPulse = startledBird && nearbyCompanion') && viewSource.includes('birdDriftX') && viewSource.includes('birdLift'), '가까운 새들은 방문객에게 함께 반응하는 동조된 비행 움직임')
+assert(viewSource.includes('const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)') && viewSource.includes('const orbitTarget = nearbyCompanion'), '나비는 캐릭터 근처에서 부드럽게 원을 그리며 이동')
+assert(viewSource.includes('const alertTilt = alertMammal') && viewSource.includes('ctx.rotate(alertTilt)'), '사슴·수달·여우·산고양이는 가까운 방문객을 향해 고개를 듦')
 
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

@@ -1,16 +1,24 @@
-export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shallowWater' | 'shore' | 'hill' | 'desert'
+export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shallowWater' | 'shore' | 'hill' | 'desert' | 'flowerHill' | 'rockMountain' | 'snowMountain'
 export type ResourceKind = 'tree' | 'berry' | 'deer' | 'stone' | 'fish' | 'clay' | 'copper' | 'tin' | 'iron' | 'fiber'
 export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'farm' | 'kiln' | 'bronze_workshop' | 'trade_post' | 'iron_furnace' | 'palisade' | 'watchtower' | 'training_yard' | 'dolmen'
 export type UnitId = string
 export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer' | 'craftsman' | 'guard'
 export type Point = { x: number; y: number }
+
+/** Converts analog/keyboard input into one of the four cardinal directions. */
+export function cardinalDirection(x: number, y: number, deadZone = .18): Point {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < deadZone) return { x: 0, y: 0 }
+  if (Math.abs(x) >= Math.abs(y)) return { x: Math.sign(x), y: 0 }
+  return { x: 0, y: Math.sign(y) }
+}
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
-export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander'
+export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander' | 'whale'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
-export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
-export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival'; title: string; detail: string }
+export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat' | 'daily_moment' | 'wildlife_watch' | 'flower_pause' | 'playful_chat'
+export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival' | 'daily_moment'; title: string; detail: string }
+export type DailyMoment = { id: string; icon: string; title: string; description: string; aruLine: string; araLine: string }
 export type ResourceNode = Point & { id: string; kind: ResourceKind; amount: number; max: number; territoryId?: string }
 export type Building = Point & { id: string; kind: BuildingKind; progress: number; householdId?: string; milestoneRecorded?: boolean }
 export type LifeStage = 'child' | 'adolescent' | 'adult'
@@ -50,6 +58,9 @@ export type Unit = Point & {
   targetId: string | null
   order: 'idle' | 'move' | 'gather' | 'hunt' | 'build' | 'social' | 'sleep'
   progress: number
+  /** Player-directed gathering pauses at the resource until the player starts each work action. */
+  manualGather?: boolean
+  gatheringStarted?: boolean
   health: number
   autonomous: boolean
   role: WorkerRole
@@ -62,6 +73,10 @@ export type Unit = Point & {
   homeBuildingId?: string
   companionTask?: CompanionTask | null
   companionTaskTarget?: Point
+  /** In-game tick when a completed daily nature visit should finish its quiet pause. */
+  companionTaskUntilTick?: number
+  /** Next in-game tick at which a calm idle companion may start a small ambient activity. */
+  companionNextIdleTick?: number
   ambientText?: string
   ambientUntilTick?: number
 }
@@ -93,6 +108,10 @@ export type GameState = {
   peninsula: PeninsulaNetwork
   gardens: GardenPlot[]
   natureDiscoveries: NatureDiscovery[]
+  /** Persistent familiarity earned through gentle wildlife interactions. */
+  natureAffinity?: Partial<Record<NatureSpecies, number>>
+  /** Species that reached full trust; each bond unlocks a one-time gift. */
+  natureBonds?: NatureSpecies[]
   /** Building ids visited by the companions; optional for older saves. */
   visitedBuildings?: string[]
   /** 12×12 map chunks seen by the selected companion; optional for older saves. */
@@ -186,17 +205,31 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
 }
 
 function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
+  const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
+  const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)
+  const seaEdge = (smoothNoise(seed, x, y, 811, 9) - .5) * .26
+  if (seaDistance < .78 + seaEdge) return 'water'
+  if (seaDistance < 1.02 + seaEdge) return 'shallowWater'
+  if (seaDistance < 1.28 + seaEdge) return 'shore'
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
-  // Only the deepest middle of the river is impassable; the outer shelf is shallow and walkable.
+  // A broad sea basin in the south-west joins the existing winding river system.
   if (distance < 3.8) return 'water'
   if (distance < 7.2) return 'shallowWater'
   if (distance < 15.5) return 'shore'
+  const flowerDistance = Math.pow((x - MAP_W * .18) / 25, 2) + Math.pow((y - MAP_H * .17) / 22, 2)
+  const flowerEdge = (smoothNoise(seed, x, y, 812, 8) - .5) * .22
+  if (!clearing && flowerDistance < .92 + flowerEdge) return 'flowerHill'
+  const snowDistance = Math.pow((x - MAP_W * .82) / 24, 2) + Math.pow((y - MAP_H * .15) / 22, 2)
+  const snowEdge = (smoothNoise(seed, x, y, 813, 8) - .5) * .24
+  if (snowDistance < .94 + snowEdge) return 'snowMountain'
+  const rockDistance = Math.pow((x - MAP_W * .84) / 26, 2) + Math.pow((y - MAP_H * .78) / 24, 2)
+  const rockEdge = (smoothNoise(seed, x, y, 814, 9) - .5) * .24
+  if (rockDistance < .95 + rockEdge) return 'rockMountain'
   // One bounded dryland region replaces scattered dark-brown patches.
   const desertDistance = Math.pow((x - MAP_W * 0.16) / 25, 2) + Math.pow((y - MAP_H * 0.53) / 23, 2)
   const desertEdge = (smoothNoise(seed, x, y, 131, 7) - 0.5) * 0.34
   if (desertDistance < 1 + desertEdge) return 'desert'
-  const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
   if (!clearing && hillNoise > 0.90) return 'hill'
   const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
@@ -205,7 +238,7 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   return 'grass'
 }
 
-const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shallowWater', 'shore', 'desert']
+const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shallowWater', 'shore', 'desert', 'flowerHill', 'rockMountain', 'snowMountain']
 const terrainCache = new Map<number, Uint8Array>()
 
 const EXPLORATION_CHUNK_SIZE = 12
@@ -276,13 +309,13 @@ function createNodes(seed: number): ResourceNode[] {
   for (let y = 1; y < MAP_H - 1; y += 1) {
     for (let x = 1; x < MAP_W - 1; x += 1) {
       const terrain = terrainAt(x, y, seed)
-      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
-      if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
+      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest' || terrain === 'flowerHill') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
+      if ((terrain === 'hill' || terrain === 'shore' || terrain === 'rockMountain') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
       if (terrain === 'shallowWater' && random01(seed, x, y, 208) > 0.84) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
       if (terrain === 'shore' && random01(seed, x, y, 213) > 0.93) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
-      if (terrain === 'hill' && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
-      if (terrain === 'hill' && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
-      if (terrain === 'hill' && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
     }
   }
   // The landscape is arranged in readable groves, meadows and riverside patches.
@@ -307,6 +340,8 @@ function createNodes(seed: number): ResourceNode[] {
     { x: -4, y: 0 }, { x: 4, y: 0 }, { x: -2, y: -4 }, { x: 2, y: -4 },
     { x: -2, y: 4 }, { x: 2, y: 4 }, { x: -5, y: -2 }, { x: 5, y: 2 },
     { x: -5, y: 2 }, { x: 5, y: -2 }, { x: 0, y: -5 }, { x: 0, y: 5 },
+    // A few outer-edge trees thicken each grove without closing its walking gaps.
+    { x: -6, y: -2 }, { x: 6, y: -2 }, { x: -6, y: 2 }, { x: 6, y: 2 },
   ]
   grovePreferences.forEach((preferred, groveIndex) => {
     const anchor = nearestTerrainAnchor(seed, preferred, ['forest'], 24, 3200 + groveIndex)
@@ -316,7 +351,6 @@ function createNodes(seed: number): ResourceNode[] {
       const y = anchor.y + offset.y
       const key = `${x},${y}`
       if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key) || terrainAt(x, y, seed) !== 'forest') continue
-      if (Math.hypot(offset.x, offset.y) > 5.1 && random01(seed, x, y, 3201) < .35) continue
       nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 3202) * 5)))
       occupied.add(key)
     }
@@ -331,6 +365,7 @@ function createNodes(seed: number): ResourceNode[] {
     { x: MAP_W * .12, y: MAP_H * .18 }, { x: MAP_W * .36, y: MAP_H * .42 },
     { x: MAP_W * .68, y: MAP_H * .54 }, { x: MAP_W * .88, y: MAP_H * .80 },
     { x: MAP_W * .54, y: MAP_H * .88 }, { x: MAP_W * .42, y: MAP_H * .15 },
+    { x: MAP_W * .43, y: MAP_H * .30 }, { x: MAP_W * .88, y: MAP_H * .55 },
   ]
   const fiberOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: 1 }, { x: -2, y: 1 }, { x: 2, y: -1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
   fiberPreferences.forEach((preferred, patchIndex) => {
@@ -354,15 +389,16 @@ function createNodes(seed: number): ResourceNode[] {
     { x: MAP_HOME_OFFSET_X + 39, y: MAP_HOME_OFFSET_Y + 30 },
     { x: MAP_W * .12, y: MAP_H * .46 }, { x: MAP_W * .82, y: MAP_H * .18 },
     { x: MAP_W * .78, y: MAP_H * .82 }, { x: MAP_W * .36, y: MAP_H * .87 },
+    { x: MAP_W * .84, y: MAP_H * .78 }, { x: MAP_W * .90, y: MAP_H * .86 },
   ]
-  const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
+  const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }, { x: 0, y: -3 }]
   stonePreferences.forEach((preferred, patchIndex) => {
-    const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore'], 32, 3350 + patchIndex)
+    const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore', 'rockMountain'], 32, 3350 + patchIndex)
     if (!anchor) return
     for (const offset of stoneOffsets) {
       const x = anchor.x + offset.x, y = anchor.y + offset.y
       const key = `${x},${y}`
-      if (occupied.has(key) || x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || !['hill', 'shore'].includes(terrainAt(x, y, seed))) continue
+      if (occupied.has(key) || x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || !['hill', 'shore', 'rockMountain'].includes(terrainAt(x, y, seed))) continue
       nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 3351) * 5)))
       occupied.add(key)
     }
@@ -474,6 +510,8 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     peninsula: initialPeninsula(),
     gardens: [],
     natureDiscoveries: [],
+    natureAffinity: {},
+    natureBonds: [],
     visitedBuildings: [],
     exploredChunks: revealExploration([], MAP_HOME_CENTER, 1),
     stoneAxeDurability: 0,
@@ -559,7 +597,7 @@ export function loadGame(): GameState {
       : []
     const calmScene = parsed.calmScene ?? true
     const loadedUnits = calmScene
-      ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
+      ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
     return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, stoneAxeDurability: hasStoneAxeState ? Math.max(0, Math.min(STONE_AXE_MAX_DURABILITY, parsed.stoneAxeDurability ?? 0)) : 0, stoneAxeCraftCount: Math.max(0, parsed.stoneAxeCraftCount ?? 0), toolTutorialCompleted: Boolean(parsed.toolTutorialCompleted), calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : revealExploration([], units.find((unit) => unit.id === parsed.selectedUnit) ?? units.find((unit) => unit.id === 'aru') ?? units[0] ?? MAP_HOME_CENTER, 1), festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
@@ -800,13 +838,14 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
   { species: 'jewelBeetle', label: '보석풍뎅이', icon: '🪲', description: '청록색 등껍질이 보석처럼 빛나는 희귀 딱정벌레' },
   { species: 'giantDragonfly', label: '왕잠자리', icon: '🪰', description: '커다란 투명 날개로 물가를 순찰하는 희귀한 잠자리' },
   { species: 'crimsonPheasant', label: '붉은 꿩', icon: '🪶', description: '붉은 깃털과 길게 늘어진 꼬리를 가진 희귀한 새' },
-  { species: 'silverFox', label: '은빛 여우', icon: '🦊', description: '회은색 털이 숲 그늘에서 잠깐 반짝이는 희귀한 여우' },
+  { species: 'silverFox', label: '은빛 여우', icon: '🦊', description: '눈밭과 바위 그늘을 조용히 오가는 희귀한 은빛 여우' },
   { species: 'goldenTurtle', label: '황금 거북', icon: '🐢', description: '등딱지가 금빛으로 빛나는 아주 드문 강가의 거북' },
   { species: 'mountainCat', label: '산고양이', icon: '🐈', description: '바위와 숲 사이를 소리 없이 지나는 야생 고양이' },
-  { species: 'snowyOwl', label: '눈부엉이', icon: '🦉', description: '흰 깃털과 노란 눈을 가진 희귀한 밤의 새' },
+  { species: 'snowyOwl', label: '눈부엉이', icon: '🦉', description: '설산 능선의 눈 덮인 바위틈에서 밤을 지키는 흰 깃털의 새' },
   { species: 'pearlButterfly', label: '진주나비', icon: '🦋', description: '진주처럼 은은하게 빛나는 희귀한 나비' },
   { species: 'rainbowTrout', label: '무지개 송어', icon: '🐟', description: '옆구리에 여러 빛깔이 번지는 희귀한 물고기' },
   { species: 'giantSalamander', label: '도롱뇽', icon: '🦎', description: '물속 바위 밑에서 조용히 쉬는 커다란 양서류' },
+  { species: 'whale', label: '긴수염고래', icon: '🐋', description: '바람곶 앞바다에서 숨을 쉬러 수면 위로 올라오는 거대한 고래' },
 ]
 
 function gardenSite(state: GameState, kind: GardenKind): Point | null {
@@ -856,7 +895,7 @@ export function canObserveNature(state: GameState, species: NatureSpecies): bool
   if (['bird','sparrow','magpie','duck','kingfisher','heron','egret','crane','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant'].includes(species)) return phase === '아침' || phase === '낮'
   if (species === 'owl' || species === 'snowyOwl' || species === 'moonMoth') return phase === '밤' || phase === '새벽'
   if (species === 'herb') return state.season !== '겨울'
-  if (['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout','frog','riverOtter','goldenTurtle','giantSalamander'].includes(species)) return phase !== '밤'
+  if (['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout','frog','riverOtter','goldenTurtle','giantSalamander','whale'].includes(species)) return phase !== '밤'
   if (['butterfly','wildflower','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','pearlButterfly'].includes(species)) return state.season === '봄' || state.season === '여름'
   if (species === 'lotus') return state.season === '봄' || state.season === '여름'
   return true
@@ -871,6 +910,128 @@ export function observeNature(state: GameState, species: NatureSpecies): GameSta
   const units = state.units.map((unit) => ({ ...unit, mood: Math.min(100, (unit.mood ?? 70) + 3) }))
   const next = { ...state, units, natureDiscoveries: [...state.natureDiscoveries, discovery], knowledge: state.knowledge + 1, culture: { ...state.culture, prestige: state.culture.prestige + 1 } }
   return addLog(next, `자연 도감에 ${entry.icon} ${entry.label}을(를) 기록했습니다. 아루와 아라, 주민들이 새로운 자연 친구를 알게 되었습니다.`)
+}
+
+const DAILY_MOMENTS: Record<GameState['season'], DailyMoment[]> = {
+  봄: [
+    { id: 'dew-dandelion', icon: '🌼', title: '이슬 맺힌 민들레', description: '아침 햇살이 민들레 홀씨에 맺힌 이슬을 하나씩 반짝이게 해요.', aruLine: '작은 별들이 풀에 앉았어.', araLine: '햇살이 꽃을 간질이나 봐!' },
+    { id: 'swallow-nest', icon: '🐦', title: '제비의 첫 인사', description: '처마 밑 둥지에서 아기 새들의 조그만 울음소리가 들려옵니다.', aruLine: '아기 새가 깨어났나 봐.', araLine: '조용히 인사만 해 주자.' },
+    { id: 'butterfly-rest', icon: '🦋', title: '나비의 쉬는 자리', description: '나비 한 마리가 꽃잎 위에 내려앉아 날개를 천천히 접었다 펴요.', aruLine: '날개가 꽃잎처럼 예뻐.', araLine: '잠깐 쉬도록 기다려 주자.' },
+    { id: 'seed-travel', icon: '🌱', title: '바람을 타는 꽃씨', description: '민들레 씨앗들이 바람을 타고 새로운 풀밭을 향해 여행을 떠납니다.', aruLine: '저 씨앗은 어디로 갈까?', araLine: '새로운 꽃밭을 만들겠지!' },
+    { id: 'deer-tracks', icon: '🦌', title: '풀밭에 남은 발자국', description: '이른 아침 풀잎 사이로 작은 사슴 발자국이 이어져 있어요.', aruLine: '밤새 누가 다녀갔네.', araLine: '사슴 가족일지도 몰라.' },
+    { id: 'bird-bath', icon: '💧', title: '참새의 작은 목욕', description: '참새가 얕은 물웅덩이에서 물을 튀기며 깃털을 정리합니다.', aruLine: '물방울이 보석 같아.', araLine: '참새도 상쾌하겠다.' },
+    { id: 'new-leaves', icon: '🍃', title: '새잎이 열린 아침', description: '나뭇가지 끝에 어제보다 조금 더 연한 초록빛 새잎이 돋았습니다.', aruLine: '나무가 초록 옷을 입네.', araLine: '우리 정원에도 새잎이 났어!' },
+  ],
+  여름: [
+    { id: 'cicada-song', icon: '🎵', title: '나무 위의 합창', description: '따뜻한 바람이 불자 매미들이 숲 한가득 여름 노래를 들려줘요.', aruLine: '숲이 노래하고 있어.', araLine: '여름이 왔다고 알려 주네!' },
+    { id: 'dragonfly-water', icon: '🪷', title: '물 위를 나는 잠자리', description: '잠자리가 물 위를 스치듯 날며 동그란 물결을 남깁니다.', aruLine: '물 위를 걷는 것 같아.', araLine: '햇빛도 물결 따라 춤추네.' },
+    { id: 'firefly-lights', icon: '✨', title: '풀숲에 켜진 작은 등불', description: '해가 지자 풀숲 사이로 반딧불이 하나둘 조용히 빛나기 시작해요.', aruLine: '별이 땅으로 내려왔어.', araLine: '우리도 조용히 바라보자.' },
+    { id: 'kingfisher-shadow', icon: '🐟', title: '강물 위 푸른 그림자', description: '물총새 한 마리가 강물 위를 빠르게 지나가고 물결만 살짝 흔들립니다.', aruLine: '파란 빛이 번쩍했어!', araLine: '강가에 좋은 바람이 부네.' },
+    { id: 'summer-rain', icon: '🌈', title: '소나기 뒤의 냄새', description: '짧은 소나기가 지나간 뒤 흙과 풀에서 싱그러운 향기가 올라옵니다.', aruLine: '땅이 숨을 쉬는 것 같아.', araLine: '비가 정원을 씻어 주었네.' },
+    { id: 'leaf-shade', icon: '🌳', title: '나뭇잎 그늘 아래', description: '나뭇잎 사이로 햇살이 동그란 무늬를 만들고 시원한 그늘이 생겼어요.', aruLine: '여기는 바람도 시원해.', araLine: '조금만 더 쉬었다 가자.' },
+    { id: 'lotus-bloom', icon: '🪷', title: '연꽃이 열린 물가', description: '잔잔한 물가에 연꽃 한 송이가 천천히 꽃잎을 펼칩니다.', aruLine: '물 위에 꽃이 피었어.', araLine: '향기가 여기까지 오는 것 같아.' },
+  ],
+  가을: [
+    { id: 'squirrel-acorn', icon: '🐿️', title: '다람쥐의 작은 비밀', description: '다람쥐가 도토리 하나를 낙엽 아래 꼭꼭 숨기고 주변을 살펴봐요.', aruLine: '도토리를 숨기는 중이야.', araLine: '나중에 잘 찾을 수 있을까?' },
+    { id: 'leaf-carpet', icon: '🍂', title: '바스락바스락 낙엽길', description: '숲길 위에 노란 잎과 붉은 잎이 포근한 카펫처럼 쌓였습니다.', aruLine: '걸을 때마다 소리가 나.', araLine: '가을이 바닥에도 내려왔네.' },
+    { id: 'migrating-birds', icon: '🕊️', title: '하늘을 건너는 새들', description: '멀리서 새들이 무리를 지어 따뜻한 곳을 향해 날아갑니다.', aruLine: '함께 날아가니 멋지다.', araLine: '우리도 오래 기억하자.' },
+    { id: 'mushroom-ring', icon: '🍄', title: '낙엽 속 버섯 가족', description: '비에 젖은 낙엽 사이로 작은 버섯들이 동그랗게 얼굴을 내밀었어요.', aruLine: '작은 집처럼 모여 있어.', araLine: '밟지 않게 조심히 지나가자.' },
+    { id: 'berry-scent', icon: '🫐', title: '잘 익은 열매 향기', description: '숲 가장자리에서 달콤한 열매 향기가 바람을 타고 다가옵니다.', aruLine: '배가 고파지는 냄새야.', araLine: '새들과 조금씩 나누면 좋겠다.' },
+    { id: 'silver-web', icon: '🕸️', title: '은빛 거미줄', description: '풀잎 사이 거미줄에 맺힌 물방울들이 아침빛을 받아 은빛으로 빛나요.', aruLine: '실로 만든 작은 그물 같아.', araLine: '거미가 참 부지런하네.' },
+    { id: 'acorn-crunch', icon: '🌰', title: '도토리가 떨어지는 소리', description: '바람이 나뭇가지를 흔들자 도토리 몇 알이 톡톡 땅에 떨어집니다.', aruLine: '톡, 하고 떨어졌어.', araLine: '숲이 겨울 준비를 하나 봐.' },
+  ],
+  겨울: [
+    { id: 'frost-flowers', icon: '❄️', title: '창가의 서리꽃', description: '차가운 아침, 풀잎 가장자리에 작은 서리 결정이 꽃처럼 피었습니다.', aruLine: '풀잎에 하얀 꽃이 폈어.', araLine: '추운 날만 볼 수 있는 선물이네.' },
+    { id: 'fox-tracks', icon: '🐾', title: '눈 위의 발자국', description: '새하얀 눈 위로 여우가 남긴 듯한 발자국이 숲 쪽으로 이어집니다.', aruLine: '누가 먼저 산책했을까?', araLine: '발자국을 따라가진 말고 바라보자.' },
+    { id: 'owl-call', icon: '🦉', title: '겨울 숲의 부엉이', description: '나뭇가지 높은 곳에서 부엉이가 낮고 부드러운 울음소리를 냅니다.', aruLine: '숲이 조용해서 잘 들려.', araLine: '부엉이도 우리를 보고 있나 봐.' },
+    { id: 'fish-under-ice', icon: '🐟', title: '얼음 아래 그림자', description: '얕은 물 가장자리에서 물고기 그림자가 천천히 방향을 바꿉니다.', aruLine: '물속은 아직 움직이네.', araLine: '강도 겨울을 보내고 있어.' },
+    { id: 'hearth-stars', icon: '🔥', title: '모닥불 위의 별빛', description: '모닥불 불씨가 어두운 하늘로 올라가 작은 별처럼 반짝입니다.', aruLine: '불씨가 별이 되는 것 같아.', araLine: '오늘도 함께여서 따뜻해.' },
+    { id: 'winter-bird', icon: '🐦', title: '겨울새의 아침 식사', description: '작은 새들이 나뭇가지에 모여 남은 씨앗을 나누어 먹습니다.', aruLine: '친구들과 같이 먹네.', araLine: '우리도 조금 놓아 줄까?' },
+    { id: 'quiet-snow', icon: '🌨️', title: '소리를 머금은 눈', description: '눈이 소복이 쌓인 숲은 발걸음 소리마저 포근하게 감싸 줍니다.', aruLine: '세상이 잠든 것 같아.', araLine: '잠깐 아무 말 없이 걷자.' },
+  ],
+}
+
+export function getDailyMoment(state: Pick<GameState, 'seed' | 'day' | 'season'>): DailyMoment {
+  const moments = DAILY_MOMENTS[state.season] ?? DAILY_MOMENTS['봄']
+  const seedOffset = Math.abs(Math.trunc(state.seed)) % moments.length
+  const dayOffset = Math.max(0, Math.floor(state.day) - 1) * 3
+  return moments[(seedOffset + dayOffset) % moments.length]
+}
+
+export function hasExperiencedDailyMoment(state: GameState): boolean {
+  return (state.companionActivities ?? []).some((activity) => activity.day === state.day && activity.kind === 'daily_moment')
+}
+
+export function recordDailyMoment(state: GameState): GameState {
+  if (hasExperiencedDailyMoment(state)) return state
+  const moment = getDailyMoment(state)
+  const units = state.units.map((unit) => {
+    if (unit.id !== 'aru' && unit.id !== 'ara') return unit
+    return {
+      ...unit,
+      mood: Math.min(100, (unit.mood ?? 70) + 2),
+      ambientText: unit.id === 'aru' ? moment.aruLine : moment.araLine,
+      ambientUntilTick: state.tick + 12,
+    }
+  })
+  const detail = `${moment.description} 아루: “${moment.aruLine}” 아라: “${moment.araLine}”`
+  const next = {
+    ...state,
+    units,
+    companionActivities: addCompanionActivity(state, 'both', 'daily_moment', moment.title, detail),
+  }
+  return addLog(next, `오늘의 순간 ‘${moment.title}’을(를) 아루와 아라의 추억으로 남겼어요.`)
+}
+
+export type NatureInteraction = 'observe' | 'feed' | 'play'
+
+/** Gentle, repeatable creature interactions with persistent familiarity. */
+export function interactWithNature(state: GameState, species: NatureSpecies, action: NatureInteraction): GameState {
+  const entry = NATURE_GUIDE.find((item) => item.species === species)
+  if (!entry) return state
+  const affinity = state.natureAffinity?.[species] ?? 0
+  if (action === 'feed' && state.stock.food < 1) return addLog(state, '먹이를 나누려면 식량 1개가 필요해요.')
+  if (action === 'play' && affinity < 2) return addLog(state, '아직 조금 경계하고 있어요. 먼저 조용히 관찰하거나 먹이를 놓아 주세요.')
+
+  const bondedBefore = (state.natureBonds ?? []).includes(species)
+  const nextAffinity = Math.min(10, affinity + (action === 'observe' ? 1 : action === 'feed' ? 2 : 3))
+  const becameBonded = !bondedBefore && nextAffinity >= 10
+  const units = state.units.map((unit) => ({
+    ...unit,
+    mood: Math.min(100, (unit.mood ?? 70) + (action === 'play' ? 6 : 3)),
+  }))
+  const stock = action === 'feed'
+    ? { ...state.stock, food: state.stock.food - 1 }
+    : state.stock
+  const next: GameState = {
+    ...state,
+    units,
+    stock: becameBonded ? { ...stock, food: stock.food + 3 } : stock,
+    natureAffinity: { ...(state.natureAffinity ?? {}), [species]: nextAffinity },
+    natureBonds: becameBonded ? [...(state.natureBonds ?? []), species] : [...(state.natureBonds ?? [])],
+    knowledge: state.knowledge + (becameBonded ? 2 : 0),
+    culture: becameBonded
+      ? { ...state.culture, prestige: state.culture.prestige + 3 }
+      : state.culture,
+  }
+
+  if (becameBonded) {
+    return addLog(next, `🌟 특별한 우정! ${entry.label}이(가) 아루와 아라를 믿고 숲의 친구가 되었어요. 선물로 식량 3, 지식 2, 명성 3을 얻었습니다. 이제 지도에서도 ${entry.label}에게 황금빛 표식이 보여요.`)
+  }
+  if (bondedBefore) {
+    const message = action === 'feed'
+      ? `${entry.label}이(가) 반가워하며 먹이를 받아먹었어요.`
+      : action === 'play'
+        ? `${entry.label}이(가) 먼저 다가와 함께 놀았어요!`
+        : `${entry.label}과(와) 조용히 시간을 보냈어요. 오래된 친구처럼 편안합니다.`
+    return addLog(next, message)
+  }
+  const message = action === 'observe'
+    ? `${entry.label}이(가) 안심하고 움직이는 모습을 지켜봤어요. 서로 조금 친해졌습니다.`
+    : action === 'feed'
+      ? `${entry.label}에게 먹이를 조심스럽게 놓아 주었어요. 경계심이 조금 누그러졌습니다.`
+      : `${entry.label}이(가) 한결 가까이 다가왔어요! 아루와 아라가 함께 즐거운 시간을 보냈습니다.`
+  return addLog(next, message)
 }
 
 export function canHoldSeasonalFestival(state: GameState): boolean {
@@ -1400,7 +1561,7 @@ function routeAdjacent(unit: Unit, target: Point, state: GameState): Point[] {
 export function orderMove(state: GameState, unitId: UnitId, point: Point): GameState {
   const movingUnit = state.units.find((unit) => unit.id === unitId)
   if (movingUnit && (movingUnit.ageDays ?? 420) < 48) return addLog(state, `${movingUnit.name}은(는) 아직 어려서 혼자 이동할 수 없습니다.`)
-  const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, companionTask: null, companionTaskTarget: undefined }))
+  const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, manualGather: false, gatheringStarted: false, companionTask: null, companionTaskTarget: undefined }))
   return addLog({ ...state, units }, `${state.units.find((unit) => unit.id === unitId)?.name ?? '주민'}에게 이동을 지시했습니다.`)
 }
 
@@ -1424,17 +1585,225 @@ export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameS
       targetId: null,
       order: 'move' as const,
       progress: 0,
+      manualGather: false,
+      gatheringStarted: false,
       companionTask: null,
       companionTaskTarget: undefined,
     })),
   }
 }
 
+/**
+ * Sends both companions to the two nearest walkable sides of today's nature scene.
+ * The memory is deliberately not recorded here: it is recorded only after both
+ * characters have physically arrived at their own positions.
+ */
+export function startDailyMomentVisit(state: GameState, point: Point): GameState {
+  if (hasExperiencedDailyMoment(state)) return state
+  const companions = (['aru', 'ara'] as const)
+    .map((id) => state.units.find((unit) => unit.id === id))
+    .filter((unit): unit is Unit => Boolean(unit))
+  if (companions.length !== 2) return addLog(state, '아루와 아라가 모두 있어야 함께 장면을 보러 갈 수 있어요.')
+  if (companions.some((unit) => unit.companionTask === 'daily_moment')) return state
+
+  const center = { x: Math.round(point.x), y: Math.round(point.y) }
+  const offsets: Point[] = [
+    { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 },
+    { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: -1, y: -1 },
+  ]
+  const occupied = new Set(state.units
+    .filter((unit) => unit.id !== 'aru' && unit.id !== 'ara')
+    .map((unit) => `${Math.round(unit.x)},${Math.round(unit.y)}`))
+  const candidates = offsets
+    .map((offset) => ({ x: center.x + offset.x, y: center.y + offset.y }))
+    .filter((target) => passable(target.x, target.y, state) && !occupied.has(`${target.x},${target.y}`))
+
+  const routes = companions.map((unit) => candidates.flatMap((target) => {
+    const alreadyThere = unit.x === target.x && unit.y === target.y
+    const path = alreadyThere ? [] : findPath(unit, target, state)
+    return alreadyThere || path.length ? [{ target, path }] : []
+  }))
+  let best: { first: (typeof routes)[number][number]; second: (typeof routes)[number][number]; score: number } | null = null
+  for (const first of routes[0]) for (const second of routes[1]) {
+    const separation = Math.abs(first.target.x - second.target.x) + Math.abs(first.target.y - second.target.y)
+    if (first.target.x === second.target.x && first.target.y === second.target.y) continue
+    const score = first.path.length + second.path.length + Math.max(0, separation - 2) * 1.25
+    if (!best || score < best.score) best = { first, second, score }
+  }
+  if (!best) return addLog(state, '오늘의 장면 가까이 갈 수 있는 길을 찾지 못했어요.')
+
+  const targets = { aru: best.first, ara: best.second }
+  const units = state.units.map((unit) => {
+    if (unit.id !== 'aru' && unit.id !== 'ara') return unit
+    const route = targets[unit.id]
+    return {
+      ...unit,
+      path: route.path,
+      targetId: null,
+      order: (route.path.length ? 'move' : 'idle') as Unit['order'],
+      progress: 0,
+      manualGather: false,
+      gatheringStarted: false,
+      companionTask: 'daily_moment' as const,
+      companionTaskTarget: route.target,
+      companionTaskUntilTick: undefined,
+      ambientText: undefined,
+      ambientUntilTick: undefined,
+    }
+  })
+  return {
+    ...state,
+    calmScene: true,
+    autoWork: false,
+    companionAutonomy: false,
+    units,
+  }
+}
+
+
+/** Finds a nearby flower-rich or leafy place without sending a companion on a long journey. */
+function nearbyCalmNatureSpot(unit: Unit, state: GameState): Point | null {
+  let best: { point: Point; score: number } | null = null
+  const occupied = new Set([
+    ...state.nodes.map((node) => `${node.x},${node.y}`),
+    ...state.buildings.map((building) => `${building.x},${building.y}`),
+  ])
+  for (let y = Math.max(2, Math.floor(unit.y - 8)); y <= Math.min(MAP_H - 3, Math.ceil(unit.y + 8)); y += 1) {
+    for (let x = Math.max(2, Math.floor(unit.x - 8)); x <= Math.min(MAP_W - 3, Math.ceil(unit.x + 8)); x += 1) {
+      const distanceFromUnit = Math.abs(unit.x - x) + Math.abs(unit.y - y)
+      if (distanceFromUnit < 2 || distanceFromUnit > 9 || !passable(x, y, state)) continue
+      if (occupied.has(`${x},${y}`)) continue
+      const terrain = terrainAt(x, y, state.seed)
+      const suitable = unit.id === 'ara'
+        ? terrain === 'meadow' || terrain === 'flowerHill'
+        : terrain === 'forest' || terrain === 'meadow' || terrain === 'shore'
+      if (!suitable) continue
+      const scenicBonus = terrain === 'meadow' || terrain === 'flowerHill' ? 2.2 : terrain === 'shore' ? 1.7 : 1
+      const score = distanceFromUnit - scenicBonus + random01(state.seed, x, y, unit.id === 'ara' ? 8841 : 8842) * .9
+      if (!best || score < best.score) best = { point: { x, y }, score }
+    }
+  }
+  return best?.point ?? null
+}
+
+function startCalmCompanionPause(
+  state: GameState,
+  unitId: 'aru' | 'ara',
+  task: 'wildlife_watch' | 'flower_pause',
+  target: Point,
+  text: string,
+): GameState {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.order !== 'idle' || unit.path.length || unit.companionTask) return state
+  const path = findPath(unit, target, state)
+  if (!path.length && distance(unit, target) > 1) return state
+  return {
+    ...state,
+    units: state.units.map((item) => item.id === unitId ? {
+      ...item,
+      path,
+      targetId: null,
+      order: path.length ? 'move' as const : 'idle' as const,
+      progress: 0,
+      companionTask: task,
+      companionTaskTarget: { ...target },
+      companionNextIdleTick: state.tick + 36,
+      ambientText: text,
+      ambientUntilTick: state.tick + 12,
+    } : item),
+  }
+}
+
+/**
+ * Calm-scene autonomy is deliberately small: it never interrupts a player order,
+ * gathers resources, or sends the pair on long trips. It adds a daily exchange and
+ * occasional nearby nature pauses while both companions are otherwise idle.
+ */
+function scheduleCalmCompanionBehavior(state: GameState): GameState {
+  if (!state.calmScene || state.units.some((unit) => unit.companionTask === 'daily_moment')) return state
+  const companions = (['aru', 'ara'] as const)
+    .map((id) => state.units.find((unit) => unit.id === id))
+    .filter((unit): unit is Unit => Boolean(unit))
+  if (companions.length !== 2 || companions.some((unit) => unit.companionTask)) return state
+  const ready = companions.filter((unit) =>
+    unit.order === 'idle' &&
+    unit.path.length === 0 &&
+    !unit.companionTask &&
+    state.tick >= (unit.companionNextIdleTick ?? 8)
+  )
+  if (!ready.length) return state
+
+  const chattedToday = state.companionActivities.some((item) => item.day === state.day && item.kind === 'playful_chat')
+  if (ready.length === 2 && !chattedToday && distance(ready[0], ready[1]) <= 5) {
+    const lines = state.day % 2 === 0
+      ? { aru: '아라, 저기 나비가 빙글빙글 날아!', ara: '정말이네. 우리도 한 바퀴 돌아볼까?' }
+      : { aru: '우리 잠깐 쉬었다 갈까?', ara: '좋아. 여기 앉아서 바람 소리 듣자.' }
+    return {
+      ...state,
+      units: state.units.map((unit) => unit.id === 'aru' || unit.id === 'ara' ? {
+        ...unit,
+        path: [],
+        targetId: null,
+        order: 'idle' as const,
+        progress: 0,
+        companionTask: 'playful_chat' as const,
+        companionTaskTarget: { x: unit.x, y: unit.y },
+        companionNextIdleTick: state.tick + 12,
+        ambientText: lines[unit.id],
+        ambientUntilTick: state.tick + 9,
+      } : unit),
+    }
+  }
+
+  // Let one companion begin an activity at a time so they do not crowd the same spot.
+  const unit = ready.find((item) => item.id === 'ara') ?? ready[0]
+  const companionId: 'aru' | 'ara' = unit.id === 'ara' ? 'ara' : 'aru'
+  if (companionId === 'aru') {
+    const deer = state.nodes
+      .filter((node) => node.kind === 'deer' && node.amount > 0)
+      .filter((node) => {
+        const d = Math.abs(unit.x - node.x) + Math.abs(unit.y - node.y)
+        return d >= 2 && d <= 10
+      })
+      .sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    if (deer) {
+      const path = routeAdjacent(unit, deer, state)
+      if (path.length) return startCalmCompanionPause(state, 'aru', 'wildlife_watch', path[path.length - 1], '사슴이 풀을 뜯고 있네. 조금 떨어져서 조용히 바라보자.')
+    }
+  } else {
+    const garden = state.gardens
+      .filter((item) => {
+        const d = Math.abs(unit.x - item.x) + Math.abs(unit.y - item.y)
+        return d >= 2 && d <= 10
+      })
+      .sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    if (garden) {
+      const path = routeAdjacent(unit, garden, state)
+      if (path.length) return startCalmCompanionPause(state, 'ara', 'flower_pause', path[path.length - 1], '이 꽃잎을 좀 더 가까이에서 살펴볼까?')
+    }
+  }
+
+  const spot = nearbyCalmNatureSpot(unit, state)
+  if (spot) {
+    const line = unit.id === 'ara'
+      ? '들꽃이 바람에 살랑살랑 흔들리고 있어.'
+      : '숲에서 작은 새소리가 들려. 잠깐 귀 기울여 보자.'
+    const started = startCalmCompanionPause(state, companionId, companionId === 'ara' ? 'flower_pause' : 'wildlife_watch', spot, line)
+    if (started !== state) return started
+  }
+
+  // Do not re-scan the nearby area on every 360ms movement frame when no spot is suitable.
+  return {
+    ...state,
+    units: state.units.map((item) => ready.some((candidate) => candidate.id === item.id)
+      ? { ...item, companionNextIdleTick: state.tick + 12 }
+      : item),
+  }
+}
+
 /** Advances Aru and Ara independently of the slower world-economy clock. */
 export function advanceCompanionMovement(state: GameState): GameState {
   if (!state.calmScene) return state
-  const selectedBeforeStep = state.units.find((unit) => unit.id === state.selectedUnit)
-  const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
   let moved = false
   const units = state.units.map((unit) => {
     if ((unit.id !== 'aru' && unit.id !== 'ara') || !unit.path.length) return unit
@@ -1448,18 +1817,46 @@ export function advanceCompanionMovement(state: GameState): GameState {
       order: (rest.length === 0 && unit.order === 'move' ? 'idle' : unit.order) as Unit['order'],
     }
   })
-  if (!moved) return state
   const explorer = units.find((unit) => unit.id === state.selectedUnit) ?? units.find((unit) => unit.id === 'aru')
-  let next: GameState = { ...state, units, exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks }
-  if (selectedPreviousPoint && (state.selectedUnit === 'aru' || state.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
-    const buddyId = state.selectedUnit === 'aru' ? 'ara' : 'aru'
-    const buddy = next.units.find((unit) => unit.id === buddyId)
-    if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
-      const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
-      if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
+  let next: GameState = moved ? {
+    ...state,
+    units,
+    exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks,
+  } : state
+  const visitors = next.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+  const bothArrived = visitors.length === 2 && visitors.every((unit) =>
+    unit.companionTask === 'daily_moment' &&
+    unit.path.length === 0 &&
+    Boolean(unit.companionTaskTarget) &&
+    unit.x === unit.companionTaskTarget?.x &&
+    unit.y === unit.companionTaskTarget?.y
+  )
+  if (bothArrived && !hasExperiencedDailyMoment(next)) {
+    // Keep the task active for a quiet shared pause after the memory is written.
+    // The renderer cycles through looking, inspecting and sitting poses during it.
+    next = recordDailyMoment(next)
+    const finishAt = next.tick + 12
+    next = {
+      ...next,
+      units: next.units.map((unit) => unit.companionTask === 'daily_moment'
+        ? { ...unit, companionTaskUntilTick: finishAt, progress: 0, order: 'idle' as const }
+        : unit),
+    }
+    return next
+  }
+  if (bothArrived && hasExperiencedDailyMoment(next)) {
+    const finishAt = Math.max(...visitors.map((unit) => unit.companionTaskUntilTick ?? next.tick))
+    if (next.tick >= finishAt) {
+      next = {
+        ...next,
+        units: next.units.map((unit) => unit.companionTask === 'daily_moment'
+          ? { ...unit, companionTask: null, companionTaskTarget: undefined, companionTaskUntilTick: undefined, ambientText: undefined, ambientUntilTick: undefined, order: 'idle' as const }
+          : unit),
+      }
+      return next
     }
   }
-  return next
+  return scheduleCalmCompanionBehavior(next)
 }
 
 export function canCraftStoneAxe(state: GameState): boolean {
@@ -1482,13 +1879,27 @@ export function orderGather(state: GameState, unitId: UnitId, nodeId: string): G
   const target = state.nodes.find((item) => item.id === nodeId && item.amount > 0)
   const unit = state.units.find((item) => item.id === unitId)
   if (!target || !unit) return state
-  if (requiresStoneAxe(target.kind) && (state.stoneAxeDurability ?? 0) <= 0) return addLog(state, '나무·풀·돌을 채집하려면 먼저 돌도끼를 만들어야 해요. 화면 위의 돌도끼 만들기를 눌러 보세요.')
   if ((unit.ageDays ?? 420) < 48) return addLog(state, `${unit.name}은(는) 아직 어려서 작업할 수 없습니다.`)
   const path = routeAdjacent(unit, target, state)
   if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')
   const order: Unit['order'] = target.kind === 'deer' ? 'hunt' : 'gather'
-  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, companionTask: null, companionTaskTarget: undefined } : item)
+  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: order === 'gather' && (item.id === 'aru' || item.id === 'ara'), gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
   return addLog({ ...state, units }, `${unit.name}: ${resourceLabel(target.kind)}을(를) 시작합니다.`)
+}
+
+/** Starts one deliberate gathering action after a companion has reached the resource. */
+export function startGathering(state: GameState, unitId: UnitId): GameState {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.order !== 'gather' || !unit.manualGather || !unit.targetId) return state
+  const target = state.nodes.find((item) => item.id === unit.targetId && item.amount > 0)
+  if (!target) return state
+  if (unit.path.length > 0 || distance(unit, target) > 1) return addLog(state, `${unit.name}이(가) 자원 가까이 다가가고 있어요.`)
+  if (requiresStoneAxe(target.kind) && (state.stoneAxeDurability ?? 0) <= 0) {
+    return addLog(state, '돌도끼가 필요해요. 새 도구를 만든 뒤 다시 시도해 주세요.')
+  }
+  if (unit.gatheringStarted) return state
+  const units = state.units.map((item) => item.id === unitId ? { ...item, gatheringStarted: true, progress: 0 } : item)
+  return { ...state, units }
 }
 
 function resourceLabel(kind: ResourceKind): string {
@@ -1960,6 +2371,31 @@ function processCompanionTasks(source: GameState): GameState {
     const unit = next.units.find((item) => item.id === original.id)
     if (!unit) continue
     const progress = (unit.progress ?? 0) + 1
+    if (unit.companionTask === 'wildlife_watch' || unit.companionTask === 'flower_pause' || unit.companionTask === 'playful_chat') {
+      if (progress < 5) {
+        next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress } : item)
+        continue
+      }
+      const task = unit.companionTask
+      const title = task === 'wildlife_watch' ? '동물과 새소리 살펴보기' : task === 'flower_pause' ? '들꽃과 잎사귀 살펴보기' : '서로 장난스럽게 인사하기'
+      const detail = task === 'wildlife_watch'
+        ? `${unit.name}이(가) 조금 떨어진 곳에서 주변 동물과 숲의 소리를 살펴보았습니다.`
+        : task === 'flower_pause'
+          ? `${unit.name}이(가) 들꽃과 새잎을 가까이에서 천천히 살펴보았습니다.`
+          : `${unit.name}이(가) ${unit.id === 'aru' ? '아라' : '아루'}와 잠깐 이야기를 나누며 웃었습니다.`
+      next.units = next.units.map((item) => item.id === unit.id ? {
+        ...item,
+        progress: 0,
+        order: 'idle' as const,
+        targetId: null,
+        companionTask: null,
+        companionTaskTarget: undefined,
+        ambientUntilTick: next.tick + 4,
+        mood: Math.min(100, (item.mood ?? 70) + 1),
+      } : item)
+      next.companionActivities = addCompanionActivity(next, unit.id, task, title, detail)
+      continue
+    }
     if (unit.companionTask === 'garden_care') {
       if (progress < 4) {
         next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress } : item)
@@ -2236,7 +2672,7 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
       : ''
     const latestFestival = Array.isArray(state.festivals) ? state.festivals[state.festivals.length - 1] : undefined
     const currentUnit = Array.isArray(state.units) ? state.units.find((unit) => unit.id === id) : undefined
-    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기' }
+    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기', daily_moment: '오늘의 자연 장면 함께 보기', wildlife_watch: '주변 동물과 새소리 살펴보기', flower_pause: '들꽃과 잎사귀 살펴보기', playful_chat: '서로 장난스럽게 인사하기' }
     const lines = [`현재 마을: 제${state.day}일 ${state.season ?? ''}, ${state.era ?? ''}. 정원 ${gardens}곳.`]
     if (currentUnit?.companionTask) lines.push(`${name}의 현재 활동: ${taskLabels[currentUnit.companionTask]}.`)
     if (discoveries) lines.push(`최근 자연 도감 발견: ${discoveries}`)
@@ -2250,7 +2686,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
   // Resource nodes are immutable during almost every simulation tick. Keep the
   // large array shared until a harvest actually changes one node.
   let nodesCloned = false
-  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
+  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], natureAffinity: { ...(state.natureAffinity ?? {}) }, natureBonds: [...(state.natureBonds ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1
@@ -2258,11 +2694,9 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = updatePeninsulaNetwork(next)
     next = advanceJointProjects(next)
     next = processMilitaryEvents(next)
-    const selectedBeforeStep = next.units.find((unit) => unit.id === next.selectedUnit)
-    const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
-      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+      if (next.calmScene && unit.companionTask && !['hearth_chat', 'daily_moment', 'wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask)) return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
       // Companion movement is advanced on its own short clock in the canvas view.
       if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {
@@ -2271,19 +2705,12 @@ export function tickGame(state: GameState, speed = 1): GameState {
       }
       return unit
     })
-    // When the selected sibling is exploring, the other one gently follows into
-    // the tile just left behind. Explicit tasks always take priority.
-    if (!next.calmScene && selectedPreviousPoint && (next.selectedUnit === 'aru' || next.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
-      const buddyId = next.selectedUnit === 'aru' ? 'ara' : 'aru'
-      const buddy = next.units.find((unit) => unit.id === buddyId)
-      if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
-        const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
-        if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
-      }
-    }
+    // Aru and Ara keep independent destinations; selecting one never drags the other along.
     next = processCompanionTasks(next)
     for (const unit of next.units) {
       if (!unit.targetId || !['gather', 'hunt', 'build'].includes(unit.order)) continue
+      // Aru and Ara pause beside a resource until the player starts the action.
+      if (unit.order === 'gather' && unit.manualGather && !unit.gatheringStarted) continue
       if (unit.order === 'build') {
         const building = next.buildings.find((item) => item.id === unit.targetId)
         if (building && building.progress < 100 && distance(unit, building) <= 1) {
@@ -2347,7 +2774,14 @@ export function tickGame(state: GameState, speed = 1): GameState {
           next.stock[key] += yieldAmount
           if (usesStoneAxe) next.stoneAxeDurability = Math.max(0, (next.stoneAxeDurability ?? 0) - 1)
           if (['berry', 'fish', 'tree', 'stone'].includes(target.kind)) next.knowledge += 1
-          if (target.amount <= 0) { unit.targetId = null; unit.order = 'idle'; unit.progress = 0 }
+          if (target.amount <= 0) {
+            unit.targetId = null; unit.order = 'idle'; unit.progress = 0
+            unit.manualGather = false; unit.gatheringStarted = false
+          } else if (unit.manualGather) {
+            // One player-triggered action yields one harvest, then pauses again.
+            unit.progress = 0
+            unit.gatheringStarted = false
+          }
           if (usesStoneAxe && next.stoneAxeDurability === 0) {
             // The broken handle and stone flakes can be reused for the next tool,
             // preventing a soft-lock when the last axe use was spent on one resource type.

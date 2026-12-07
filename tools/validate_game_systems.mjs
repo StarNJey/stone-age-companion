@@ -21,7 +21,7 @@ const assert = (condition, message) => {
 assert(!viewSource.includes("if (sceneUnits.some((unit) => Math.hypot(unit.x - x, unit.y - y) < 1.15)) continue"), '배경 소품은 이동 중인 캐릭터와의 거리를 이유로 사라지지 않음')
 assert(viewSource.includes('TILE_W + 3.2, DEPTH_STEP + 3.2'), '바닥 타일은 확대·축소 중에도 경계 틈이 생기지 않도록 겹쳐 그림')
 assert(viewSource.includes('const neighborTerrain = dx === 0 && dy === 0 ? terrain : terrainAt(nx, ny, seed)') && viewSource.includes('Math.exp(-(dx * dx + dy * dy) * .72)') && !viewSource.includes('const blendWidth = 38'), '서로 다른 바닥 재질은 주변 3×3 지형 팔레트를 섞어 타일 경계가 완만하게 연결')
-assert(viewSource.includes('function tileColorAt') && viewSource.includes('const shifts = [16, 8, 0]') && viewSource.includes('return \'#\' + rgb.map'), '바닥색은 이웃 지형 색상을 반영한 혼합 팔레트로 계산')
+assert(viewSource.includes('function tileColorAt') && viewSource.includes('const shifts = [16, 8, 0]') && viewSource.includes("const result = '#' + rgb.map"), '바닥색은 이웃 지형 색상을 반영한 혼합 팔레트로 계산')
 assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')

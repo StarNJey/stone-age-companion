@@ -3,7 +3,7 @@ import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flo
 import { Music2, Volume2, VolumeX } from 'lucide-react'
 import { startStarRouteBgm, type BgmController } from './bgm'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
 } from './world'
 import './game.css'
@@ -105,7 +105,6 @@ type AmbientAnimal = {
   fur: string
   accent: string
   waypoints: Point[]
-  perchedOnTreeId?: string
 }
 
 function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings: GameState['buildings']): AmbientAnimal[] {
@@ -133,9 +132,12 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     { x: MAP_W * .73, y: MAP_H * .22 },
   ]
   const reservedTreeIds = new Set<string>()
+  const squirrelOffsets: Point[] = [
+    { x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 },
+    { x: 1, y: 1 }, { x: -1, y: 1 }, { x: 1, y: -1 }, { x: -1, y: -1 },
+  ]
   specs.forEach((spec, index) => {
     let chosen: Point | null = null
-    let perchedOnTreeId: string | undefined
     if (spec.species === 'squirrel') {
       const grove = squirrelGroves[Math.floor((index - 4) / 2) % squirrelGroves.length]
       const treeCandidates = nodes
@@ -144,8 +146,18 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
       if (!treeCandidates.length) return
       const shortlist = treeCandidates.slice(0, Math.min(5, treeCandidates.length))
       const tree = shortlist[Math.floor(seeded(seed, index, 7, 906) * shortlist.length)]
-      chosen = { x: tree.x, y: tree.y }
-      perchedOnTreeId = tree.id
+      const orderedOffsets = [...squirrelOffsets].sort((a, b) =>
+        seeded(seed, index + a.x * 3, a.y, 910) - seeded(seed, index + b.x * 3, b.y, 910))
+      for (const offset of orderedOffsets) {
+        const x = tree.x + offset.x
+        const y = tree.y + offset.y
+        const terrain = terrainAt(x, y, seed)
+        const key = `${x},${y}`
+        if (!['forest', 'meadow', 'grass'].includes(terrain) || occupied.has(key) || reserved.has(key)) continue
+        chosen = { x, y }
+        break
+      }
+      if (!chosen) return
       reservedTreeIds.add(tree.id)
     } else {
       const groupIndex = Math.floor(index / 2) % Math.max(1, rabbitPatches.length)
@@ -167,7 +179,7 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     if (!chosen) return
     reserved.add(`${chosen.x},${chosen.y}`)
     const waypoints: Point[] = [chosen]
-    if (!perchedOnTreeId) {
+    {
       const loop: Point[] = [
         { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
         { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 },
@@ -190,7 +202,6 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
       ...spec,
       ...chosen,
       waypoints,
-      perchedOnTreeId,
       phase: seeded(seed, index * 13 + 1, index * 7 + 3, 907) * Math.PI * 2,
     })
   })
@@ -275,7 +286,6 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
 
 function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement) {
   const pos = ambientAnimalPosition(animal, time)
-  const perched = Boolean(animal.perchedOnTreeId)
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
@@ -284,30 +294,18 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = !perched && (cycle - segment) < (animal.species === 'rabbit' ? .46 : .40)
-  const hop = perched ? Math.sin(t * .55) * .08 : animal.species === 'rabbit'
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .46 : .40)
+  const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08)
     : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
   ctx.save()
-  // The squirrel's anchor is the tree trunk, not an arbitrary ground tile.
-  const branchSway = perched ? Math.sin(time * .55) * .45 : 0
-  ctx.translate(p.x + (perched ? 12 + branchSway : 0), p.y + (perched ? -32 : hop))
+  // Every animal is anchored to a walkable ground tile with a visible contact shadow.
+  ctx.translate(p.x, p.y + hop)
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
-  if (!perched && to.x < from.x) ctx.scale(-1, 1)
-  if (perched) {
-    // A branch grows out from the trunk to the squirrel's feet, so it reads
-    // as a real perch instead of an animal hovering in the crown.
-    ctx.strokeStyle = '#4e3829'; ctx.lineWidth = 5; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(-15, 4); ctx.quadraticCurveTo(-5, -1, 13, 4); ctx.stroke()
-    ctx.strokeStyle = '#967047'; ctx.lineWidth = 1.5
-    ctx.beginPath(); ctx.moveTo(-11, 2); ctx.quadraticCurveTo(-1, -1, 10, 3); ctx.stroke()
-    ctx.strokeStyle = '#5c402e'; ctx.lineWidth = 1
-    ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(7, -3); ctx.stroke()
-  } else {
-    ctx.fillStyle = 'rgba(17,25,18,.27)'
-    ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
-  }
+  if (to.x < from.x) ctx.scale(-1, 1)
+  ctx.fillStyle = 'rgba(17,25,18,.27)'
+  ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
   if (sprite?.complete && sprite.naturalWidth > 0) {
     const h = animal.species === 'rabbit' ? 57 : 63
     const w = h * sprite.naturalWidth / sprite.naturalHeight
@@ -1072,6 +1070,10 @@ export default function GameView() {
   }, [game.calmScene, paused, kidPanelOpen, mapOverview])
 
   const selectedUnit = game.units.find((unit) => unit.id === game.selectedUnit) ?? game.units[0]
+  const selectedGatherTarget = selectedUnit?.manualGather && selectedUnit.targetId
+    ? game.nodes.find((node) => node.id === selectedUnit.targetId && node.amount > 0)
+    : undefined
+  const selectedGatherReady = Boolean(selectedGatherTarget && selectedUnit && selectedUnit.path.length === 0 && Math.abs(selectedUnit.x - selectedGatherTarget.x) + Math.abs(selectedUnit.y - selectedGatherTarget.y) <= 1)
   const dayPhase = getDayPhase(game.tick)
   const gameWeather: Weather = getWeatherForDay(game.seed, game.day)
   const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
@@ -1185,7 +1187,6 @@ export default function GameView() {
       }
     }
     visibleNodes.sort((a, b) => a.y - b.y)
-    const perchedTreeIds = new Set(ambientAnimals.map((animal) => animal.perchedOnTreeId).filter((id): id is string => Boolean(id)))
     const scenicTreePoints = scenicTreeMarkers.filter((tree) => tree.x >= renderMinX - 2 && tree.x <= renderMaxX + 2 && tree.y >= renderMinY - 10 && tree.y <= renderMaxY + 2)
 
     // A soft, square-grid woodland seen from a high 3/4 camera. Ground seams are
@@ -1649,7 +1650,7 @@ export default function GameView() {
         for (const unit of sceneUnits) {
           const visual = visualUnitsRef.current[unit.id] ?? unit
           for (const node of visibleNodes) {
-            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id) || perchedTreeIds.has(node.id)) continue
+            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id)) continue
             const dx = Math.abs(node.x - visual.x)
             const dy = node.y - visual.y
             if (dy <= .25 || dy > 3 || dx > 1.15) continue
@@ -2735,7 +2736,7 @@ export default function GameView() {
           <span className="game-eyebrow">서두르지 않아도 되는 곳</span>
           <strong>강가의 숲</strong>
           <span>{game.season} · {dayPhase}</span>
-          <span className="game-gather-tip">나무 · 바위 · 풀을 눌러 채집</span>
+          <span className="game-gather-tip">자원에 다가간 뒤 채집 버튼을 눌러요</span>
           <div className="sky-status" aria-label={`${isNight ? '밤' : dayPhase} · ${weatherLabel}`}>
             {isNight
               ? <Moon size={15} aria-hidden="true"/>
@@ -2781,6 +2782,17 @@ export default function GameView() {
               <span>🪓</span> {game.toolTutorialCompleted ? '새 돌도끼 만들기' : '돌도끼 만들기'}
             </button>
           </section>}
+      {selectedGatherTarget && selectedUnit?.manualGather && <section className={`gather-action-card ${selectedGatherReady ? 'ready' : 'approaching'}`} aria-live="polite">
+        <div className="gather-action-heading">
+          <strong>{selectedGatherTarget.kind === 'tree' ? '🪓 나무' : selectedGatherTarget.kind === 'stone' ? '🪨 돌' : selectedGatherTarget.kind === 'fiber' ? '🌿 풀·섬유' : selectedGatherTarget.kind === 'berry' ? '🫐 열매' : selectedGatherTarget.kind === 'clay' ? '🟤 점토' : selectedGatherTarget.kind === 'fish' ? '🐟 물고기' : '자원 채집'}</strong>
+          <span>{!selectedGatherReady ? '다가가는 중' : selectedUnit.gatheringStarted ? `작업 ${selectedUnit.progress}/3` : '준비됐어요'}</span>
+        </div>
+        {!selectedGatherReady
+          ? <p>자원 가까이 이동하고 있어요.</p>
+          : selectedUnit.gatheringStarted
+            ? <><p>직접 시작한 작업을 진행하고 있어요. 잠시만 기다려 주세요.</p><div className="gather-action-meter"><span style={{ width: `${Math.min(100, selectedUnit.progress / 3 * 100)}%` }}/></div></>
+            : <><p>아루가 도착했어요. 버튼을 눌러 한 번 채집해 보세요.</p><button type="button" onClick={() => setGame((current) => startGathering(current, selectedUnit.id))}>{selectedGatherTarget.kind === 'tree' ? '도끼질하기' : selectedGatherTarget.kind === 'stone' ? '돌 깨기' : selectedGatherTarget.kind === 'fiber' ? '풀 베기' : '채집하기'}</button></>}
+      </section>}
       {natureEncounter && (() => {
         const entry = NATURE_GUIDE.find((item) => item.species === natureEncounter.species)
         if (!entry) return null

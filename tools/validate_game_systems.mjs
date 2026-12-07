@@ -149,6 +149,22 @@ const staleCalmBuild = {
 const staleCalmBuildTick = world.tickGame(staleCalmBuild, 1)
 assert(staleCalmBuildTick.units.find((unit) => unit.id === 'aru')?.order === 'build' && staleCalmBuildTick.units.find((unit) => unit.id === 'aru')?.targetId === calmConstructionHut?.id, '이전 저장에 남은 자율 활동 정보도 진행 중인 건설 명령을 취소하지 않음')
 
+// A save that already lost its builder assignment should self-heal.
+let orphanedConstruction = {
+  ...calmConstructionStart,
+  units: calmConstructionStart.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, path: [], targetId: null, order: 'idle', progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+    : unit),
+}
+orphanedConstruction = world.tickGame(orphanedConstruction, 1)
+let recoveredConstructionBuilder = orphanedConstruction.units.find((unit) => unit.order === 'build' && unit.targetId === calmConstructionHut?.id)
+assert(Boolean(recoveredConstructionBuilder), '담당자 명령이 이미 사라진 예전 저장의 0% 건물을 유휴 동료가 자동으로 이어받음')
+for (let i = 0; i < 100 && (orphanedConstruction.buildings.find((item) => item.id === calmConstructionHut?.id)?.progress ?? 0) === 0; i += 1) {
+  orphanedConstruction = world.advanceCompanionMovement(orphanedConstruction)
+  orphanedConstruction = world.tickGame(orphanedConstruction, 1)
+}
+assert((orphanedConstruction.buildings.find((item) => item.id === calmConstructionHut?.id)?.progress ?? 0) > 0, '이미 저장된 고아 건물도 자동 재배정 후 실제 건설을 재개')
+
 const savedCreative = world.setCreativeMode(game, true)
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(savedCreative), setItem: () => {} } }
 assert(world.loadGame().creativeMode === true, '편안한 꾸미기 모드 설정은 다시 접속해도 저장')

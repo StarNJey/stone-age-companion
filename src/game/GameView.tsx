@@ -1710,6 +1710,7 @@ export default function GameView() {
 
     // Decorative forest props are generated from the world seed, not saved as
     // game objects. They only occupy empty natural tiles and never block movement.
+    const scenicTreeKeys = new Set(scenicTreePoints.map((tree) => `${tree.x},${tree.y}`))
     const scenicProps: Array<{ x: number; y: number; kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' }> = []
     for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
       for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {

@@ -25,6 +25,8 @@ assert(viewSource.includes('function tileColorAt') && viewSource.includes('const
 assert(viewSource.includes('function drawGroundBoundaryBlend') && viewSource.includes('const edgeColor = blendGroundColors(ownColor, neighborColor, .5)') && viewSource.includes('const width = 19'), '서로 다른 지형 타일의 양쪽 경계가 같은 중간색으로 19px씩 부드럽게 전이')
 assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('handleStickPointerDown'), '이동 입력은 목표 지점을 누르는 방식으로 통일')
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('}, 360)'), '아루·아라 이동은 360ms 간격의 빠른 별도 주기로 진행')
+assert(viewSource.includes("const pairOffset = unit.id === 'aru' ? -.72 : unit.id === 'ara' ? .72 : 0"), '아루와 아라는 이동 중에도 서로 다른 화면 위치를 유지')
+assert(viewSource.includes('const dx = (wx - p.x) / 58') && viewSource.includes('.sort((a, b) => a.score - b.score)[0]?.unit'), '겹치는 캐릭터 터치 영역은 손가락과 가까운 친구를 선택')
 assert(viewSource.includes('visual.x += dx * .24') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 보간과 걷기 애니메이션이 이동 속도에 맞춰 갱신')
 assert(world.MAP_W === 260 && world.MAP_H === 200, '기존 맵보다 10배 넓고 높은 탐험 월드')
 

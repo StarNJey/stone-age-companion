@@ -19,8 +19,8 @@ const DEPTH_STEP = TILE_W * .78
 const MIN_CAMERA_ZOOM = .02
 // A slower clock and restrained visual tempo keep the village calm on every device.
 const WORLD_TICK_INTERVAL_MS = 4500
-const COMPANION_STEP_INTERVAL_MS = 820
-const KEYBOARD_STEP_INTERVAL_MS = 420
+const COMPANION_STEP_INTERVAL_MS = 560
+const KEYBOARD_STEP_INTERVAL_MS = 310
 const VISUAL_TIME_SCALE = .52
 function worldPerspective(y: number) {
   const depth = Math.max(0, Math.min(1, y / Math.max(1, MAP_H - 1)))
@@ -3355,8 +3355,8 @@ export default function GameView() {
         const dx = unit.x - visual.x
         const dy = unit.y - visual.y
         if ((unit.id === 'aru' || unit.id === 'ara') && Math.abs(dx) > .01) facingRef.current[unit.id] = dx < 0 ? -1 : 1
-        visual.x += dx * .12
-        visual.y += dy * .12
+        visual.x += dx * .18
+        visual.y += dy * .18
         if (Math.abs(dx) < .02) visual.x = unit.x
         if (Math.abs(dy) < .02) visual.y = unit.y
       }

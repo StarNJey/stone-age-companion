@@ -1125,9 +1125,12 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: MAP_W * .22, y: MAP_H * .76 }, { x: MAP_W * .78, y: MAP_H * .76 },
     { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
   ]
+  // Broken staggered rows make each grove read as a planted stand, not scattered dots.
   const offsets: Point[] = [
-    { x: 0, y: 0 }, { x: -2, y: 0 }, { x: 2, y: 0 }, { x: -1, y: -2 },
-    { x: 1, y: -2 }, { x: -3, y: 2 }, { x: 3, y: 2 }, { x: 0, y: 3 }, { x: -4, y: -1 },
+    { x: -6, y: -4 }, { x: -3, y: -5 }, { x: 1, y: -5 }, { x: 5, y: -4 },
+    { x: -7, y: -1 }, { x: -3, y: -2 }, { x: 1, y: -2 }, { x: 5, y: -1 },
+    { x: -6, y: 3 }, { x: -2, y: 4 }, { x: 2, y: 4 }, { x: 6, y: 3 },
+    { x: -3, y: 7 }, { x: 2, y: 7 },
   ]
   centers.forEach((preferred, groveIndex) => {
     const anchor = findNatureAnchor(seed, preferred, ['forest'], 28, 9870 + groveIndex)
@@ -1728,6 +1731,7 @@ export default function GameView() {
     return markers
   }, [game.seed])
   const scenicTreeMarkers = useMemo(() => createScenicTreePoints(game.seed, game.nodes, game.buildings), [game.seed, game.nodes, game.buildings.length])
+  const scenicPropMarkers = useMemo(() => createScenicPropPoints(game.seed, game.nodes, game.buildings, scenicTreeMarkers), [game.seed, game.nodes, game.buildings.length, scenicTreeMarkers])
 
   const drawWorld = useCallback(() => {
     const canvas = canvasRef.current
@@ -2165,59 +2169,17 @@ export default function GameView() {
     const sceneUnits = current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
     const depthItems: Array<{ depth: number; order: number; draw: () => void }> = []
 
-    // Decorative forest props are generated from the world seed, not saved as
-    // game objects. They only occupy empty natural tiles and never block movement.
-    const scenicTreeKeys = new Set(scenicTreePoints.map((tree) => `${tree.x},${tree.y}`))
-    const scenicProps: Array<{ x: number; y: number; kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' }> = []
-    for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
-      for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
-        const key = `${x},${y}`
-        if (occupiedTiles.has(key)) continue
-        if (scenicTreeKeys.has(key)) continue
-        // Keep this layout independent of character positions. Culling props near
-        // moving units makes bushes and logs blink out, then pop back into view.
-        const terrain = terrainAt(x, y, current.seed)
-        const roll = seeded(current.seed, x, y, 3301)
-        let kind: 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | undefined
-        if (terrain === 'forest') {
-          if (roll < .11) kind = 'fern'
-          else if (roll < .19) kind = 'shrub'
-          else if (roll < .24 && current.season !== '겨울') kind = 'mushrooms'
-          else if (roll < .27) kind = 'stump'
-        } else if (terrain === 'meadow') {
-          if (roll < .075) kind = 'shrub'
-          else if (roll < .13 && current.season !== '겨울') kind = 'mushrooms'
-          else if (roll < .17) kind = 'fern'
-        } else if (terrain === 'grass') {
-          if (roll < .055) kind = 'shrub'
-          else if (roll < .09) kind = 'fern'
-        } else if (terrain === 'shore') {
-          const nearWater = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
-            .some(([nx, ny]) => terrainAt(nx, ny, current.seed) === 'water')
-          if (nearWater && roll < .12) kind = 'fallen-log'
-          else if (nearWater && roll < .17) kind = 'stump'
-        }
-        if (kind) scenicProps.push({ x, y, kind })
-      }
-    }
+    // Props are preplanned in habitat clusters and only the visible slice is depth-sorted.
+    const scenicProps = scenicPropMarkers.filter((prop) =>
+      prop.x >= renderMinX - 3 && prop.x <= renderMaxX + 3 &&
+      prop.y >= renderMinY - 4 && prop.y <= renderMaxY + 3
+    )
     for (const prop of scenicProps) {
-      depthItems.push({ depth: prop.y, order: 1, draw: () => {
-        const art = worldArtRef.current[prop.kind]
-        if (!art?.complete || art.naturalWidth <= 0) return
-        const p = iso(prop.x, prop.y)
-        const baseHeight = prop.kind === 'fern' ? 55 : prop.kind === 'shrub' ? 48 : prop.kind === 'stump' ? 43 : prop.kind === 'fallen-log' ? 32 : 34
-        const height = baseHeight * (.88 + seeded(current.seed, prop.x, prop.y, 3302) * .22)
-        const width = height * art.naturalWidth / art.naturalHeight
-        ctx.save()
-        ctx.translate(p.x + (seeded(current.seed, prop.x, prop.y, 3303) - .5) * 5, p.y + 3)
-        const perspective = worldPerspective(prop.y)
-        ctx.scale(perspective, perspective)
-        ctx.fillStyle = 'rgba(18,28,19,.22)'
-        ctx.beginPath(); ctx.ellipse(0, 4, Math.max(8, width * .28), 4.2, 0, 0, Math.PI * 2); ctx.fill()
-        ctx.globalAlpha = .96
-        ctx.drawImage(art, -width / 2, -height + 4, width, height)
-        ctx.restore()
-      } })
+      depthItems.push({
+        depth: prop.y,
+        order: 1,
+        draw: () => drawScenicProp(ctx, prop, current.seed, animationTimeRef.current, current.season, worldArtRef.current),
+      })
     }
 
     for (const marker of natureMarkers) {

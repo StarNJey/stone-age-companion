@@ -1076,6 +1076,7 @@ function drawLivingGarden(
   time: number,
   season: GameState['season'],
   phase: string,
+  flowerArt?: HTMLImageElement,
 ) {
   const p = iso(garden.x, garden.y)
   const growth = Math.max(0, Math.min(1, garden.growth / 100))
@@ -1170,6 +1171,14 @@ function drawLivingGarden(
         ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x + wind * .5, -5 - (i % 2) * 2); ctx.stroke()
       }
     }
+  }
+
+  if (garden.kind === 'wildflower' && flowerArt?.complete && flowerArt.naturalWidth > 0) {
+    const artHeight = 29 * Math.max(.18, growth) * seasonalBloom
+    const artWidth = artHeight * flowerArt.naturalWidth / flowerArt.naturalHeight
+    ctx.globalAlpha = .84
+    ctx.drawImage(flowerArt, -artWidth / 2, -artHeight + 5, artWidth, artHeight)
+    ctx.globalAlpha = 1
   }
 
   // A small pollinator visits a mature garden only in the warm, bright part of the year.
@@ -3029,13 +3038,15 @@ export default function GameView() {
       if (node.amount <= 0) continue
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') continue
       if (node.kind === 'iron' && current.era !== '초기 철기') continue
-      const deerFriend = current.natureBonds?.includes('deer') ?? false
-      const nearestDeerCompanion = current.units
-        .filter((unit) => unit.id === 'aru' || unit.id === 'ara')
-        .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
-        .sort((a, b) => Math.hypot(a.x - node.x, a.y - node.y) - Math.hypot(b.x - node.x, b.y - node.y))[0]
+      const deerFriend = node.kind === 'deer' && (current.natureBonds?.includes('deer') ?? false)
+      const nearestDeerCompanion = deerFriend
+        ? current.units
+          .filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+          .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
+          .sort((a, b) => Math.hypot(a.x - node.x, a.y - node.y) - Math.hypot(b.x - node.x, b.y - node.y))[0]
+        : undefined
       const deerMotion = node.kind === 'deer'
-        ? deerVisualMotion(node, animationTimeRef.current, deerFriend ? nearestDeerCompanion : undefined)
+        ? deerVisualMotion(node, animationTimeRef.current, nearestDeerCompanion)
         : null
       const renderX = deerMotion?.x ?? node.x
       const renderY = deerMotion?.y ?? node.y
@@ -3147,7 +3158,7 @@ export default function GameView() {
       depthItems.push({
         depth: garden.y,
         order: 1,
-        draw: () => drawLivingGarden(ctx, garden, current.seed, animationTimeRef.current, current.season, getDayPhase(current.tick)),
+        draw: () => drawLivingGarden(ctx, garden, current.seed, animationTimeRef.current, current.season, getDayPhase(current.tick), worldArtRef.current.flower),
       })
     }
 
@@ -3852,7 +3863,7 @@ export default function GameView() {
     const speechIsCurrent = Boolean(unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick)
     const isSharedConversation = unit.companionTask === 'daily_moment' || unit.companionTask === 'playful_chat'
     const isNaturePause = unit.companionTask === 'wildlife_watch' || unit.companionTask === 'flower_pause'
-    const showSpeechBubble = speechIsCurrent && (isSharedConversation ? unit.id === dailyMomentSpeaker : isNaturePause ? true : selected)
+    const showSpeechBubble = speechIsCurrent && (isSharedConversation ? unit.id === dailyMomentSpeaker : isNaturePause ? true : selected || (unit.id !== 'aru' && unit.id !== 'ara'))
     if (showSpeechBubble && unit.ambientText) {
       // The character sprite itself is mirrored to face left. Cancel that transform
       // for Korean text so the name or speech never appears backwards.

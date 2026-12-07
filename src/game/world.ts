@@ -16,7 +16,7 @@ export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: num
 export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander' | 'whale'
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
-export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat' | 'daily_moment'
+export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat' | 'daily_moment' | 'wildlife_watch' | 'flower_pause' | 'playful_chat'
 export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival' | 'daily_moment'; title: string; detail: string }
 export type DailyMoment = { id: string; icon: string; title: string; description: string; aruLine: string; araLine: string }
 export type ResourceNode = Point & { id: string; kind: ResourceKind; amount: number; max: number; territoryId?: string }
@@ -75,6 +75,8 @@ export type Unit = Point & {
   companionTaskTarget?: Point
   /** In-game tick when a completed daily nature visit should finish its quiet pause. */
   companionTaskUntilTick?: number
+  /** Next in-game tick at which a calm idle companion may start a small ambient activity. */
+  companionNextIdleTick?: number
   ambientText?: string
   ambientUntilTick?: number
 }
@@ -1658,6 +1660,142 @@ export function startDailyMomentVisit(state: GameState, point: Point): GameState
   }
 }
 
+
+/** Finds a nearby flower-rich or leafy place without sending a companion on a long journey. */
+function nearbyCalmNatureSpot(unit: Unit, state: GameState): Point | null {
+  let best: { point: Point; score: number } | null = null
+  for (let y = Math.max(2, Math.floor(unit.y - 8)); y <= Math.min(MAP_H - 3, Math.ceil(unit.y + 8)); y += 1) {
+    for (let x = Math.max(2, Math.floor(unit.x - 8)); x <= Math.min(MAP_W - 3, Math.ceil(unit.x + 8)); x += 1) {
+      const distanceFromUnit = Math.abs(unit.x - x) + Math.abs(unit.y - y)
+      if (distanceFromUnit < 2 || distanceFromUnit > 9 || !passable(x, y, state)) continue
+      if (state.nodes.some((node) => node.x === x && node.y === y) || state.buildings.some((building) => building.x === x && building.y === y)) continue
+      const terrain = terrainAt(x, y, state.seed)
+      const suitable = unit.id === 'ara'
+        ? terrain === 'meadow' || terrain === 'flowerHill'
+        : terrain === 'forest' || terrain === 'meadow' || terrain === 'shore'
+      if (!suitable) continue
+      const scenicBonus = terrain === 'meadow' || terrain === 'flowerHill' ? 2.2 : terrain === 'shore' ? 1.7 : 1
+      const score = distanceFromUnit - scenicBonus + random01(state.seed, x, y, unit.id === 'ara' ? 8841 : 8842) * .9
+      if (!best || score < best.score) best = { point: { x, y }, score }
+    }
+  }
+  return best?.point ?? null
+}
+
+function startCalmCompanionPause(
+  state: GameState,
+  unitId: 'aru' | 'ara',
+  task: 'wildlife_watch' | 'flower_pause',
+  target: Point,
+  text: string,
+): GameState {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.order !== 'idle' || unit.path.length || unit.companionTask) return state
+  const path = findPath(unit, target, state)
+  if (!path.length && distance(unit, target) > 1) return state
+  return {
+    ...state,
+    units: state.units.map((item) => item.id === unitId ? {
+      ...item,
+      path,
+      targetId: null,
+      order: path.length ? 'move' as const : 'idle' as const,
+      progress: 0,
+      companionTask: task,
+      companionTaskTarget: { ...target },
+      companionNextIdleTick: state.tick + 36,
+      ambientText: text,
+      ambientUntilTick: state.tick + 12,
+    } : item),
+  }
+}
+
+/**
+ * Calm-scene autonomy is deliberately small: it never interrupts a player order,
+ * gathers resources, or sends the pair on long trips. It adds a daily exchange and
+ * occasional nearby nature pauses while both companions are otherwise idle.
+ */
+function scheduleCalmCompanionBehavior(state: GameState): GameState {
+  if (!state.calmScene || state.units.some((unit) => unit.companionTask === 'daily_moment')) return state
+  const companions = (['aru', 'ara'] as const)
+    .map((id) => state.units.find((unit) => unit.id === id))
+    .filter((unit): unit is Unit => Boolean(unit))
+  if (companions.length !== 2 || companions.some((unit) => unit.companionTask && !['wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask))) return state
+  const ready = companions.filter((unit) =>
+    unit.order === 'idle' &&
+    unit.path.length === 0 &&
+    !unit.companionTask &&
+    state.tick >= (unit.companionNextIdleTick ?? 8)
+  )
+  if (!ready.length) return state
+
+  const chattedToday = state.companionActivities.some((item) => item.day === state.day && item.kind === 'playful_chat')
+  if (ready.length === 2 && !chattedToday && distance(ready[0], ready[1]) <= 5) {
+    const lines = state.day % 2 === 0
+      ? { aru: '아라, 저기 나비가 빙글빙글 날아!', ara: '정말이네. 우리도 한 바퀴 돌아볼까?' }
+      : { aru: '우리 잠깐 쉬었다 갈까?', ara: '좋아. 여기 앉아서 바람 소리 듣자.' }
+    return {
+      ...state,
+      units: state.units.map((unit) => unit.id === 'aru' || unit.id === 'ara' ? {
+        ...unit,
+        path: [],
+        targetId: null,
+        order: 'idle' as const,
+        progress: 0,
+        companionTask: 'playful_chat' as const,
+        companionTaskTarget: { x: unit.x, y: unit.y },
+        companionNextIdleTick: state.tick + 48,
+        ambientText: lines[unit.id],
+        ambientUntilTick: state.tick + 9,
+      } : unit),
+    }
+  }
+
+  // Let one companion begin an activity at a time so they do not crowd the same spot.
+  const unit = ready.find((item) => item.id === 'ara') ?? ready[0]
+  if (unit.id === 'aru') {
+    const deer = state.nodes
+      .filter((node) => node.kind === 'deer' && node.amount > 0)
+      .filter((node) => {
+        const d = Math.abs(unit.x - node.x) + Math.abs(unit.y - node.y)
+        return d >= 2 && d <= 10
+      })
+      .sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    if (deer) {
+      const path = routeAdjacent(unit, deer, state)
+      if (path.length) return startCalmCompanionPause(state, 'aru', 'wildlife_watch', path[path.length - 1], '사슴이 풀을 뜯고 있네. 조금 떨어져서 조용히 바라보자.')
+    }
+  } else {
+    const garden = state.gardens
+      .filter((item) => {
+        const d = Math.abs(unit.x - item.x) + Math.abs(unit.y - item.y)
+        return d >= 2 && d <= 10
+      })
+      .sort((a, b) => distance(unit, a) - distance(unit, b))[0]
+    if (garden) {
+      const path = routeAdjacent(unit, garden, state)
+      if (path.length) return startCalmCompanionPause(state, 'ara', 'flower_pause', path[path.length - 1], '이 꽃잎을 좀 더 가까이에서 살펴볼까?')
+    }
+  }
+
+  const spot = nearbyCalmNatureSpot(unit, state)
+  if (spot) {
+    const line = unit.id === 'ara'
+      ? '들꽃이 바람에 살랑살랑 흔들리고 있어.'
+      : '숲에서 작은 새소리가 들려. 잠깐 귀 기울여 보자.'
+    const started = startCalmCompanionPause(state, unit.id, unit.id === 'ara' ? 'flower_pause' : 'wildlife_watch', spot, line)
+    if (started !== state) return started
+  }
+
+  // Do not re-scan the nearby area on every 360ms movement frame when no spot is suitable.
+  return {
+    ...state,
+    units: state.units.map((item) => ready.some((candidate) => candidate.id === item.id)
+      ? { ...item, companionNextIdleTick: state.tick + 12 }
+      : item),
+  }
+}
+
 /** Advances Aru and Ara independently of the slower world-economy clock. */
 export function advanceCompanionMovement(state: GameState): GameState {
   if (!state.calmScene) return state
@@ -1713,7 +1851,7 @@ export function advanceCompanionMovement(state: GameState): GameState {
       return next
     }
   }
-  return moved ? next : state
+  return scheduleCalmCompanionBehavior(next)
 }
 
 export function canCraftStoneAxe(state: GameState): boolean {
@@ -2228,6 +2366,31 @@ function processCompanionTasks(source: GameState): GameState {
     const unit = next.units.find((item) => item.id === original.id)
     if (!unit) continue
     const progress = (unit.progress ?? 0) + 1
+    if (unit.companionTask === 'wildlife_watch' || unit.companionTask === 'flower_pause' || unit.companionTask === 'playful_chat') {
+      if (progress < 5) {
+        next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress } : item)
+        continue
+      }
+      const task = unit.companionTask
+      const title = task === 'wildlife_watch' ? '동물과 새소리 살펴보기' : task === 'flower_pause' ? '들꽃과 잎사귀 살펴보기' : '서로 장난스럽게 인사하기'
+      const detail = task === 'wildlife_watch'
+        ? `${unit.name}이(가) 조금 떨어진 곳에서 주변 동물과 숲의 소리를 살펴보았습니다.`
+        : task === 'flower_pause'
+          ? `${unit.name}이(가) 들꽃과 새잎을 가까이에서 천천히 살펴보았습니다.`
+          : `${unit.name}이(가) ${unit.id === 'aru' ? '아라' : '아루'}와 잠깐 이야기를 나누며 웃었습니다.`
+      next.units = next.units.map((item) => item.id === unit.id ? {
+        ...item,
+        progress: 0,
+        order: 'idle' as const,
+        targetId: null,
+        companionTask: null,
+        companionTaskTarget: undefined,
+        ambientUntilTick: next.tick + 4,
+        mood: Math.min(100, (item.mood ?? 70) + 1),
+      } : item)
+      next.companionActivities = addCompanionActivity(next, unit.id, task, title, detail)
+      continue
+    }
     if (unit.companionTask === 'garden_care') {
       if (progress < 4) {
         next.units = next.units.map((item) => item.id === unit.id ? { ...item, progress } : item)
@@ -2504,7 +2667,7 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
       : ''
     const latestFestival = Array.isArray(state.festivals) ? state.festivals[state.festivals.length - 1] : undefined
     const currentUnit = Array.isArray(state.units) ? state.units.find((unit) => unit.id === id) : undefined
-    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기', daily_moment: '오늘의 자연 장면 함께 보기' }
+    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기', daily_moment: '오늘의 자연 장면 함께 보기', wildlife_watch: '주변 동물과 새소리 살펴보기', flower_pause: '들꽃과 잎사귀 살펴보기', playful_chat: '서로 장난스럽게 인사하기' }
     const lines = [`현재 마을: 제${state.day}일 ${state.season ?? ''}, ${state.era ?? ''}. 정원 ${gardens}곳.`]
     if (currentUnit?.companionTask) lines.push(`${name}의 현재 활동: ${taskLabels[currentUnit.companionTask]}.`)
     if (discoveries) lines.push(`최근 자연 도감 발견: ${discoveries}`)
@@ -2528,7 +2691,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = processMilitaryEvents(next)
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
-      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat' && unit.companionTask !== 'daily_moment') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
+      if (next.calmScene && unit.companionTask && !['hearth_chat', 'daily_moment', 'wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask)) return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
       // Companion movement is advanced on its own short clock in the canvas view.
       if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {

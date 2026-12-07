@@ -1558,6 +1558,45 @@ function routeAdjacent(unit: Unit, target: Point, state: GameState): Point[] {
   return best
 }
 
+/** Reassigns an unfinished building if an older save lost its builder order. */
+function resumeUnassignedBuildingWork(state: GameState): GameState {
+  let next = state
+  for (const building of next.buildings.filter((item) => item.progress < 100)) {
+    if (next.units.some((unit) => unit.order === 'build' && unit.targetId === building.id)) continue
+    const candidates = next.units
+      .filter((unit) => (unit.id === 'aru' || unit.id === 'ara') && (unit.ageDays ?? 420) >= 48 && unit.order === 'idle' && unit.path.length === 0)
+      .sort((a, b) => {
+        if (a.id === next.selectedUnit) return -1
+        if (b.id === next.selectedUnit) return 1
+        return distance(a, building) - distance(b, building)
+      })
+    const builder = candidates.find((unit) => {
+      const path = routeAdjacent(unit, building, next)
+      return path.length > 0 || distance(unit, building) <= 1
+    })
+    if (!builder) continue
+    const path = routeAdjacent(builder, building, next)
+    next = {
+      ...next,
+      units: next.units.map((unit) => unit.id === builder.id ? {
+        ...unit,
+        path,
+        targetId: building.id,
+        order: 'build' as const,
+        progress: 0,
+        manualGather: false,
+        gatheringStarted: false,
+        companionTask: null,
+        companionTaskTarget: undefined,
+        companionTaskUntilTick: undefined,
+        ambientText: undefined,
+        ambientUntilTick: undefined,
+      } : unit),
+    }
+  }
+  return next
+}
+
 function resolveCommandUnit(state: GameState, unitId: UnitId): { state: GameState; unit: Unit } | null {
   const selected = state.units.find((unit) => unit.id === unitId)
   if (!selected) return null
@@ -2820,6 +2859,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1
+    next = resumeUnassignedBuildingWork(next)
     next = updateCaravanTimeline(next)
     next = updatePeninsulaNetwork(next)
     next = advanceJointProjects(next)

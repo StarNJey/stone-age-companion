@@ -105,6 +105,8 @@ export type GameState = {
   natureDiscoveries: NatureDiscovery[]
   /** Persistent familiarity earned through gentle wildlife interactions. */
   natureAffinity?: Partial<Record<NatureSpecies, number>>
+  /** Species that reached full trust; each bond unlocks a one-time gift. */
+  natureBonds?: NatureSpecies[]
   /** Building ids visited by the companions; optional for older saves. */
   visitedBuildings?: string[]
   /** 12×12 map chunks seen by the selected companion; optional for older saves. */
@@ -487,6 +489,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     gardens: [],
     natureDiscoveries: [],
     natureAffinity: {},
+    natureBonds: [],
     visitedBuildings: [],
     exploredChunks: revealExploration([], MAP_HOME_CENTER, 1),
     stoneAxeDurability: 0,
@@ -895,15 +898,45 @@ export function interactWithNature(state: GameState, species: NatureSpecies, act
   const affinity = state.natureAffinity?.[species] ?? 0
   if (action === 'feed' && state.stock.food < 1) return addLog(state, '먹이를 나누려면 식량 1개가 필요해요.')
   if (action === 'play' && affinity < 2) return addLog(state, '아직 조금 경계하고 있어요. 먼저 조용히 관찰하거나 먹이를 놓아 주세요.')
+
+  const bondedBefore = (state.natureBonds ?? []).includes(species)
   const nextAffinity = Math.min(10, affinity + (action === 'observe' ? 1 : action === 'feed' ? 2 : 3))
-  const units = state.units.map((unit) => ({ ...unit, mood: Math.min(100, (unit.mood ?? 70) + (action === 'play' ? 4 : 2)) }))
-  const stock = action === 'feed' ? { ...state.stock, food: state.stock.food - 1 } : state.stock
-  const next = { ...state, units, stock, natureAffinity: { ...(state.natureAffinity ?? {}), [species]: nextAffinity } }
+  const becameBonded = !bondedBefore && nextAffinity >= 10
+  const units = state.units.map((unit) => ({
+    ...unit,
+    mood: Math.min(100, (unit.mood ?? 70) + (action === 'play' ? 6 : 3)),
+  }))
+  const stock = action === 'feed'
+    ? { ...state.stock, food: state.stock.food - 1 }
+    : state.stock
+  const next: GameState = {
+    ...state,
+    units,
+    stock: becameBonded ? { ...stock, food: stock.food + 3 } : stock,
+    natureAffinity: { ...(state.natureAffinity ?? {}), [species]: nextAffinity },
+    natureBonds: becameBonded ? [...(state.natureBonds ?? []), species] : [...(state.natureBonds ?? [])],
+    knowledge: state.knowledge + (becameBonded ? 2 : 0),
+    culture: becameBonded
+      ? { ...state.culture, prestige: state.culture.prestige + 3 }
+      : state.culture,
+  }
+
+  if (becameBonded) {
+    return addLog(next, `🌟 특별한 우정! ${entry.label}이(가) 아루와 아라를 믿고 숲의 친구가 되었어요. 선물로 식량 3, 지식 2, 명성 3을 얻었습니다. 이제 지도에서도 ${entry.label}에게 황금빛 표식이 보여요.`)
+  }
+  if (bondedBefore) {
+    const message = action === 'feed'
+      ? `${entry.label}이(가) 반가워하며 먹이를 받아먹었어요.`
+      : action === 'play'
+        ? `${entry.label}이(가) 먼저 다가와 함께 놀았어요!`
+        : `${entry.label}과(와) 조용히 시간을 보냈어요. 오래된 친구처럼 편안합니다.`
+    return addLog(next, message)
+  }
   const message = action === 'observe'
-    ? entry.label + '이(가) 안심하고 움직이는 모습을 지켜봤어요. 서로 조금 친해졌습니다.'
+    ? `${entry.label}이(가) 안심하고 움직이는 모습을 지켜봤어요. 서로 조금 친해졌습니다.`
     : action === 'feed'
-      ? entry.label + '에게 먹이를 조심스럽게 놓아 주었어요. 경계심이 조금 누그러졌습니다.'
-      : entry.label + '이(가) 한결 가까이 다가왔어요! 아루와 아라가 함께 즐거운 시간을 보냈습니다.'
+      ? `${entry.label}에게 먹이를 조심스럽게 놓아 주었어요. 경계심이 조금 누그러졌습니다.`
+      : `${entry.label}이(가) 한결 가까이 다가왔어요! 아루와 아라가 함께 즐거운 시간을 보냈습니다.`
   return addLog(next, message)
 }
 
@@ -2290,7 +2323,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
   // Resource nodes are immutable during almost every simulation tick. Keep the
   // large array shared until a harvest actually changes one node.
   let nodesCloned = false
-  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], natureAffinity: { ...(state.natureAffinity ?? {}) }, festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
+  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], natureAffinity: { ...(state.natureAffinity ?? {}) }, natureBonds: [...(state.natureBonds ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1

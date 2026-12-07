@@ -997,7 +997,7 @@ function createScenicPropPoints(
 
   // Snow range: small groups of firs sit in sheltered saddles, leaving the peaks visible.
   const snow = { x: MAP_W * .82, y: MAP_H * .15 }
-  addCluster('snow-pine', snow, ['snowMountain'], [{x:-12,y:4},{x:-8,y:9},{x:-3,y:11},{x:8,y:8},{x:12,y:2},{x:5,y:-7}], 10801, 24)
+  addCluster('snow-pine', snow, ['snowMountain'], [{x:-14,y:-3},{x:-12,y:4},{x:-9,y:9},{x:-3,y:11},{x:3,y:12},{x:8,y:8},{x:13,y:3},{x:15,y:-4},{x:5,y:-7},{x:-5,y:-9}], 10801, 24)
   addCluster('boulder', snow, ['snowMountain'], [{x:-15,y:-4},{x:14,y:-8},{x:13,y:10}], 10851, 24)
 
   // Rocky mountain: boulders gather along a broken ridge and quartz seams.
@@ -1008,8 +1008,8 @@ function createScenicPropPoints(
 
   // Coast: kelp follows shallow water; shells and rounded stones sit above the tide line.
   const coast = { x: MAP_W * .13, y: MAP_H * .86 }
-  addCluster('sea-grass', coast, ['shallowWater'], [{x:-10,y:-5},{x:-6,y:2},{x:0,y:-8},{x:6,y:-2},{x:11,y:5},{x:2,y:9}], 11101, 28)
-  addCluster('shell', coast, ['shore'], [{x:-13,y:-4},{x:-9,y:5},{x:-3,y:10},{x:5,y:8},{x:12,y:1},{x:8,y:-7}], 11151, 30)
+  addCluster('sea-grass', coast, ['shallowWater'], [{x:-13,y:-6},{x:-10,y:-1},{x:-8,y:5},{x:-4,y:-9},{x:0,y:-5},{x:2,y:2},{x:5,y:-8},{x:7,y:4},{x:11,y:-2},{x:13,y:6},{x:0,y:10}], 11101, 28)
+  addCluster('shell', coast, ['shore'], [{x:-15,y:-5},{x:-12,y:1},{x:-10,y:7},{x:-5,y:11},{x:0,y:9},{x:4,y:12},{x:9,y:7},{x:14,y:3},{x:12,y:-5},{x:5,y:-9}], 11151, 30)
   addCluster('boulder', coast, ['shore'], [{x:-16,y:2},{x:15,y:-3},{x:0,y:13}], 11201, 30)
 
   return props
@@ -1882,10 +1882,21 @@ export default function GameView() {
         // Keep the ground surface calm and readable; only occasional material
         // details are drawn below, instead of speckles and patches on every tile.
         if (terrain === 'water' || terrain === 'shallowWater') {
-          if (seeded(current.seed, x, y, 98) > (terrain === 'shallowWater' ? .58 : .68)) {
+          if (seeded(current.seed, x, y, 98) > (terrain === 'shallowWater' ? .52 : .62)) {
             const ripple = Math.sin(animationTimeRef.current / 2800 + x * .7 + y * .4) * .8
-            ctx.strokeStyle = 'rgba(188,220,206,.18)'; ctx.lineWidth = .7
+            ctx.strokeStyle = 'rgba(188,220,206,.22)'; ctx.lineWidth = .8
             ctx.beginPath(); ctx.moveTo(p.x - 7 + ripple, p.y - 2); ctx.quadraticCurveTo(p.x, p.y - 3.8, p.x + 7 + ripple, p.y - 2); ctx.stroke()
+          }
+          // The south-west sea has longer, layered wave crests and shallow-water glints.
+          const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)
+          if (seaDistance < 1.34 && seeded(current.seed, x, y, 11401) > .43) {
+            const wave = Math.sin(animationTimeRef.current / 1900 + x * .18 + y * .13) * 2
+            ctx.strokeStyle = terrain === 'shallowWater' ? 'rgba(229,247,231,.48)' : 'rgba(191,231,229,.34)'
+            ctx.lineWidth = terrain === 'shallowWater' ? 1.5 : 1.1
+            ctx.beginPath(); ctx.moveTo(p.x - 12 + wave, p.y - 1); ctx.quadraticCurveTo(p.x - 2, p.y - 6 - Math.abs(wave), p.x + 10 + wave, p.y - 1); ctx.stroke()
+            if (terrain === 'shallowWater' && seeded(current.seed, x, y, 11402) > .75) {
+              ctx.fillStyle='rgba(224,240,214,.45)';ctx.beginPath();ctx.ellipse(p.x+7,p.y+2,3.2,1.1,.1,0,Math.PI*2);ctx.fill()
+            }
           }
         } else if (terrain === 'desert') {
           const grain=seeded(current.seed,x,y,771)
@@ -1893,17 +1904,21 @@ export default function GameView() {
           ctx.fillStyle='rgba(236,203,149,.36)';ctx.beginPath();ctx.arc(p.x-5+grain*9,p.y-2,1.2,0,Math.PI*2);ctx.fill()
         } else if (terrain === 'flowerHill') {
           const bloom=seeded(current.seed,x,y,8801)
-          // Dense alpine blooms form visible pink, violet and cream drifts.
-          if(bloom>.24){
-            const petals=['#f0c1d5','#d7b9ed','#f3dfad','#fff0df']
-            for(let flower=0;flower<3;flower+=1){
-              const fx=p.x+(seeded(current.seed,x+flower,y,8802)-.5)*23
-              const fy=p.y+(seeded(current.seed,x,y+flower,8803)-.5)*7
-              ctx.strokeStyle='rgba(74,112,61,.68)';ctx.lineWidth=.8
-              ctx.beginPath();ctx.moveTo(fx,fy+3);ctx.lineTo(fx,fy-2);ctx.stroke()
+          // Curved alpine flower drifts create broad bands rather than isolated dots.
+          const drift = .5 + .5 * Math.sin((x * .17 + y * .11) + seeded(current.seed, x, y, 8804) * 1.8)
+          ctx.fillStyle = drift > .56 ? 'rgba(233,185,211,.22)' : 'rgba(192,173,218,.16)'
+          ctx.beginPath(); ctx.ellipse(p.x + Math.sin(y * .11) * 3, p.y + 1, 17 + drift * 7, 3.8, -.12, 0, Math.PI * 2); ctx.fill()
+          if(bloom>.12){
+            const petals=['#f0c1d5','#d7b9ed','#f3dfad','#fff0df','#e9a9c3']
+            const flowerCount = bloom > .7 ? 5 : 4
+            for(let flower=0;flower<flowerCount;flower+=1){
+              const fx=p.x+(seeded(current.seed,x+flower,y,8802)-.5)*25
+              const fy=p.y+(seeded(current.seed,x,y+flower,8803)-.5)*8
+              ctx.strokeStyle='rgba(74,112,61,.72)';ctx.lineWidth=1
+              ctx.beginPath();ctx.moveTo(fx,fy+4);ctx.quadraticCurveTo(fx-1,fy,fx,fy-3);ctx.stroke()
               ctx.fillStyle=petals[(Math.floor(bloom*100)+flower)%petals.length]
-              ctx.beginPath();ctx.arc(fx,fy-3,1.8,0,Math.PI*2);ctx.fill()
-              ctx.fillStyle='#e9c36f';ctx.beginPath();ctx.arc(fx,fy-3,.65,0,Math.PI*2);ctx.fill()
+              ctx.beginPath();ctx.arc(fx,fy-4,2,0,Math.PI*2);ctx.fill()
+              ctx.fillStyle='#e9c36f';ctx.beginPath();ctx.arc(fx,fy-4,.72,0,Math.PI*2);ctx.fill()
             }
           }
         } else if (terrain === 'rockMountain') {
@@ -1913,6 +1928,8 @@ export default function GameView() {
             ctx.beginPath();ctx.moveTo(p.x-13,p.y+2);ctx.lineTo(p.x-4,p.y-12-ridge*5);ctx.lineTo(p.x+1,p.y-5);ctx.lineTo(p.x+8,p.y-15);ctx.lineTo(p.x+15,p.y+2);ctx.closePath();ctx.fill()
             ctx.fillStyle='rgba(211,216,211,.32)'
             ctx.beginPath();ctx.moveTo(p.x-4,p.y-12-ridge*5);ctx.lineTo(p.x-1,p.y-5);ctx.lineTo(p.x-7,p.y-7);ctx.closePath();ctx.fill()
+            ctx.strokeStyle='rgba(227,219,198,.40)';ctx.lineWidth=1
+            ctx.beginPath();ctx.moveTo(p.x-10,p.y-2);ctx.lineTo(p.x-5,p.y-5);ctx.lineTo(p.x-1,p.y-3);ctx.moveTo(p.x+5,p.y-8);ctx.lineTo(p.x+10,p.y-4);ctx.stroke()
           }
         } else if (terrain === 'snowMountain') {
           const peak=seeded(current.seed,x,y,8821)
@@ -1921,6 +1938,7 @@ export default function GameView() {
             ctx.beginPath();ctx.moveTo(p.x-15,p.y+2);ctx.lineTo(p.x-3,p.y-16-peak*6);ctx.lineTo(p.x+14,p.y+2);ctx.closePath();ctx.fill()
             ctx.fillStyle='rgba(250,253,250,.82)'
             ctx.beginPath();ctx.moveTo(p.x-3,p.y-16-peak*6);ctx.lineTo(p.x+3,p.y-7);ctx.lineTo(p.x-1,p.y-9);ctx.lineTo(p.x-7,p.y-5);ctx.closePath();ctx.fill()
+            if (peak > .64) { ctx.strokeStyle='rgba(108,145,157,.34)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x-10,p.y+1);ctx.quadraticCurveTo(p.x-3,p.y-3,p.x+3,p.y-1);ctx.stroke() }
           }
         } else if (terrain === 'meadow' || terrain === 'grass') {
           const detail = seeded(current.seed, x, y, 5501)

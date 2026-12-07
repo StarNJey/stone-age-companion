@@ -605,6 +605,30 @@ assert(shallowPath.length > 0 && shallowPath.at(-1).x === shallowGoal.x && shall
 assert(shallowPath.every((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) !== 'water'), '얕은 물로 가는 경로도 깊은 물을 통과하지 않음')
 const deepRoute = world.orderMove(shallowWorld, 'aru', deepGoal)
 assert(!deepRoute.units.find((unit) => unit.id === 'aru').path.some((point) => world.terrainAt(point.x, point.y, shallowWorld.seed) === 'water'), '가운데 깊은 물은 계속 이동 경로에서 차단')
+
+// The three river fords must connect the west and east banks, not merely deepen the banks.
+const fordTestWorld = world.newGame(88222)
+const fordCenters = [world.MAP_HOME_OFFSET_Y - 47, Math.round(world.MAP_HOME_CENTER.y), world.MAP_HOME_OFFSET_Y + 65]
+for (const fordY of fordCenters) {
+  const riverX = Math.round(world.MAP_W * .577 + Math.sin(fordY * .038) * 22 + Math.sin(fordY * .017) * 13)
+  assert(world.isRiverFordTile(riverX, fordY) && world.terrainAt(riverX, fordY, fordTestWorld.seed) === 'shallowWater', `강 여울목 ${fordY}행 중앙은 얕은 물로 생성`)
+  const westStart = { x: riverX - 18, y: fordY }
+  const eastTarget = { x: riverX + 18, y: fordY }
+  const fordState = {
+    ...fordTestWorld,
+    selectedUnit: 'aru',
+    calmScene: false,
+    units: fordTestWorld.units.map((unit) => unit.id === 'aru'
+      ? { ...unit, ...westStart, path: [], targetId: null, order: 'idle', progress: 0, companionTask: undefined }
+      : unit),
+  }
+  const crossed = world.orderMove(fordState, 'aru', eastTarget)
+  const crossingPath = crossed.units.find((unit) => unit.id === 'aru')?.path ?? []
+  assert(crossingPath.length > 0 && crossingPath.at(-1)?.x === eastTarget.x && crossingPath.at(-1)?.y === eastTarget.y, `강 여울목 ${fordY}행을 통해 동쪽 땅까지 경로를 찾음`)
+  assert(crossingPath.some((point) => world.isRiverFordTile(point.x, point.y) && world.terrainAt(point.x, point.y, fordTestWorld.seed) === 'shallowWater'), `강 여울목 ${fordY}행에서 얕은 물 타일을 밟고 건넘`)
+  assert(crossingPath.every((point) => world.terrainAt(point.x, point.y, fordTestWorld.seed) !== 'water'), `강 여울목 ${fordY}행 이동 경로는 깊은 물을 밟지 않음`)
+}
+assert(viewSource.includes('isRiverFordTile(x, y)') && viewSource.includes('Pebbles visible through the clear, shallow river'), '걸어서 건널 수 있는 여울목에 얕은 물속 징검돌 시각 표시')
 assert(shallowWorld.nodes.filter((node) => node.kind === 'fish').every((node) => world.terrainAt(node.x, node.y, shallowWorld.seed) === 'shallowWater'), '채집 물고기 자원은 얕은 물가에만 배치')
 assert((shallowWorld.exploredChunks ?? []).length > 0, '새 게임은 시작 주변 탐험 구역을 저장')
 let fogWalk = world.orderMove(shallowWorld, 'aru', { x: world.MAP_HOME_OFFSET_X - 22, y: world.MAP_HOME_OFFSET_Y - 7 })

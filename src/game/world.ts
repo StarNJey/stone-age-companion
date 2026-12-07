@@ -344,7 +344,6 @@ function createNodes(seed: number): ResourceNode[] {
       const y = anchor.y + offset.y
       const key = `${x},${y}`
       if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key) || terrainAt(x, y, seed) !== 'forest') continue
-      if (Math.hypot(offset.x, offset.y) > 5.1 && random01(seed, x, y, 3201) < .35) continue
       nodes.push(node(`n${index++}`, 'tree', x, y, 7 + Math.floor(random01(seed, x, y, 3202) * 5)))
       occupied.add(key)
     }

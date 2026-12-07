@@ -33,13 +33,13 @@ assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).in
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
 assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
-assert(viewSource.includes('perchedOnTreeId') && viewSource.includes('perchedTreeIds.has(node.id)'), '다람쥐는 실제 나무에 앉고 해당 나무 수관이 다람쥐를 덮지 않음')
+assert(viewSource.includes('squirrelOffsets') && !viewSource.includes('perchedOnTreeId') && !viewSource.includes('perchedTreeIds'), '다람쥐는 나무 꼭대기 오프셋이 아니라 지면 타일에 배치')
 assert(viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * .78'), '나무 우측 잎 확장과 동일 비율의 전경 수관')
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 assert(viewSource.includes("gameWeather === 'sunny'") && viewSource.includes("gameWeather === 'cloudy'") && viewSource.includes('<Moon'), '상단 상태 아이콘은 밤·맑음·흐림·비에 맞춰 구분')
 assert(viewSource.includes('bezierCurveTo(edge + 40, -treeHeight * .43') && viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight'), '나무 우측 잎은 원래 수관과 연결된 곡선 외곽으로 이어짐')
-assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('animal.perchedOnTreeId'), '다람쥐는 나무 줄기와 연결된 가지 위치에 고정')
+assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && viewSource.includes('Every animal is anchored to a walkable ground tile'), '다람쥐와 토끼는 그림자와 함께 지면 접점에 고정')
 assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
 assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
@@ -492,7 +492,7 @@ assert(viewSource.includes('natureMarkerPosition') && viewSource.includes('time 
 assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
 assert(!viewSource.includes("rgba(3, 9, 13, .88)") && !viewSource.includes("globalCompositeOperation='destination-out'") && !viewSource.includes('vision.addColorStop('), '전체 화면을 항상 표시하고 시야 음영·원형 마스크를 사용하지 않음')
 assert(!viewSource.includes("miniCtx.fillStyle='rgba(4,10,11,.88)'") && !viewSource.includes("miniCtx.globalCompositeOperation='destination-out'") && !viewSource.includes('explored.has(`${Math.floor(resource.x/12)}') && !viewSource.includes('explored.has(`${Math.floor(building.x/12)}'), '미니맵 전체와 모든 자원·건물을 항상 표시')
-assert(viewSource.includes('나무 · 바위 · 풀을 눌러 채집') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)'), '화면에 자원 채집 조작 안내를 표시하고 클릭 시 실제 채집 명령')
+assert(viewSource.includes('자원에 다가간 뒤 채집 버튼을 눌러요') && viewSource.includes('orderGather(current, current.selectedUnit, clickedNode.id)') && viewSource.includes('startGathering(current, selectedUnit.id)'), '자원에 접근한 뒤 채집 버튼을 직접 눌러야 작업 시작')
 assert(viewSource.includes('if (facing < 0) ctx.scale(-1, 1)'), '아루·아라가 왼쪽을 볼 때 한글 말풍선은 좌우 반전하지 않음')
 assert(!viewSource.includes('setSpeed') && !viewSource.includes('startFreshGame') && !viewSource.includes('restorePreviousGame') && !viewSource.includes('className="parent-panel-hint"'), '부모 메뉴에서만 제공되던 관리·속도·초기화 기능 제거')
 assert(viewSource.includes('aria-label="어린이 놀이 메뉴"') && viewSource.includes('aria-label="놀이 메뉴"') && viewSource.includes('kidTab === \'friends\'') && viewSource.includes('kidTab === \'decorate\'') && viewSource.includes('kidTab === \'discover\''), '친구·꾸미기·관찰 기능은 부모 메뉴 없이 어린이 놀이 메뉴에 유지')
@@ -573,6 +573,20 @@ const treeHarvest = world.tickGame({
   units: axeVillage.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, targetId: treeTarget.id, order: 'gather', progress: 0, path: [] } : unit),
 }, 3)
 assert(treeHarvest.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && treeHarvest.stock.wood === treeBefore + 4, '나무를 채집하면 나무 그림이 사라지고 목재 4개를 얻음')
+const manualGatherOrder = world.orderGather(axeVillage, 'aru', treeTarget.id)
+const manualGatherReady = {
+  ...manualGatherOrder,
+  calmScene: true,
+  units: manualGatherOrder.units.map((unit) => unit.id === 'aru' ? { ...unit, x: treeTarget.x - 1, y: treeTarget.y, path: [] } : unit),
+}
+const manualGatherWaiting = world.tickGame(manualGatherReady, 3)
+assert(manualGatherWaiting.nodes.find((item) => item.id === treeTarget.id)?.amount > 0 && manualGatherWaiting.stock.wood === treeBefore, '아루가 자원에 도착해도 플레이어가 행동을 누르기 전에는 채집하지 않음')
+const manualGatherStarted = world.startGathering(manualGatherWaiting, 'aru')
+assert(manualGatherStarted.units.find((unit) => unit.id === 'aru')?.gatheringStarted === true, '채집 버튼을 누르면 도구 사용 동작을 시작')
+const manualGatherInProgress = world.tickGame(manualGatherStarted, 2)
+assert(manualGatherInProgress.nodes.find((item) => item.id === treeTarget.id)?.amount > 0 && manualGatherInProgress.stock.wood === treeBefore, '채집 동작은 진행 시간이 지나야 자원 획득')
+const manualGatherComplete = world.tickGame(manualGatherInProgress, 1)
+assert(manualGatherComplete.nodes.find((item) => item.id === treeTarget.id)?.amount === 0 && manualGatherComplete.stock.wood === treeBefore + 4, '사용자 입력 후 작업이 완료되면 나무 4개를 획득')
 const stoneTarget = axeVillage.nodes.find((item) => item.kind === 'stone' && item.amount > 0)
 const stoneBefore = axeVillage.stock.stone
 const stoneHarvest = world.tickGame({

@@ -1198,17 +1198,53 @@ export default function GameView() {
           ctx.fillStyle='rgba(86,57,37,.16)';ctx.beginPath();ctx.ellipse(p.x+(grain-.5)*13,p.y+2,4+grain*3,1.1,grain*.5,0,Math.PI*2);ctx.fill()
           ctx.fillStyle='rgba(236,203,149,.36)';ctx.beginPath();ctx.arc(p.x-5+grain*9,p.y-2,1.2,0,Math.PI*2);ctx.fill()
         } else if (terrain === 'meadow' || terrain === 'grass') {
-          const speck = seeded(current.seed, x, y, 55)
-          if (speck > .84) {
-            ctx.strokeStyle = terrain === 'meadow' ? 'rgba(222,211,139,.22)' : 'rgba(198,211,143,.14)'
-            ctx.lineWidth = .8
-            for (let blade = 0; blade < 2; blade += 1) {
-              const bx = p.x - 13 + blade * 10 + (speck - .5) * 3
-              ctx.beginPath(); ctx.moveTo(bx, p.y + 5); ctx.quadraticCurveTo(bx - 1, p.y + 1, bx + 1, p.y - 3 - blade % 2); ctx.stroke()
+          const detail = seeded(current.seed, x, y, 5501)
+          const detailX = p.x + (seeded(current.seed, x, y, 5502) - .5) * 27
+          const detailY = p.y + (seeded(current.seed, x, y, 5503) - .5) * 8
+          // Soft, irregular ground-cover patches break up the large green planes
+          // without introducing a visible tile grid.
+          if (detail > .20) {
+            ctx.fillStyle = terrain === 'meadow' ? 'rgba(227,216,157,.10)' : 'rgba(48,83,43,.075)'
+            ctx.beginPath()
+            ctx.ellipse(detailX, detailY + 2, 7 + detail * 7, 2.1 + detail * 1.2, (detail - .5) * .7, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          if (detail > .43) {
+            const bladeCount = 3 + Math.floor(detail * 3)
+            const colors = terrain === 'meadow'
+              ? ['rgba(89,125,62,.42)', 'rgba(159,177,101,.48)', 'rgba(210,196,122,.38)', 'rgba(103,145,76,.48)']
+              : ['rgba(48,91,49,.42)', 'rgba(120,157,83,.45)', 'rgba(169,185,111,.38)', 'rgba(77,126,61,.48)']
+            ctx.lineCap = 'round'
+            for (let blade = 0; blade < bladeCount; blade += 1) {
+              const bx = detailX - 7 + blade * 2.8
+              const height = 3.5 + seeded(current.seed, x + blade, y, 5504) * 6.5
+              const lean = (seeded(current.seed, x, y + blade, 5505) - .5) * 5
+              ctx.strokeStyle = colors[blade % colors.length]
+              ctx.lineWidth = blade % 3 === 0 ? 1.15 : .8
+              ctx.beginPath()
+              ctx.moveTo(bx, detailY + 4)
+              ctx.quadraticCurveTo(bx + lean * .35, detailY + 1, bx + lean, detailY - height)
+              ctx.stroke()
             }
           }
-          if (terrain === 'meadow' && speck > .91) {
-            ctx.fillStyle = 'rgba(239,220,157,.65)'; ctx.beginPath(); ctx.arc(p.x + 5, p.y - 3, 1.1, 0, Math.PI * 2); ctx.fill()
+          // Low clover-like leaves and occasional tiny flowers add a natural scale cue.
+          if (detail > .79) {
+            const leafX = detailX + 5
+            const leafY = detailY - 2
+            ctx.fillStyle = 'rgba(67,111,57,.48)'
+            ctx.beginPath(); ctx.ellipse(leafX - 2, leafY, 2.2, 1.25, -.35, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.ellipse(leafX + 1.5, leafY - 1, 2.1, 1.2, .38, 0, Math.PI * 2); ctx.fill()
+            if (terrain === 'meadow' && detail > .93) {
+              ctx.fillStyle = 'rgba(239,221,170,.86)'
+              ctx.beginPath(); ctx.arc(leafX + 1, leafY - 4, 1.25, 0, Math.PI * 2); ctx.fill()
+              ctx.fillStyle = 'rgba(190,150,84,.76)'
+              ctx.beginPath(); ctx.arc(leafX + 1, leafY - 4, .48, 0, Math.PI * 2); ctx.fill()
+            }
+          }
+          if (detail < .055) {
+            ctx.strokeStyle = 'rgba(122,106,68,.20)'
+            ctx.lineWidth = .85
+            ctx.beginPath(); ctx.moveTo(detailX - 4, detailY + 1); ctx.quadraticCurveTo(detailX, detailY - 2, detailX + 3, detailY); ctx.stroke()
           }
         } else if (terrain === 'hill' && seeded(current.seed, x, y, 64) > .90) {
           ctx.fillStyle = 'rgba(44,49,38,.18)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 1, 5, 2, -.2, 0, Math.PI * 2); ctx.fill()

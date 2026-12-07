@@ -1,4 +1,4 @@
-export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shallowWater' | 'shore' | 'hill' | 'desert'
+export type Terrain = 'grass' | 'meadow' | 'forest' | 'water' | 'shallowWater' | 'shore' | 'hill' | 'desert' | 'flowerHill' | 'rockMountain' | 'snowMountain'
 export type ResourceKind = 'tree' | 'berry' | 'deer' | 'stone' | 'fish' | 'clay' | 'copper' | 'tin' | 'iron' | 'fiber'
 export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'farm' | 'kiln' | 'bronze_workshop' | 'trade_post' | 'iron_furnace' | 'palisade' | 'watchtower' | 'training_yard' | 'dolmen'
 export type UnitId = string
@@ -200,17 +200,29 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
 }
 
 function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
+  const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
+  const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)
+  const seaEdge = (smoothNoise(seed, x, y, 811, 9) - .5) * .26
+  if (seaDistance < .78 + seaEdge) return 'water'
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
-  // Only the deepest middle of the river is impassable; the outer shelf is shallow and walkable.
+  // A broad sea basin in the south-west joins the existing winding river system.
   if (distance < 3.8) return 'water'
   if (distance < 7.2) return 'shallowWater'
   if (distance < 15.5) return 'shore'
+  const flowerDistance = Math.pow((x - MAP_W * .18) / 25, 2) + Math.pow((y - MAP_H * .17) / 22, 2)
+  const flowerEdge = (smoothNoise(seed, x, y, 812, 8) - .5) * .22
+  if (!clearing && flowerDistance < .92 + flowerEdge) return 'flowerHill'
+  const snowDistance = Math.pow((x - MAP_W * .82) / 24, 2) + Math.pow((y - MAP_H * .15) / 22, 2)
+  const snowEdge = (smoothNoise(seed, x, y, 813, 8) - .5) * .24
+  if (snowDistance < .94 + snowEdge) return 'snowMountain'
+  const rockDistance = Math.pow((x - MAP_W * .84) / 26, 2) + Math.pow((y - MAP_H * .78) / 24, 2)
+  const rockEdge = (smoothNoise(seed, x, y, 814, 9) - .5) * .24
+  if (rockDistance < .95 + rockEdge) return 'rockMountain'
   // One bounded dryland region replaces scattered dark-brown patches.
   const desertDistance = Math.pow((x - MAP_W * 0.16) / 25, 2) + Math.pow((y - MAP_H * 0.53) / 23, 2)
   const desertEdge = (smoothNoise(seed, x, y, 131, 7) - 0.5) * 0.34
   if (desertDistance < 1 + desertEdge) return 'desert'
-  const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const hillNoise = smoothNoise(seed, x, y, 29, 28)
   if (!clearing && hillNoise > 0.90) return 'hill'
   const forestNoise = smoothNoise(seed, x, y, 71, 32) + smoothNoise(seed, x - 2, y + 2, 17, 36) * 0.30
@@ -219,7 +231,7 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   return 'grass'
 }
 
-const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shallowWater', 'shore', 'desert']
+const TERRAIN_VALUES: Terrain[] = ['grass', 'meadow', 'forest', 'hill', 'water', 'shallowWater', 'shore', 'desert', 'flowerHill', 'rockMountain', 'snowMountain']
 const terrainCache = new Map<number, Uint8Array>()
 
 const EXPLORATION_CHUNK_SIZE = 12

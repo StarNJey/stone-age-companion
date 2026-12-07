@@ -3828,7 +3828,7 @@ export default function GameView() {
                 <div><small>{game.season} · {weatherLabel} · {game.day}일째</small><strong>{dailyMoment.title}</strong></div>
               </header>
               <p>{dailyMoment.description}</p>
-              <button type="button" className="kid-daily-moment-find" onClick={focusDailyMomentOnMap}>지도에서 장면 찾기 <Compass size={13}/></button>
+              <button type="button" className="kid-daily-moment-find" onClick={() => focusDailyMomentOnMap()}>지도에서 장면 찾기 <Compass size={13}/></button>
               <div className="kid-daily-moment-dialogue">
                 <span><b>아루</b>{dailyMoment.aruLine}</span>
                 <span><b>아라</b>{dailyMoment.araLine}</span>

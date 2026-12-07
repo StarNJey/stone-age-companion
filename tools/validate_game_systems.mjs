@@ -627,7 +627,7 @@ assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('
 // Original wildlife art is used at a larger size and with depth/shadows.
 assert(viewSource.includes('animal.species === \'rabbit\' ? 57 : 63') && viewSource.includes('ctx.shadowBlur = 7'), '토끼·다람쥐의 원본 일러스트 크기와 입체 음영 복원')
 assert(viewSource.includes('const deerH = 55') && viewSource.includes('deerArt'), '사슴 원본 일러스트를 큰 크기와 그림자로 렌더링')
-assert(viewSource.includes('function deerVisualMotion(node: ResourceNode, time: number)') && viewSource.includes('const x = node.x + xWave * 2.35') && viewSource.includes('const y = node.y + yWave * 1.05'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
+assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number)") && viewSource.includes('const x = node.x + xWave * 2.35') && viewSource.includes('const y = node.y + yWave * 1.05'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
 assert(viewSource.includes('if (deerMotion?.direction === -1) ctx.scale(-1, 1)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴의 이동 방향에 따라 좌우를 전환하고 걸음·몸 흔들림을 동기화')
 assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.includes('const h = 27 + (i % 2) * 4'), '새와 나비는 작은 단일 평면 아이콘이 아니라 무리와 큰 원본 그림으로 표시')
 

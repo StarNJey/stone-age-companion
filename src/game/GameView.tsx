@@ -1149,6 +1149,197 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
 }
 
 
+
+/** Draws one tiny, animated nature vignette for the current day's moment. */
+function drawDailyMomentScene(
+  ctx: CanvasRenderingContext2D,
+  sceneId: string,
+  point: Point,
+  time: number,
+  season: GameState['season'],
+) {
+  const p = iso(point.x, point.y)
+  const pulse = .72 + (Math.sin(time / 720) + 1) * .14
+  const drift = Math.sin(time / 1150 + point.x) * 1.4
+  const waterScenes = ['dragonfly-water','kingfisher-shadow','bird-bath','lotus-bloom','fish-under-ice']
+  const birdScenes = ['swallow-nest','kingfisher-shadow','migrating-birds','winter-bird','owl-call']
+  const flowerScenes = ['dew-dandelion','butterfly-rest','seed-travel','new-leaves','lotus-bloom']
+  const trackScenes = ['deer-tracks','fox-tracks']
+  const leafScenes = ['leaf-carpet','acorn-crunch','squirrel-acorn','berry-scent']
+  const glowScenes = ['firefly-lights','frost-flowers','hearth-stars','quiet-snow','summer-rain']
+  ctx.save()
+  ctx.translate(p.x, p.y)
+  ctx.scale(worldPerspective(point.y), worldPerspective(point.y))
+  ctx.fillStyle = 'rgba(28,39,29,.20)'
+  ctx.beginPath(); ctx.ellipse(0, 4, 18, 4.5, 0, 0, Math.PI * 2); ctx.fill()
+
+  if (waterScenes.includes(sceneId)) {
+    ctx.fillStyle = 'rgba(116,177,177,.25)'
+    ctx.beginPath(); ctx.ellipse(0, 2, 18, 5, -.08, 0, Math.PI * 2); ctx.fill()
+    for (let ring = 0; ring < 3; ring += 1) {
+      const r = 5 + ((time / 520 + ring * 5) % 12)
+      ctx.globalAlpha = Math.max(.12, .46 - r / 38)
+      ctx.strokeStyle = 'rgba(216,244,227,.82)'; ctx.lineWidth = .8
+      ctx.beginPath(); ctx.ellipse(0, 2, r, r * .27, 0, 0, Math.PI * 2); ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+    if (sceneId === 'lotus-bloom') {
+      ctx.fillStyle = '#6f9e69'
+      ctx.beginPath(); ctx.ellipse(-8, 1, 7, 2.5, -.24, 0, Math.PI * 2); ctx.ellipse(8, 2, 6, 2.2, .25, 0, Math.PI * 2); ctx.fill()
+      for (let petal = 0; petal < 9; petal += 1) {
+        const a = petal / 9 * Math.PI * 2
+        ctx.fillStyle = petal % 2 ? '#efb6c5' : '#f7d8dc'
+        ctx.beginPath(); ctx.ellipse(Math.cos(a) * 3, -13 + Math.sin(a) * 2.8, 2, 4.3, a, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.fillStyle = '#e9c478'; ctx.beginPath(); ctx.arc(0, -13, 2.2, 0, Math.PI * 2); ctx.fill()
+    } else if (sceneId === 'fish-under-ice') {
+      ctx.fillStyle = 'rgba(217,236,225,.8)'
+      ctx.beginPath(); ctx.ellipse(drift, 0, 5.5, 2.2, 0, 0, Math.PI * 2)
+      ctx.moveTo(drift - 4, 0); ctx.lineTo(drift - 8, -2.7); ctx.lineTo(drift - 8, 2.7); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = 'rgba(78,104,110,.65)'; ctx.beginPath(); ctx.arc(drift + 3, -.4, .55, 0, Math.PI * 2); ctx.fill()
+    } else if (sceneId === 'dragonfly-water') {
+      ctx.strokeStyle = '#547d72'; ctx.lineWidth = 1.3
+      ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(3, -13); ctx.stroke()
+      ctx.fillStyle = 'rgba(205,231,220,.9)'
+      ctx.beginPath(); ctx.ellipse(-3, -12, 4.4, 1.5, -.5, 0, Math.PI * 2); ctx.ellipse(4, -12, 4.4, 1.5, .5, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#6d8b76'; ctx.beginPath(); ctx.moveTo(1, -12); ctx.lineTo(7, -17); ctx.stroke()
+    } else if (sceneId === 'kingfisher-shadow' || sceneId === 'bird-bath') {
+      ctx.fillStyle = '#64877c'; ctx.beginPath(); ctx.ellipse(0, -9 + drift * .15, 5, 3.4, -.12, 0, Math.PI * 2); ctx.arc(4, -12 + drift * .15, 2.2, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#d6b078'; ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(10, -11); ctx.lineTo(6, -10); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = 'rgba(237,248,226,.8)'; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(-5, -5); ctx.quadraticCurveTo(0, -2, 5, -5); ctx.stroke()
+    }
+  } else if (trackScenes.includes(sceneId)) {
+    ctx.rotate(-.18)
+    for (let i = 0; i < 4; i += 1) {
+      const x = (i - 1.5) * 8
+      const y = (i % 2) * 4
+      ctx.fillStyle = sceneId === 'fox-tracks' ? 'rgba(229,235,225,.72)' : 'rgba(92,91,64,.48)'
+      ctx.beginPath(); ctx.ellipse(x, y, 2.1, 3.2, -.2, 0, Math.PI * 2); ctx.fill()
+      for (let toe = -1; toe <= 1; toe += 1) {
+        ctx.beginPath(); ctx.arc(x + toe * 1.5, y - 2.7, .8, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+  } else if (birdScenes.includes(sceneId)) {
+    ctx.strokeStyle = '#74583d'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(-15, 1); ctx.quadraticCurveTo(0, -2, 14, 1); ctx.stroke()
+    if (sceneId === 'swallow-nest') {
+      ctx.strokeStyle = '#a77c55'; ctx.lineWidth = 1.4
+      for (let i = 0; i < 7; i += 1) {
+        const x = -8 + i * 2.5
+        ctx.beginPath(); ctx.moveTo(x, -1 + Math.sin(i) * .8); ctx.quadraticCurveTo(x + 1, -7, x + 2, -2); ctx.stroke()
+      }
+    }
+    const birdCount = sceneId === 'migrating-birds' ? 3 : 1
+    for (let i = 0; i < birdCount; i += 1) {
+      const bx = (i - (birdCount - 1) / 2) * 10 + drift
+      const by = sceneId === 'owl-call' ? -12 : -9 - Math.sin(time / 230 + i) * 1.4
+      ctx.fillStyle = sceneId === 'owl-call' ? '#9a8064' : '#667d72'
+      ctx.beginPath(); ctx.ellipse(bx, by, 4.6, 3.2, -.15, 0, Math.PI * 2); ctx.arc(bx + 3.5, by - 2.2, 2.2, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#e5c17e'; ctx.beginPath(); ctx.moveTo(bx + 5, by - 2); ctx.lineTo(bx + 8, by - 1); ctx.lineTo(bx + 5, by); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#2d342d'; ctx.beginPath(); ctx.arc(bx + 4, by - 2.6, .55, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#536c5e'; ctx.lineWidth = 1.1
+      ctx.beginPath(); ctx.moveTo(bx - 2, by - 1); ctx.quadraticCurveTo(bx - 5, by - 7, bx - 8, by - 5); ctx.stroke()
+    }
+    if (sceneId === 'owl-call') {
+      ctx.fillStyle = '#efe0bd'; ctx.beginPath(); ctx.arc(-1, -13, 1.15, 0, Math.PI * 2); ctx.arc(5, -13, 1.15, 0, Math.PI * 2); ctx.fill()
+    }
+  } else if (flowerScenes.includes(sceneId)) {
+    if (sceneId === 'new-leaves') {
+      ctx.strokeStyle = '#75563b'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-10, 3); ctx.quadraticCurveTo(1, -7, 10, -17); ctx.stroke()
+      ctx.fillStyle = '#7fa56c'
+      for (const [x, y, angle] of [[-3,-5,-.55],[5,-11,.45],[1,-8,-.1],[10,-16,.5]] as number[][]) {
+        ctx.beginPath(); ctx.ellipse(x, y, 5, 2.4, angle, 0, Math.PI * 2); ctx.fill()
+      }
+    } else if (sceneId === 'butterfly-rest') {
+      const wing = 2.4 + Math.abs(Math.sin(time / 145)) * 2.5
+      ctx.fillStyle = '#d7a9bb'
+      ctx.beginPath(); ctx.ellipse(-3, -15, wing, 4, -.45, 0, Math.PI * 2); ctx.ellipse(3, -15, wing, 4, .45, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#594f40'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(0,-18); ctx.stroke()
+    } else {
+      ctx.strokeStyle = '#66864d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 3); ctx.quadraticCurveTo(-2, -8, drift, -17); ctx.stroke()
+      ctx.fillStyle = '#7c9c59'; ctx.beginPath(); ctx.ellipse(-4,-6,4.2,2,-.5,0,Math.PI*2); ctx.ellipse(4,-10,4.2,2,.5,0,Math.PI*2); ctx.fill()
+      for (let i=0;i<7;i+=1) {
+        const a=i/7*Math.PI*2
+        ctx.fillStyle = sceneId === 'seed-travel' ? '#f1eee0' : '#e9c9a6'
+        ctx.beginPath(); ctx.ellipse(Math.cos(a)*3,-18+Math.sin(a)*3,2.3,3.3,a,0,Math.PI*2); ctx.fill()
+      }
+      ctx.fillStyle='#e6be75';ctx.beginPath();ctx.arc(0,-18,2,0,Math.PI*2);ctx.fill()
+      if(sceneId==='seed-travel'){
+        ctx.fillStyle='rgba(244,237,208,.9)'
+        for(let i=0;i<4;i++){const x=10+((time/42+i*9)%24);const y=-16-(i%2)*4+Math.sin(time/330+i)*2;ctx.beginPath();ctx.ellipse(x,y,2.5,1.2,.7,0,Math.PI*2);ctx.fill()}
+      }
+    }
+  } else if (leafScenes.includes(sceneId)) {
+    if (sceneId === 'berry-scent') {
+      ctx.fillStyle = '#61864e'
+      ctx.beginPath(); ctx.ellipse(-2,-3,12,7,-.1,0,Math.PI*2); ctx.fill()
+      for (let i=0;i<6;i++){ctx.fillStyle=i%2?'#a64d62':'#6f577c';ctx.beginPath();ctx.arc(-8+(i%3)*7,-5+Math.floor(i/3)*4,2,0,Math.PI*2);ctx.fill()}
+    } else {
+      for (let i=0;i<5;i++) {
+        const x=-12+i*6+Math.sin(time/900+i)*1.5
+        const y=-2-Math.abs(Math.sin(time/720+i))*7
+        ctx.save();ctx.translate(x,y);ctx.rotate(time/1300+i)
+        ctx.fillStyle=i%2?'#bc9567':'#d0a56f'
+        ctx.beginPath();ctx.ellipse(0,0,4.5,2.5,.2,0,Math.PI*2);ctx.fill();ctx.restore()
+      }
+      if(sceneId==='squirrel-acorn'||sceneId==='acorn-crunch'){
+        ctx.fillStyle='#8c603f';ctx.beginPath();ctx.ellipse(0,-4,3,4,.1,0,Math.PI*2);ctx.fill()
+        ctx.fillStyle='#b38b59';ctx.beginPath();ctx.arc(0,-7,3,Math.PI,Math.PI*2);ctx.fill()
+      }
+    }
+  } else if (sceneId === 'mushroom-ring') {
+    for(let i=0;i<5;i++){
+      const a=i/5*Math.PI*2, x=Math.cos(a)*11, y=Math.sin(a)*3
+      ctx.fillStyle='#ead7ba';ctx.fillRect(x-1.2,y-6,2.4,7)
+      ctx.fillStyle=i%2?'#bd7862':'#d18b70'
+      ctx.beginPath();ctx.ellipse(x,y-6,4,2.4,0,Math.PI,Math.PI*2);ctx.fill()
+      ctx.fillStyle='rgba(250,239,214,.8)';ctx.beginPath();ctx.arc(x-1,y-7, .7,0,Math.PI*2);ctx.fill()
+    }
+  } else if (sceneId === 'silver-web') {
+    ctx.strokeStyle='rgba(233,237,224,.72)';ctx.lineWidth=.8
+    for(let ray=0;ray<8;ray++){const a=ray/8*Math.PI*2;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(Math.cos(a)*15,-12+Math.sin(a)*12);ctx.stroke()}
+    for(let ring=1;ring<4;ring++){ctx.beginPath();ctx.ellipse(0,-12,ring*3.7,ring*2.8,.1,0,Math.PI*2);ctx.stroke()}
+    ctx.fillStyle='rgba(250,242,213,.9)';ctx.beginPath();ctx.arc(4,-14,1.4,0,Math.PI*2);ctx.fill()
+  } else if (sceneId === 'cicada-song') {
+    ctx.strokeStyle='#72563b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,4);ctx.quadraticCurveTo(0,-8,4,-18);ctx.stroke()
+    ctx.fillStyle='#78935d';ctx.beginPath();ctx.ellipse(2,-13,3.8,2.4,-.4,0,Math.PI*2);ctx.fill()
+    ctx.strokeStyle='rgba(233,223,185,.8)';ctx.lineWidth=1
+    for(let i=0;i<3;i++){const r=8+i*5;ctx.beginPath();ctx.arc(3,-13,r,-.7,.7);ctx.stroke()}
+  } else if (glowScenes.includes(sceneId)) {
+    for(let i=0;i<5;i++){
+      const a=i/5*Math.PI*2+time/1800
+      const radius=8+(i%2)*5
+      const x=Math.cos(a)*radius, y=-8+Math.sin(a)*radius*.42
+      ctx.save();ctx.globalAlpha=pulse;ctx.shadowColor=sceneId==='frost-flowers'?'#e7f1f1':'#f5e7a2';ctx.shadowBlur=sceneId==='hearth-stars'?5:9
+      ctx.fillStyle=sceneId==='frost-flowers'?'rgba(233,245,248,.95)':'rgba(247,226,151,.95)'
+      ctx.beginPath();ctx.arc(x,y,sceneId==='quiet-snow'?1.3:1.6,0,Math.PI*2);ctx.fill();ctx.restore()
+    }
+    if(sceneId==='summer-rain'||sceneId==='quiet-snow'){
+      for(let i=0;i<6;i++){
+        const x=-15+i*6+Math.sin(time/900+i)*2
+        const y=-23+((time/45+i*7)%24)
+        ctx.strokeStyle=sceneId==='quiet-snow'?'rgba(245,249,245,.85)':'rgba(192,220,228,.72)'
+        ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-1,y+3);ctx.stroke()
+      }
+    }
+  } else {
+    // The remaining scenes get a subtle, seed-like sparkle so every day is visible.
+    ctx.globalAlpha=pulse;ctx.fillStyle='rgba(246,224,159,.9)'
+    for(let i=0;i<4;i++){const a=i/4*Math.PI*2;ctx.beginPath();ctx.arc(Math.cos(a)*8,-10+Math.sin(a)*5,1.4,0,Math.PI*2);ctx.fill()}
+  }
+
+  // A quiet warm glint makes the day's scene findable without a large quest marker.
+  ctx.globalAlpha = .8
+  ctx.fillStyle = 'rgba(242,218,155,.9)'
+  ctx.font = 'bold 11px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.shadowColor = 'rgba(246,224,165,.62)'
+  ctx.shadowBlur = 5
+  ctx.fillText('✦', 0, -31 + Math.sin(time / 520) * 1.5)
+  ctx.restore()
+}
+
 function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season']) {
   const p = iso(marker.x, marker.y)
   const species = marker.species
@@ -1722,6 +1913,24 @@ export default function GameView() {
   const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
   const dailyMoment = getDailyMoment(game)
   const dailyMomentRecorded = hasExperiencedDailyMoment(game)
+  const dailyMomentPoint = useMemo(() => {
+    if (dailyMoment.id === 'hearth-stars') {
+      const hearth = game.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100)
+      return hearth ? { x: hearth.x, y: hearth.y - 1 } : { x: MAP_HOME_OFFSET_X + 7, y: MAP_HOME_OFFSET_Y + 10 }
+    }
+    const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
+    const riverX = Math.round(MAP_W * .577 + Math.sin(home.y * .038) * 22 + Math.sin(home.y * .017) * 13)
+    const isWaterMoment = ['dragonfly-water','kingfisher-shadow','bird-bath','lotus-bloom','fish-under-ice'].includes(dailyMoment.id)
+    const isForestMoment = ['swallow-nest','cicada-song','leaf-shade','squirrel-acorn','mushroom-ring','silver-web','acorn-crunch','owl-call','winter-bird','quiet-snow','fox-tracks'].includes(dailyMoment.id)
+    const preferred = isWaterMoment
+      ? { x: riverX + 5, y: home.y + 8 }
+      : isForestMoment ? { x: home.x - 29, y: home.y - 24 } : { x: home.x + 27, y: home.y + 1 }
+    const allowed = isWaterMoment ? ['shallowWater','shore'] as ReturnType<typeof terrainAt>[]
+      : isForestMoment ? ['forest','snowMountain'] as ReturnType<typeof terrainAt>[]
+        : ['meadow','grass','flowerHill'] as ReturnType<typeof terrainAt>[]
+    const salt = dailyMoment.id.split('').reduce((value, char) => value + char.charCodeAt(0), 12000)
+    return findNatureAnchor(game.seed, preferred, allowed, 42, salt) ?? preferred
+  }, [game.seed, game.day, dailyMoment.id, game.buildings])
   const isNight = dayPhase === '밤'
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
@@ -2200,6 +2409,15 @@ export default function GameView() {
         depth: prop.y,
         order: 1,
         draw: () => drawScenicProp(ctx, prop, current.seed, animationTimeRef.current, current.season, worldArtRef.current),
+      })
+    }
+
+    // Today's small seasonal scene is a real, animated vignette on the map.
+    if (dailyMomentPoint.x >= renderMinX - 3 && dailyMomentPoint.x <= renderMaxX + 3 && dailyMomentPoint.y >= renderMinY - 3 && dailyMomentPoint.y <= renderMaxY + 3) {
+      depthItems.push({
+        depth: dailyMomentPoint.y,
+        order: 1.55,
+        draw: () => drawDailyMomentScene(ctx, dailyMoment.id, dailyMomentPoint, animationTimeRef.current, current.season),
       })
     }
 
@@ -3007,6 +3225,25 @@ export default function GameView() {
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
   }
 
+
+  function focusDailyMomentOnMap() {
+    const width = layoutRef.current.width
+    const height = layoutRef.current.height
+    const scale = layoutRef.current.scale
+    const current = stateRef.current
+    const focus = current.units.find((unit) => unit.id === current.selectedUnit) ?? current.units.find((unit) => unit.id === 'aru') ?? current.units[0]
+    if (!focus || !width || !height || !scale) return
+    const visualFocus = visualUnitsRef.current[focus.id] ?? focus
+    const focusIso = iso(visualFocus.x, visualFocus.y)
+    const targetIso = iso(dailyMomentPoint.x, dailyMomentPoint.y)
+    cameraPanRef.current.x = (focusIso.x - targetIso.x) * scale
+    cameraPanRef.current.y = (focusIso.y - targetIso.y) * scale
+    setMapOverview(false)
+    setKidPanelOpen(false)
+    setCameraPanVersion((version) => version + 1)
+    setToast('오늘의 작은 장면을 지도에서 찾아보세요.')
+  }
+
   function handleMinimapClick(event: ReactMouseEvent<HTMLCanvasElement>) {
     event.preventDefault()
     event.stopPropagation()
@@ -3568,6 +3805,7 @@ export default function GameView() {
                 <div><small>{game.season} · {weatherLabel} · {game.day}일째</small><strong>{dailyMoment.title}</strong></div>
               </header>
               <p>{dailyMoment.description}</p>
+              <button type="button" className="kid-daily-moment-find" onClick={focusDailyMomentOnMap}>지도에서 장면 찾기 <Compass size={13}/></button>
               <div className="kid-daily-moment-dialogue">
                 <span><b>아루</b>{dailyMoment.aruLine}</span>
                 <span><b>아라</b>{dailyMoment.araLine}</span>

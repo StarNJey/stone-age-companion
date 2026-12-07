@@ -2485,7 +2485,7 @@ export function getCompanionGameContext(character: 'male' | 'female'): string {
       : ''
     const latestFestival = Array.isArray(state.festivals) ? state.festivals[state.festivals.length - 1] : undefined
     const currentUnit = Array.isArray(state.units) ? state.units.find((unit) => unit.id === id) : undefined
-    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기' }
+    const taskLabels: Record<CompanionTask, string> = { garden_care: '정원 돌보기', nature_walk: '숲길 산책', festival_prep: '축제 준비', hearth_chat: '모닥불에서 서로 이야기 나누기', daily_moment: '오늘의 자연 장면 함께 보기' }
     const lines = [`현재 마을: 제${state.day}일 ${state.season ?? ''}, ${state.era ?? ''}. 정원 ${gardens}곳.`]
     if (currentUnit?.companionTask) lines.push(`${name}의 현재 활동: ${taskLabels[currentUnit.companionTask]}.`)
     if (discoveries) lines.push(`최근 자연 도감 발견: ${discoveries}`)

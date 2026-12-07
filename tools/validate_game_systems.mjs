@@ -57,7 +57,10 @@ assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('c
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
 assert(viewSource.includes('Soft, irregular ground-cover patches') && viewSource.includes('bladeCount = 4 +') && viewSource.includes('if (detail > .27)') && viewSource.includes('leafX'), '초지에 불규칙한 풀 무리·낮은 잎·드문 꽃 디테일 추가')
 assert(source.includes('A* visits tiles near the shortest route') && source.includes('const cameFrom = new Int32Array(tileCount)') && source.includes('const gScore = new Int32Array(tileCount)'), '대형 맵 길찾기는 A*와 typed array를 사용')
-assert(viewSource.includes('const scenicTreeKeys = new Set') && viewSource.includes('scenicTreeKeys.has(key)'), '전체 맵 장식물 배치는 집합 조회로 최적화')
+assert(viewSource.includes('function createScenicPropPoints') && viewSource.includes('const scenicPropMarkers') && viewSource.includes("addCluster('fern'") && viewSource.includes("addCluster('mushrooms'"), '수풀·양치식물·버섯은 숲 중심을 기준으로 설계된 군락에 배치')
+assert(viewSource.includes('Broken staggered rows make each grove read as a planted stand') && viewSource.includes('const offsets: Point[] = [') && !viewSource.includes('seeded(seed, x, y, 9880) < .11'), '배경 나무는 어긋난 줄의 숲 군락으로 정렬되고 독립 확률 배치를 사용하지 않음')
+assert(viewSource.includes("addCluster('snow-pine'") && viewSource.includes("addCluster('crystal'") && viewSource.includes("addCluster('sea-grass'") && viewSource.includes("addCluster('shell'"), '설산 침엽수·바위산 수정 결정·해초·조개가 각 지역에만 배치')
+assert(!viewSource.includes('const roll = seeded(current.seed, x, y, 3301)') && !viewSource.includes('if (roll < .11)'), '수풀 장식의 타일별 무작위 살포 로직 제거')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
 assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
 assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && !viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐를 공중으로 띄우는 임시 가지 오프셋을 제거')
@@ -511,8 +514,8 @@ assert(viewSource.includes('[game.seed, game.nodes, game.buildings.length]'), '�
 assert(viewSource.includes('const timer = window.setTimeout(() => { saveGame(game) }, 700)') && viewSource.includes('return () => window.clearTimeout(timer)'), '대형 저장 데이터는 상태 변경 후 700ms 지연 저장하고 이전 타이머를 취소')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65 ? 85 : visibleTileCount > 6500 ? 48 : 32'), '가까이서 놀 때 부드러운 프레임 간격을 유지하고 전체 지도에서만 완화')
 
-const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus']
-assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물 21종이 자연 도감에 등록')
+const newNatureSpecies = ['sparrow', 'magpie', 'duck', 'kingfisher', 'grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'scorpion', 'desertFox', 'oasis', 'frog', 'lotus', 'whale']
+assert(newNatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새·곤충·꽃·식충식물·사막·얕은 물 생물과 고래 22종이 자연 도감에 등록')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('for (const marker of natureMarkers)'), '새 자연 관찰 대상이 실제 지도 위에 생성')
 assert(viewSource.includes('function natureGreeting') && viewSource.includes('const fallback = { aru: `처음 보는') && viewSource.includes('lines[species] ?? fallback'), '확장된 모든 생물은 종별 인사말 또는 이름을 넣은 자연스러운 기본 대사로 소개')
 assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
@@ -540,12 +543,13 @@ for (const species of newNatureSpecies) {
 }
 assert(newNatureSpecies.every((species) => natureCatalogTest.natureDiscoveries.some((entry) => entry.species === species)), '추가한 새·곤충·식물 15종 모두 자연 도감에 기록 가능')
 
-const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
-assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 40종이 모두 자연 도감에 등록')
-const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander']
+const expandedCreatureSpecies = ['trout','carp','catfish','eel','minnow','loach','salmon','heron','egret','crane','owl','woodpecker','pheasant','swallow','dragonfly','prayingMantis','cicada','tigerBeetle','cricket','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander','whale']
+assert(expandedCreatureSpecies.every((species) => world.NATURE_GUIDE.some((entry) => entry.species === species)), '새 물고기·새·곤충·나비·희귀 생물 41종이 모두 자연 도감에 등록')
+const uniqueRareSpecies = ['whiteStag','riverOtter','goldenCarp','blackSwan','moonMoth','jewelBeetle','giantDragonfly','crimsonPheasant','silverFox','goldenTurtle','mountainCat','snowyOwl','pearlButterfly','rainbowTrout','giantSalamander','whale']
 assert(uniqueRareSpecies.every((species) => new RegExp(`addPatch\\('${species}'[^\\n]*, 1, [^\\n]*, true\\)`).test(viewSource)), '15종의 희귀 생물은 각 맵에서 정확히 한 번만 배치하는 전용 스폰')
 assert(viewSource.includes('if (marker.rare)') && viewSource.includes('아주 희귀한 친구를 만났어요') && viewSource.includes('pendingObservation.rare'), '희귀 생물은 빛나는 흔적으로 구분하고 접근 후 발견 장면에도 희귀 등급을 표시')
-assert(viewSource.includes('const fishSpecies') && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+assert(viewSource.includes('const fishSpecies') && viewSource.includes("'whale'") && viewSource.includes('const butterflySpecies') && viewSource.includes('const birdSpecies') && viewSource.includes('const insectSpecies'), '새로운 생물 종류는 실제 렌더링 그룹으로 분기')
+assert(viewSource.includes("const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1") && viewSource.includes('breaching whale') && viewSource.includes('deepSea'), '고래는 앞바다에서 크게 보이며 수면 위로 솟구치는 별도 애니메이션을 사용')
 
 console.log('확장 자연·발견 팝업·성능 검사 통과: 새/곤충/식물 15종, A* 경로, 지역 건설 탐색, 지형·렌더링 캐시')
 

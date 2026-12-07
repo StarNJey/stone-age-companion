@@ -1551,3 +1551,92 @@
   .gather-action-card p { margin:5px 0 6px; font-size:9px; }
   .gather-action-card button { min-height:34px; font-size:10px; }
 }
+
+
+
+/* Four-way movement pad: the stick snaps to one axis and shows only cardinal directions. */
+.mobile-joystick::before,
+.mobile-joystick::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  left:50%;
+  top:50%;
+  background:rgba(244,235,207,.20);
+  pointer-events:none;
+}
+.mobile-joystick::before { width:1px; height:calc(100% - 26px); transform:translate(-50%,-50%); }
+.mobile-joystick::after { width:calc(100% - 26px); height:1px; transform:translate(-50%,-50%); }
+.joystick-direction {
+  position:absolute;
+  z-index:1;
+  color:rgba(255,246,222,.76);
+  font-size:8px;
+  line-height:1;
+  text-shadow:0 1px 3px rgba(13,22,15,.65);
+  pointer-events:none;
+}
+.joystick-direction.up { left:50%; top:5px; transform:translateX(-50%); }
+.joystick-direction.right { right:5px; top:50%; transform:translateY(-50%); }
+.joystick-direction.down { left:50%; bottom:5px; transform:translateX(-50%); }
+.joystick-direction.left { left:5px; top:50%; transform:translateY(-50%); }
+.joystick-thumb { z-index:2; }
+
+/* The gathering prompt follows its selected resource in world space. */
+.gather-action-card {
+  position:absolute;
+  z-index:15;
+  top:6px;
+  left:6px;
+  right:auto;
+  bottom:auto;
+  width:min(168px, 46vw);
+  padding:7px 8px;
+  border:1px solid rgba(244,225,184,.48);
+  border-radius:11px;
+  color:#f7efd9;
+  background:rgba(30,45,33,.96);
+  box-shadow:0 6px 20px rgba(10,18,12,.36);
+  backdrop-filter:blur(10px);
+  pointer-events:auto;
+}
+.gather-action-heading { display:flex; align-items:center; justify-content:space-between; gap:5px; margin-bottom:5px; }
+.gather-action-heading strong { color:#ffe3b0; font-size:10px; }
+.gather-action-heading span { color:rgba(245,235,211,.68); font-size:8px; white-space:nowrap; }
+.gather-action-card button {
+  display:block;
+  width:100%;
+  min-height:32px;
+  padding:4px 6px;
+  border:1px solid rgba(242,206,147,.6);
+  border-radius:8px;
+  color:#382a1b;
+  background:linear-gradient(180deg,#f0d59a,#d5ad6d);
+  font-size:10px;
+  font-weight:850;
+  cursor:pointer;
+}
+.gather-action-card button:disabled { opacity:.72; color:#ece4cf; background:rgba(117,126,92,.88); cursor:default; }
+.gather-action-card button:active:not(:disabled) { transform:translateY(1px); }
+.gather-action-meter { height:5px; margin-top:6px; overflow:hidden; border-radius:8px; background:rgba(255,255,255,.14); }
+.gather-action-meter span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#c4d28c,#e9c487); transition:width .25s ease; }
+
+/* Keep the first-tool tutorial visible but small enough not to dominate the clearing. */
+@media (max-width:760px) {
+  .stone-axe-panel {
+    width:min(178px, calc(100% - 16px));
+    padding:7px 8px;
+    border-radius:10px;
+  }
+  .stone-axe-panel > strong { font-size:9px; }
+  .stone-axe-recipe { gap:3px; margin:4px 0; }
+  .stone-axe-recipe span { padding:3px 4px; font-size:7px; }
+  .stone-axe-panel button { min-height:26px; font-size:9px; }
+  .gather-action-card { width:min(146px, 42vw); padding:6px 7px; border-radius:10px; }
+  .gather-action-heading { gap:3px; margin-bottom:4px; }
+  .gather-action-heading strong { font-size:9px; }
+  .gather-action-heading span { font-size:7px; }
+  .gather-action-card button { min-height:30px; font-size:9px; }
+  .mobile-joystick { width:82px; height:82px; }
+  .joystick-thumb { left:22px; top:22px; width:38px; height:38px; }
+}

@@ -1469,8 +1469,6 @@ export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameS
 /** Advances Aru and Ara independently of the slower world-economy clock. */
 export function advanceCompanionMovement(state: GameState): GameState {
   if (!state.calmScene) return state
-  const selectedBeforeStep = state.units.find((unit) => unit.id === state.selectedUnit)
-  const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
   let moved = false
   const units = state.units.map((unit) => {
     if ((unit.id !== 'aru' && unit.id !== 'ara') || !unit.path.length) return unit
@@ -2300,8 +2298,6 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = updatePeninsulaNetwork(next)
     next = advanceJointProjects(next)
     next = processMilitaryEvents(next)
-    const selectedBeforeStep = next.units.find((unit) => unit.id === next.selectedUnit)
-    const selectedPreviousPoint = selectedBeforeStep ? { x: selectedBeforeStep.x, y: selectedBeforeStep.y } : null
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
       if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }

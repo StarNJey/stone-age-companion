@@ -73,6 +73,8 @@ export type Unit = Point & {
   homeBuildingId?: string
   companionTask?: CompanionTask | null
   companionTaskTarget?: Point
+  /** In-game tick when a completed daily nature visit should finish its quiet pause. */
+  companionTaskUntilTick?: number
   ambientText?: string
   ambientUntilTick?: number
 }
@@ -593,7 +595,7 @@ export function loadGame(): GameState {
       : []
     const calmScene = parsed.calmScene ?? true
     const loadedUnits = calmScene
-      ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }))
+      ? units.map((unit) => ({ ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined, ambientText: undefined, ambientUntilTick: undefined }))
       : units
     return assignHouseholdHomes({ ...parsed, version: 16, mapVersion: 2, stoneAxeDurability: hasStoneAxeState ? Math.max(0, Math.min(STONE_AXE_MAX_DURABILITY, parsed.stoneAxeDurability ?? 0)) : 0, stoneAxeCraftCount: Math.max(0, parsed.stoneAxeCraftCount ?? 0), toolTutorialCompleted: Boolean(parsed.toolTutorialCompleted), calmScene, autoWork: calmScene ? false : Boolean(parsed.autoWork), seasonStartDay: Number.isFinite(parsed.seasonStartDay) ? parsed.seasonStartDay : parsed.day, companionAutonomy: calmScene ? false : (parsed.companionAutonomy ?? true), gardens, natureDiscoveries: Array.isArray(parsed.natureDiscoveries) ? parsed.natureDiscoveries : [], visitedBuildings: Array.isArray(parsed.visitedBuildings) ? parsed.visitedBuildings : [], exploredChunks: Array.isArray(parsed.exploredChunks) ? parsed.exploredChunks : revealExploration([], units.find((unit) => unit.id === parsed.selectedUnit) ?? units.find((unit) => unit.id === 'aru') ?? units[0] ?? MAP_HOME_CENTER, 1), festivals: Array.isArray(parsed.festivals) ? parsed.festivals : [], companionActivities: Array.isArray(parsed.companionActivities) ? parsed.companionActivities.slice(-30) : [], creativeMode: Boolean(parsed.creativeMode), units: loadedUnits, relationships, households, neighbors, caravans, jointProjects, territories, artifacts, regionalNetwork, military, culture: { ...culture, lastPicnicDay: culture.lastPicnicDay ?? -99, lastNatureWalkDay: culture.lastNatureWalkDay ?? -99, lastFestivalDay: culture.lastFestivalDay ?? -99, festivalCount: culture.festivalCount ?? 0, festivalUntilTick: culture.festivalUntilTick ?? -1, festivalPrep: culture.festivalPrep ?? 0 }, peninsula, nodes, buildings, stock, selectedUnit: units.some((unit) => unit.id === parsed.selectedUnit) ? parsed.selectedUnit : units[0]?.id ?? 'player' })
   } catch { return newGame() }
@@ -967,7 +969,7 @@ export function recordDailyMoment(state: GameState): GameState {
       ...unit,
       mood: Math.min(100, (unit.mood ?? 70) + 2),
       ambientText: unit.id === 'aru' ? moment.aruLine : moment.araLine,
-      ambientUntilTick: state.tick + 24,
+      ambientUntilTick: state.tick + 12,
     }
   })
   const detail = `${moment.description} 아루: “${moment.aruLine}” 아라: “${moment.araLine}”`
@@ -1642,6 +1644,7 @@ export function startDailyMomentVisit(state: GameState, point: Point): GameState
       gatheringStarted: false,
       companionTask: 'daily_moment' as const,
       companionTaskTarget: route.target,
+      companionTaskUntilTick: undefined,
       ambientText: undefined,
       ambientUntilTick: undefined,
     }
@@ -1672,12 +1675,12 @@ export function advanceCompanionMovement(state: GameState): GameState {
     }
   })
   const explorer = units.find((unit) => unit.id === state.selectedUnit) ?? units.find((unit) => unit.id === 'aru')
-  let next: GameState = {
+  let next: GameState = moved ? {
     ...state,
     units,
-    exploredChunks: moved && explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks,
-  }
-  const visitors = units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+    exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks,
+  } : state
+  const visitors = next.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
   const bothArrived = visitors.length === 2 && visitors.every((unit) =>
     unit.companionTask === 'daily_moment' &&
     unit.path.length === 0 &&
@@ -1685,16 +1688,32 @@ export function advanceCompanionMovement(state: GameState): GameState {
     unit.x === unit.companionTaskTarget?.x &&
     unit.y === unit.companionTaskTarget?.y
   )
-  if (bothArrived) {
-    if (!hasExperiencedDailyMoment(next)) next = recordDailyMoment(next)
+  if (bothArrived && !hasExperiencedDailyMoment(next)) {
+    // Keep the task active for a quiet shared pause after the memory is written.
+    // The renderer cycles through looking, inspecting and sitting poses during it.
+    next = recordDailyMoment(next)
+    const finishAt = next.tick + 12
     next = {
       ...next,
       units: next.units.map((unit) => unit.companionTask === 'daily_moment'
-        ? { ...unit, companionTask: null, companionTaskTarget: undefined, order: 'idle' as const }
+        ? { ...unit, companionTaskUntilTick: finishAt, progress: 0, order: 'idle' as const }
         : unit),
     }
+    return next
   }
-  return moved || bothArrived ? next : state
+  if (bothArrived && hasExperiencedDailyMoment(next)) {
+    const finishAt = Math.max(...visitors.map((unit) => unit.companionTaskUntilTick ?? next.tick))
+    if (next.tick >= finishAt) {
+      next = {
+        ...next,
+        units: next.units.map((unit) => unit.companionTask === 'daily_moment'
+          ? { ...unit, companionTask: null, companionTaskTarget: undefined, companionTaskUntilTick: undefined, ambientText: undefined, ambientUntilTick: undefined, order: 'idle' as const }
+          : unit),
+      }
+      return next
+    }
+  }
+  return moved ? next : state
 }
 
 export function canCraftStoneAxe(state: GameState): boolean {
@@ -2509,7 +2528,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = processMilitaryEvents(next)
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
-      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat' && unit.companionTask !== 'daily_moment') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
+      if (next.calmScene && unit.companionTask && unit.companionTask !== 'hearth_chat' && unit.companionTask !== 'daily_moment') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
       // Companion movement is advanced on its own short clock in the canvas view.
       if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {

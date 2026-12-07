@@ -17,7 +17,8 @@ export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflo
 export type NatureDiscovery = { species: NatureSpecies; discoveredDay: number; season: '봄' | '여름' | '가을' | '겨울'; note: string }
 export type FestivalRecord = { id: string; day: number; season: '봄' | '여름' | '가을' | '겨울'; title: string; memory: string }
 export type CompanionTask = 'garden_care' | 'nature_walk' | 'festival_prep' | 'hearth_chat'
-export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival'; title: string; detail: string }
+export type CompanionActivity = { id: string; day: number; tick: number; characterId: string; characterName: string; kind: CompanionTask | 'discovery' | 'festival' | 'daily_moment'; title: string; detail: string }
+export type DailyMoment = { id: string; icon: string; title: string; description: string; aruLine: string; araLine: string }
 export type ResourceNode = Point & { id: string; kind: ResourceKind; amount: number; max: number; territoryId?: string }
 export type Building = Point & { id: string; kind: BuildingKind; progress: number; householdId?: string; milestoneRecorded?: boolean }
 export type LifeStage = 'child' | 'adolescent' | 'adult'
@@ -905,6 +906,77 @@ export function observeNature(state: GameState, species: NatureSpecies): GameSta
   const units = state.units.map((unit) => ({ ...unit, mood: Math.min(100, (unit.mood ?? 70) + 3) }))
   const next = { ...state, units, natureDiscoveries: [...state.natureDiscoveries, discovery], knowledge: state.knowledge + 1, culture: { ...state.culture, prestige: state.culture.prestige + 1 } }
   return addLog(next, `자연 도감에 ${entry.icon} ${entry.label}을(를) 기록했습니다. 아루와 아라, 주민들이 새로운 자연 친구를 알게 되었습니다.`)
+}
+
+const DAILY_MOMENTS: Record<GameState['season'], DailyMoment[]> = {
+  봄: [
+    { id: 'dew-dandelion', icon: '🌼', title: '이슬 맺힌 민들레', description: '아침 햇살이 민들레 홀씨에 맺힌 이슬을 하나씩 반짝이게 해요.', aruLine: '작은 별들이 풀에 앉았어.', araLine: '햇살이 꽃을 간질이나 봐!' },
+    { id: 'swallow-nest', icon: '🐦', title: '제비의 첫 인사', description: '처마 밑 둥지에서 아기 새들의 조그만 울음소리가 들려옵니다.', aruLine: '아기 새가 깨어났나 봐.', araLine: '조용히 인사만 해 주자.' },
+    { id: 'butterfly-rest', icon: '🦋', title: '나비의 쉬는 자리', description: '나비 한 마리가 꽃잎 위에 내려앉아 날개를 천천히 접었다 펴요.', aruLine: '날개가 꽃잎처럼 예뻐.', araLine: '잠깐 쉬도록 기다려 주자.' },
+    { id: 'seed-travel', icon: '🌱', title: '바람을 타는 꽃씨', description: '민들레 씨앗들이 바람을 타고 새로운 풀밭을 향해 여행을 떠납니다.', aruLine: '저 씨앗은 어디로 갈까?', araLine: '새로운 꽃밭을 만들겠지!' },
+    { id: 'deer-tracks', icon: '🦌', title: '풀밭에 남은 발자국', description: '이른 아침 풀잎 사이로 작은 사슴 발자국이 이어져 있어요.', aruLine: '밤새 누가 다녀갔네.', araLine: '사슴 가족일지도 몰라.' },
+    { id: 'bird-bath', icon: '💧', title: '참새의 작은 목욕', description: '참새가 얕은 물웅덩이에서 물을 튀기며 깃털을 정리합니다.', aruLine: '물방울이 보석 같아.', araLine: '참새도 상쾌하겠다.' },
+    { id: 'new-leaves', icon: '🍃', title: '새잎이 열린 아침', description: '나뭇가지 끝에 어제보다 조금 더 연한 초록빛 새잎이 돋았습니다.', aruLine: '나무가 초록 옷을 입네.', araLine: '우리 정원에도 새잎이 났어!' },
+  ],
+  여름: [
+    { id: 'cicada-song', icon: '🎵', title: '나무 위의 합창', description: '따뜻한 바람이 불자 매미들이 숲 한가득 여름 노래를 들려줘요.', aruLine: '숲이 노래하고 있어.', araLine: '여름이 왔다고 알려 주네!' },
+    { id: 'dragonfly-water', icon: '🪷', title: '물 위를 나는 잠자리', description: '잠자리가 물 위를 스치듯 날며 동그란 물결을 남깁니다.', aruLine: '물 위를 걷는 것 같아.', araLine: '햇빛도 물결 따라 춤추네.' },
+    { id: 'firefly-lights', icon: '✨', title: '풀숲에 켜진 작은 등불', description: '해가 지자 풀숲 사이로 반딧불이 하나둘 조용히 빛나기 시작해요.', aruLine: '별이 땅으로 내려왔어.', araLine: '우리도 조용히 바라보자.' },
+    { id: 'kingfisher-shadow', icon: '🐟', title: '강물 위 푸른 그림자', description: '물총새 한 마리가 강물 위를 빠르게 지나가고 물결만 살짝 흔들립니다.', aruLine: '파란 빛이 번쩍했어!', araLine: '강가에 좋은 바람이 부네.' },
+    { id: 'summer-rain', icon: '🌈', title: '소나기 뒤의 냄새', description: '짧은 소나기가 지나간 뒤 흙과 풀에서 싱그러운 향기가 올라옵니다.', aruLine: '땅이 숨을 쉬는 것 같아.', araLine: '비가 정원을 씻어 주었네.' },
+    { id: 'leaf-shade', icon: '🌳', title: '나뭇잎 그늘 아래', description: '나뭇잎 사이로 햇살이 동그란 무늬를 만들고 시원한 그늘이 생겼어요.', aruLine: '여기는 바람도 시원해.', araLine: '조금만 더 쉬었다 가자.' },
+    { id: 'lotus-bloom', icon: '🪷', title: '연꽃이 열린 물가', description: '잔잔한 물가에 연꽃 한 송이가 천천히 꽃잎을 펼칩니다.', aruLine: '물 위에 꽃이 피었어.', araLine: '향기가 여기까지 오는 것 같아.' },
+  ],
+  가을: [
+    { id: 'squirrel-acorn', icon: '🐿️', title: '다람쥐의 작은 비밀', description: '다람쥐가 도토리 하나를 낙엽 아래 꼭꼭 숨기고 주변을 살펴봐요.', aruLine: '도토리를 숨기는 중이야.', araLine: '나중에 잘 찾을 수 있을까?' },
+    { id: 'leaf-carpet', icon: '🍂', title: '바스락바스락 낙엽길', description: '숲길 위에 노란 잎과 붉은 잎이 포근한 카펫처럼 쌓였습니다.', aruLine: '걸을 때마다 소리가 나.', araLine: '가을이 바닥에도 내려왔네.' },
+    { id: 'migrating-birds', icon: '🕊️', title: '하늘을 건너는 새들', description: '멀리서 새들이 무리를 지어 따뜻한 곳을 향해 날아갑니다.', aruLine: '함께 날아가니 멋지다.', araLine: '우리도 오래 기억하자.' },
+    { id: 'mushroom-ring', icon: '🍄', title: '낙엽 속 버섯 가족', description: '비에 젖은 낙엽 사이로 작은 버섯들이 동그랗게 얼굴을 내밀었어요.', aruLine: '작은 집처럼 모여 있어.', araLine: '밟지 않게 조심히 지나가자.' },
+    { id: 'berry-scent', icon: '🫐', title: '잘 익은 열매 향기', description: '숲 가장자리에서 달콤한 열매 향기가 바람을 타고 다가옵니다.', aruLine: '배가 고파지는 냄새야.', araLine: '새들과 조금씩 나누면 좋겠다.' },
+    { id: 'silver-web', icon: '🕸️', title: '은빛 거미줄', description: '풀잎 사이 거미줄에 맺힌 물방울들이 아침빛을 받아 은빛으로 빛나요.', aruLine: '실로 만든 작은 그물 같아.', araLine: '거미가 참 부지런하네.' },
+    { id: 'acorn-crunch', icon: '🌰', title: '도토리가 떨어지는 소리', description: '바람이 나뭇가지를 흔들자 도토리 몇 알이 톡톡 땅에 떨어집니다.', aruLine: '톡, 하고 떨어졌어.', araLine: '숲이 겨울 준비를 하나 봐.' },
+  ],
+  겨울: [
+    { id: 'frost-flowers', icon: '❄️', title: '창가의 서리꽃', description: '차가운 아침, 풀잎 가장자리에 작은 서리 결정이 꽃처럼 피었습니다.', aruLine: '풀잎에 하얀 꽃이 폈어.', araLine: '추운 날만 볼 수 있는 선물이네.' },
+    { id: 'fox-tracks', icon: '🐾', title: '눈 위의 발자국', description: '새하얀 눈 위로 여우가 남긴 듯한 발자국이 숲 쪽으로 이어집니다.', aruLine: '누가 먼저 산책했을까?', araLine: '발자국을 따라가진 말고 바라보자.' },
+    { id: 'owl-call', icon: '🦉', title: '겨울 숲의 부엉이', description: '나뭇가지 높은 곳에서 부엉이가 낮고 부드러운 울음소리를 냅니다.', aruLine: '숲이 조용해서 잘 들려.', araLine: '부엉이도 우리를 보고 있나 봐.' },
+    { id: 'fish-under-ice', icon: '🐟', title: '얼음 아래 그림자', description: '얕은 물 가장자리에서 물고기 그림자가 천천히 방향을 바꿉니다.', aruLine: '물속은 아직 움직이네.', araLine: '강도 겨울을 보내고 있어.' },
+    { id: 'hearth-stars', icon: '🔥', title: '모닥불 위의 별빛', description: '모닥불 불씨가 어두운 하늘로 올라가 작은 별처럼 반짝입니다.', aruLine: '불씨가 별이 되는 것 같아.', araLine: '오늘도 함께여서 따뜻해.' },
+    { id: 'winter-bird', icon: '🐦', title: '겨울새의 아침 식사', description: '작은 새들이 나뭇가지에 모여 남은 씨앗을 나누어 먹습니다.', aruLine: '친구들과 같이 먹네.', araLine: '우리도 조금 놓아 줄까?' },
+    { id: 'quiet-snow', icon: '🌨️', title: '소리를 머금은 눈', description: '눈이 소복이 쌓인 숲은 발걸음 소리마저 포근하게 감싸 줍니다.', aruLine: '세상이 잠든 것 같아.', araLine: '잠깐 아무 말 없이 걷자.' },
+  ],
+}
+
+export function getDailyMoment(state: Pick<GameState, 'seed' | 'day' | 'season'>): DailyMoment {
+  const moments = DAILY_MOMENTS[state.season] ?? DAILY_MOMENTS['봄']
+  const seedOffset = Math.abs(Math.trunc(state.seed)) % moments.length
+  const dayOffset = Math.max(0, Math.floor(state.day) - 1) * 3
+  return moments[(seedOffset + dayOffset) % moments.length]
+}
+
+export function hasExperiencedDailyMoment(state: GameState): boolean {
+  return (state.companionActivities ?? []).some((activity) => activity.day === state.day && activity.kind === 'daily_moment')
+}
+
+export function recordDailyMoment(state: GameState): GameState {
+  if (hasExperiencedDailyMoment(state)) return state
+  const moment = getDailyMoment(state)
+  const units = state.units.map((unit) => {
+    if (unit.id !== 'aru' && unit.id !== 'ara') return unit
+    return {
+      ...unit,
+      mood: Math.min(100, (unit.mood ?? 70) + 2),
+      ambientText: unit.id === 'aru' ? moment.aruLine : moment.araLine,
+      ambientUntilTick: state.tick + 24,
+    }
+  })
+  const detail = `${moment.description} 아루: “${moment.aruLine}” 아라: “${moment.araLine}”`
+  const next = {
+    ...state,
+    units,
+    companionActivities: addCompanionActivity(state, 'both', 'daily_moment', moment.title, detail),
+  }
+  return addLog(next, `오늘의 순간 ‘${moment.title}’을(를) 아루와 아라의 추억으로 남겼어요.`)
 }
 
 export type NatureInteraction = 'observe' | 'feed' | 'play'

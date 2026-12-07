@@ -3,7 +3,7 @@ import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flo
 import { Music2, Volume2, VolumeX } from 'lucide-react'
 import { startStarRouteBgm, type BgmController } from './bgm'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
 } from './world'
 import './game.css'
@@ -43,47 +43,6 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
-function drawTreeEdgeFoliage(
-  ctx: CanvasRenderingContext2D,
-  treeWidth: number,
-  treeHeight: number,
-  seed: number,
-  season: GameState['season'],
-) {
-  const palette = season === '가을'
-    ? ['#9d8148', '#816b3f', '#ae8e50', '#b09a62']
-    : season === '겨울' ? ['#71805b', '#607451', '#82906a', '#879675']
-      : ['#6f984c', '#588a42', '#7ba451', '#8ab35b']
-  const edge = treeWidth / 2
-  // One connected silhouette carries the original canopy past its clipped rim.
-  ctx.save()
-  const crown = ctx.createLinearGradient(edge - 12, -treeHeight * .72, edge + 36, -treeHeight * .36)
-  crown.addColorStop(0, palette[1]); crown.addColorStop(.48, palette[0]); crown.addColorStop(1, '#315c35')
-  ctx.fillStyle = 'rgba(29,54,31,.22)'
-  ctx.beginPath(); ctx.moveTo(edge - 14, -treeHeight * .76)
-  ctx.bezierCurveTo(edge + 4, -treeHeight * .84, edge + 31, -treeHeight * .72, edge + 36, -treeHeight * .57)
-  ctx.bezierCurveTo(edge + 42, -treeHeight * .43, edge + 25, -treeHeight * .25, edge + 4, -treeHeight * .25)
-  ctx.bezierCurveTo(edge - 9, -treeHeight * .32, edge - 18, -treeHeight * .53, edge - 14, -treeHeight * .76)
-  ctx.fill()
-  ctx.fillStyle = crown; ctx.shadowColor = 'rgba(31,57,31,.16)'; ctx.shadowBlur = 3
-  ctx.beginPath(); ctx.moveTo(edge - 15, -treeHeight * .77)
-  ctx.bezierCurveTo(edge + 2, -treeHeight * .85, edge + 29, -treeHeight * .74, edge + 34, -treeHeight * .58)
-  ctx.bezierCurveTo(edge + 40, -treeHeight * .43, edge + 24, -treeHeight * .27, edge + 4, -treeHeight * .26)
-  ctx.bezierCurveTo(edge - 10, -treeHeight * .34, edge - 19, -treeHeight * .55, edge - 15, -treeHeight * .77)
-  ctx.fill(); ctx.shadowBlur = 0
-  const lobes: Array<[number,number,number,number]> = [
-    [edge - 5, -treeHeight * .69, 14, 12], [edge + 9, -treeHeight * .62, 17, 15],
-    [edge + 16, -treeHeight * .49, 17, 15], [edge + 7, -treeHeight * .37, 15, 12],
-  ]
-  lobes.forEach(([x,y,rx,ry],i) => {
-    const leaf = ctx.createRadialGradient(x-rx*.3,y-ry*.38,1,x,y,rx*1.18)
-    leaf.addColorStop(0,'#a8c978'); leaf.addColorStop(.38,palette[i%palette.length]); leaf.addColorStop(1,'#315c35')
-    ctx.fillStyle=leaf; ctx.beginPath();ctx.ellipse(x+(seeded(seed,i,1,8841)-.5)*1.8,y,rx,ry,-.18,0,Math.PI*2);ctx.fill()
-    ctx.strokeStyle='rgba(224,239,178,.14)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x-1,y-1.5,rx*.68,3.55,5.1);ctx.stroke()
-  })
-  ctx.restore()
-}
-
 function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number, scale = 1) {
   // An overlapping grey facet extends the source silhouette without a separate rim.
   const shade = seeded(seed,4,8,8831)
@@ -934,6 +893,7 @@ export default function GameView() {
   const bgmControllerRef = useRef<BgmController | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const gatherActionRef = useRef<HTMLElement | null>(null)
   const minimapBaseRef = useRef<{ seed: number; season: GameState['season']; canvas: HTMLCanvasElement } | null>(null)
   const layoutRef = useRef<Layout>(emptyLayout)
   const stateRef = useRef(game)
@@ -1143,6 +1103,29 @@ export default function GameView() {
     const renderMaxY = Math.min(MAP_H - 1, Math.ceil(worldBottom / DEPTH_STEP) + 4)
     const layout = { scale, offsetX, offsetY, width, height }
     layoutRef.current = layout
+    const gatherCard = gatherActionRef.current
+    const gatherUnit = current.units.find((unit) => unit.id === current.selectedUnit)
+    const gatherNode = gatherUnit?.manualGather && gatherUnit.targetId
+      ? current.nodes.find((node) => node.id === gatherUnit.targetId && node.amount > 0)
+      : undefined
+    if (gatherCard && gatherNode) {
+      const viewRect = canvas.parentElement?.getBoundingClientRect()
+      const canvasRect = canvas.getBoundingClientRect()
+      if (viewRect) {
+        const groundPoint = iso(gatherNode.x, gatherNode.y)
+        const anchorX = canvasRect.left - viewRect.left + offsetX + groundPoint.x * scale
+        const anchorY = canvasRect.top - viewRect.top + offsetY + groundPoint.y * scale - (gatherNode.kind === 'tree' ? 64 : 9) * scale
+        const cardWidth = gatherCard.offsetWidth || 156
+        const cardHeight = gatherCard.offsetHeight || 74
+        const placeRight = anchorX < viewRect.width * .62
+        const preferredLeft = anchorX + (placeRight ? 18 : -cardWidth - 18)
+        const preferredTop = anchorY - cardHeight * .52
+        const left = Math.max(6, Math.min(viewRect.width - cardWidth - 6, preferredLeft))
+        const top = Math.max(6, Math.min(viewRect.height - cardHeight - 78, preferredTop))
+        gatherCard.style.left = `${left}px`
+        gatherCard.style.top = `${top}px`
+      }
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const bg = ctx.createLinearGradient(0, 0, width, height)
     bg.addColorStop(0, '#789c72'); bg.addColorStop(.48, '#688d68'); bg.addColorStop(1, '#456a56')
@@ -1327,9 +1310,8 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(17,29,21,.24)'
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
         const treeHeight = 111
-        const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.08
+        const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.12
         ctx.drawImage(treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight)
-        drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, tree.x, tree.y, 8852), current.season)
         ctx.restore()
       }
     }
@@ -1422,9 +1404,8 @@ export default function GameView() {
           const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
           ctx.translate(sway, 0)
           const treeHeight = 132
-          const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
+          const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
           ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)
-          drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -1973,9 +1954,14 @@ export default function GameView() {
         const pressed = keysPressedRef.current
         let moveX = (pressed.has('d') || pressed.has('arrowright') ? 1 : 0) - (pressed.has('a') || pressed.has('arrowleft') ? 1 : 0)
         let moveY = (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0) - (pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
+        const keyboardDirection = cardinalDirection(moveX, moveY)
+        moveX = keyboardDirection.x
+        moveY = keyboardDirection.y
         if (Math.hypot(moveX, moveY) < .2) {
           const stick = joystickRef.current
-          if (Math.hypot(stick.x, stick.y) > .25) { moveX = stick.x; moveY = stick.y }
+          const stickDirection = cardinalDirection(stick.x, stick.y, .25)
+          moveX = stickDirection.x
+          moveY = stickDirection.y
         }
         if ((Math.abs(moveX) > .25 || Math.abs(moveY) > .25) && now - lastKeyboardStepRef.current > 155) {
           const active = latest.units.find((unit) => unit.id === latest.selectedUnit)
@@ -2434,10 +2420,11 @@ export default function GameView() {
     const rawX = event.clientX - (rect.left + rect.width / 2)
     const rawY = event.clientY - (rect.top + rect.height / 2)
     const length = Math.hypot(rawX, rawY)
-    const ratio = length > radius ? radius / length : 1
-    const x = rawX * ratio
-    const y = rawY * ratio
-    joystickRef.current = { pointerId: event.pointerId, x: x / radius, y: y / radius }
+    const magnitude = Math.min(1, length / radius)
+    const direction = cardinalDirection(rawX, rawY, radius * .16)
+    const x = direction.x * magnitude * radius
+    const y = direction.y * magnitude * radius
+    joystickRef.current = { pointerId: event.pointerId, x: direction.x * magnitude, y: direction.y * magnitude }
     setStickOffset({ x, y })
   }
 
@@ -2645,7 +2632,12 @@ export default function GameView() {
     const clickedNode = [...current.nodes].reverse().find((node) => {
       if (node.amount <= 0 || node.kind === 'deer' || node.kind === 'fish') return false
       const p = iso(node.x, node.y)
-      return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'tree' ? 35 : node.kind === 'fiber' ? 22 : 20)
+      if (node.kind === 'tree') {
+        // The tree art extends far above the ground tile. Let the visible crown
+        // select the same resource instead of requiring a tap on the tiny trunk.
+        return Math.abs(p.x - wx) <= 72 && wy >= p.y - 142 && wy <= p.y + 18
+      }
+      return Math.hypot(p.x - wx, p.y - wy) < (node.kind === 'fiber' ? 24 : 22)
     })
     if (clickedNode) {
       const labels: Record<ResourceKind, string> = {
@@ -2728,6 +2720,10 @@ export default function GameView() {
       <canvas ref={minimapRef} className="game-minimap" style={{ bottom: kidPanelOpen ? 'calc(min(28dvh, 230px) + 76px)' : undefined }} onClick={handleMinimapClick} aria-label="전체 맵 미니맵. 눌러서 시야를 이동합니다." />
       {!kidPanelOpen && <div className="mobile-joystick" aria-label="이동 조이스틱" onPointerDown={handleJoystickPointerDown} onPointerMove={handleJoystickPointerMove} onPointerUp={handleJoystickPointerUp} onPointerCancel={handleJoystickPointerUp}>
         <span className="joystick-ring"/>
+        <span className="joystick-direction up">▲</span>
+        <span className="joystick-direction right">▶</span>
+        <span className="joystick-direction down">▼</span>
+        <span className="joystick-direction left">◀</span>
         <span className="joystick-thumb" style={{ transform: `translate(${stickOffset.x}px, ${stickOffset.y}px)` }}/>
       </div>}
       <div className="game-topline">
@@ -2781,16 +2777,23 @@ export default function GameView() {
               <span>🪓</span> {game.toolTutorialCompleted ? '새 돌도끼 만들기' : '돌도끼 만들기'}
             </button>
           </section>}
-      {selectedGatherTarget && selectedUnit?.manualGather && <section className={`gather-action-card ${selectedGatherReady ? 'ready' : 'approaching'}`} aria-live="polite">
+      {selectedGatherTarget && selectedUnit?.manualGather && <section ref={gatherActionRef} className={`gather-action-card ${selectedGatherReady ? 'ready' : 'approaching'}`} data-resource-id={selectedGatherTarget.id} aria-live="polite">
         <div className="gather-action-heading">
           <strong>{selectedGatherTarget.kind === 'tree' ? '🪓 나무' : selectedGatherTarget.kind === 'stone' ? '🪨 돌' : selectedGatherTarget.kind === 'fiber' ? '🌿 풀·섬유' : selectedGatherTarget.kind === 'berry' ? '🫐 열매' : selectedGatherTarget.kind === 'clay' ? '🟤 점토' : selectedGatherTarget.kind === 'fish' ? '🐟 물고기' : '자원 채집'}</strong>
-          <span>{!selectedGatherReady ? '다가가는 중' : selectedUnit.gatheringStarted ? `작업 ${selectedUnit.progress}/3` : '준비됐어요'}</span>
+          <span>{!selectedGatherReady ? '이동 중' : selectedUnit.gatheringStarted ? `${selectedUnit.progress}/3` : '도착'}</span>
         </div>
-        {!selectedGatherReady
-          ? <p>자원 가까이 이동하고 있어요.</p>
-          : selectedUnit.gatheringStarted
-            ? <><p>직접 시작한 작업을 진행하고 있어요. 잠시만 기다려 주세요.</p><div className="gather-action-meter"><span style={{ width: `${Math.min(100, selectedUnit.progress / 3 * 100)}%` }}/></div></>
-            : <><p>아루가 도착했어요. 버튼을 눌러 한 번 채집해 보세요.</p><button type="button" onClick={() => setGame((current) => startGathering(current, selectedUnit.id))}>{selectedGatherTarget.kind === 'tree' ? '도끼질하기' : selectedGatherTarget.kind === 'stone' ? '돌 깨기' : selectedGatherTarget.kind === 'fiber' ? '풀 베기' : '채집하기'}</button></>}
+        {(() => {
+          const needsAxe = ['tree', 'fiber', 'stone'].includes(selectedGatherTarget.kind) && (game.stoneAxeDurability ?? 0) <= 0
+          const actionLabel = selectedGatherTarget.kind === 'tree' ? '도끼질하기' : selectedGatherTarget.kind === 'stone' ? '돌 깨기' : selectedGatherTarget.kind === 'fiber' ? '풀 베기' : '채집하기'
+          return <button
+            type="button"
+            disabled={!selectedGatherReady || selectedUnit.gatheringStarted || (needsAxe && !canCraftStoneAxe(game))}
+            onClick={() => setGame((current) => needsAxe ? craftStoneAxe(current) : startGathering(current, selectedUnit.id))}
+          >
+            {!selectedGatherReady ? '이동 중…' : selectedUnit.gatheringStarted ? '작업 중…' : needsAxe ? '🪓 돌도끼 만들기' : actionLabel}
+          </button>
+        })()}
+        {selectedUnit.gatheringStarted && <div className="gather-action-meter"><span style={{ width: `${Math.min(100, selectedUnit.progress / 3 * 100)}%` }}/></div>}
       </section>}
       {natureEncounter && (() => {
         const entry = NATURE_GUIDE.find((item) => item.species === natureEncounter.species)

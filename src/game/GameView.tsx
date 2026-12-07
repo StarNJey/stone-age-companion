@@ -649,6 +649,8 @@ type WorldRenderIndex = {
 type AmbientBird = { tile: Point; screen: Point; phase: number }
 type AmbientFirefly = { tile: Point; screen: Point; phase: number }
 type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower' | 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms'
+type ScenicPropKind = 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | 'snow-pine' | 'alpine-shrub' | 'boulder' | 'crystal' | 'sea-grass' | 'shell'
+type ScenicProp = Point & { kind: ScenicPropKind }
 
 function ambientButterflyPosition(seed: number, index: number, time: number): AmbientButterfly | null {
   const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
@@ -917,6 +919,195 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('swallowtail', flowerRidge, 2, ['flowerHill'], 9945)
   addPatch('whale', deepSea, 1, ['water'], 9956, true)
   return markers
+}
+
+
+function createScenicPropPoints(
+  seed: number,
+  nodes: GameState['nodes'],
+  buildings: GameState['buildings'],
+  trees: Point[],
+): ScenicProp[] {
+  const props: ScenicProp[] = []
+  const occupied = new Set([
+    ...nodes.map((node) => `${node.x},${node.y}`),
+    ...buildings.map((building) => `${building.x},${building.y}`),
+    ...trees.map((tree) => `${tree.x},${tree.y}`),
+  ])
+
+  // Every decoration belongs to a hand-composed cluster around a habitat anchor.
+  // The offsets describe a loose crescent, understory bed or shoreline fringe;
+  // they are not independent per-tile random rolls.
+  const addCluster = (
+    kind: ScenicPropKind,
+    preferred: Point,
+    allowed: ReturnType<typeof terrainAt>[],
+    offsets: Point[],
+    salt: number,
+    maxDistance = 30,
+  ) => {
+    const anchor = findNatureAnchor(seed, preferred, allowed, maxDistance, salt)
+    if (!anchor) return
+    offsets.forEach((offset, index) => {
+      const x = anchor.x + offset.x
+      const y = anchor.y + offset.y
+      const key = `${x},${y}`
+      if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key)) return
+      if (!allowed.includes(terrainAt(x, y, seed))) return
+      // A few gaps are placed deliberately to preserve walking corridors.
+      if (seeded(seed, salt, index, 9917) < .08) return
+      props.push({ x, y, kind })
+      occupied.add(key)
+    })
+  }
+
+  const forestCenters: Point[] = [
+    { x: MAP_HOME_OFFSET_X - 28, y: MAP_HOME_OFFSET_Y - 23 },
+    { x: MAP_HOME_OFFSET_X + 34, y: MAP_HOME_OFFSET_Y - 24 },
+    { x: MAP_HOME_OFFSET_X - 41, y: MAP_HOME_OFFSET_Y + 25 },
+    { x: MAP_HOME_OFFSET_X + 43, y: MAP_HOME_OFFSET_Y + 29 },
+    { x: MAP_W * .18, y: MAP_H * .22 }, { x: MAP_W * .75, y: MAP_H * .23 },
+    { x: MAP_W * .22, y: MAP_H * .76 }, { x: MAP_W * .78, y: MAP_H * .76 },
+    { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
+    { x: MAP_W * .36, y: MAP_H * .45 }, { x: MAP_W * .64, y: MAP_H * .57 },
+  ]
+  forestCenters.forEach((center, index) => {
+    addCluster('fern', center, ['forest'], [{x:-7,y:-1},{x:-6,y:3},{x:6,y:-3},{x:7,y:2}], 10001 + index)
+    addCluster('shrub', center, ['forest'], [{x:-4,y:-6},{x:2,y:-7},{x:7,y:-5},{x:-8,y:5},{x:7,y:6}], 10101 + index)
+    if (index % 2 === 0) {
+      addCluster('mushrooms', center, ['forest'], [{x:-2,y:6},{x:0,y:7},{x:2,y:6}], 10201 + index)
+    }
+    if (index % 3 === 1) addCluster('fallen-log', center, ['forest'], [{x:-7,y:7}], 10301 + index)
+    if (index % 4 === 2) addCluster('stump', center, ['forest'], [{x:8,y:-1}], 10401 + index)
+  })
+
+  // Open country is framed by a few intentional hedgerows and fern pockets.
+  const meadowCenters: Point[] = [
+    { x: MAP_W * .34, y: MAP_H * .22 }, { x: MAP_W * .65, y: MAP_H * .37 },
+    { x: MAP_W * .35, y: MAP_H * .68 }, { x: MAP_W * .68, y: MAP_H * .83 },
+    { x: MAP_HOME_OFFSET_X + 28, y: MAP_HOME_OFFSET_Y + 2 },
+  ]
+  meadowCenters.forEach((center, index) => {
+    addCluster('shrub', center, ['meadow', 'grass'], [{x:-5,y:-2},{x:-3,y:3},{x:4,y:3},{x:6,y:-1}], 10501 + index)
+    addCluster('fern', center, ['meadow', 'grass'], [{x:-7,y:1},{x:7,y:2}], 10601 + index)
+  })
+
+  // Flower mountain: low alpine scrub borders broad flower beds.
+  const flower = { x: MAP_W * .18, y: MAP_H * .17 }
+  addCluster('alpine-shrub', flower, ['flowerHill'], [{x:-10,y:-3},{x:-8,y:5},{x:-2,y:8},{x:6,y:7},{x:11,y:1},{x:8,y:-7}], 10701, 24)
+
+  // Snow range: small groups of firs sit in sheltered saddles, leaving the peaks visible.
+  const snow = { x: MAP_W * .82, y: MAP_H * .15 }
+  addCluster('snow-pine', snow, ['snowMountain'], [{x:-12,y:4},{x:-8,y:9},{x:-3,y:11},{x:8,y:8},{x:12,y:2},{x:5,y:-7}], 10801, 24)
+  addCluster('boulder', snow, ['snowMountain'], [{x:-15,y:-4},{x:14,y:-8},{x:13,y:10}], 10851, 24)
+
+  // Rocky mountain: boulders gather along a broken ridge and quartz seams.
+  const rock = { x: MAP_W * .84, y: MAP_H * .78 }
+  addCluster('boulder', rock, ['rockMountain'], [{x:-13,y:-5},{x:-9,y:2},{x:-3,y:7},{x:5,y:8},{x:11,y:3},{x:14,y:-5},{x:4,y:-10}], 10901, 26)
+  addCluster('crystal', rock, ['rockMountain'], [{x:-6,y:-8},{x:8,y:-3},{x:1,y:11}], 10951, 26)
+  addCluster('alpine-shrub', rock, ['rockMountain'], [{x:-15,y:6},{x:13,y:8},{x:0,y:-12}], 11001, 26)
+
+  // Coast: kelp follows shallow water; shells and rounded stones sit above the tide line.
+  const coast = { x: MAP_W * .13, y: MAP_H * .86 }
+  addCluster('sea-grass', coast, ['shallowWater'], [{x:-10,y:-5},{x:-6,y:2},{x:0,y:-8},{x:6,y:-2},{x:11,y:5},{x:2,y:9}], 11101, 28)
+  addCluster('shell', coast, ['shore'], [{x:-13,y:-4},{x:-9,y:5},{x:-3,y:10},{x:5,y:8},{x:12,y:1},{x:8,y:-7}], 11151, 30)
+  addCluster('boulder', coast, ['shore'], [{x:-16,y:2},{x:15,y:-3},{x:0,y:13}], 11201, 30)
+
+  return props
+}
+
+function drawScenicProp(
+  ctx: CanvasRenderingContext2D,
+  prop: ScenicProp,
+  seed: number,
+  time: number,
+  season: GameState['season'],
+  art: Partial<Record<WorldArtName, HTMLImageElement>>,
+) {
+  if (prop.kind === 'mushrooms' && season === '겨울') return
+  const p = iso(prop.x, prop.y)
+  const sway = Math.sin(time / 900 + prop.x * .7 + prop.y) * .8
+  ctx.save()
+  ctx.translate(p.x + sway, p.y + 2)
+  ctx.scale(worldPerspective(prop.y), worldPerspective(prop.y))
+  ctx.fillStyle = 'rgba(18,28,24,.22)'
+  ctx.beginPath(); ctx.ellipse(0, 4, prop.kind === 'snow-pine' ? 17 : 12, 4, 0, 0, Math.PI * 2); ctx.fill()
+
+  const sprite = ['shrub','fern','stump','fallen-log','mushrooms'].includes(prop.kind) ? art[prop.kind as WorldArtName] : undefined
+  if (sprite?.complete && sprite.naturalWidth > 0) {
+    const baseHeight = prop.kind === 'fern' ? 54 : prop.kind === 'shrub' ? 49 : prop.kind === 'stump' ? 42 : prop.kind === 'fallen-log' ? 34 : 35
+    const height = baseHeight * (.92 + seeded(seed, prop.x, prop.y, 11301) * .16)
+    const width = height * sprite.naturalWidth / sprite.naturalHeight
+    ctx.drawImage(sprite, -width / 2, -height + 4, width, height)
+    ctx.restore()
+    return
+  }
+
+  if (prop.kind === 'snow-pine') {
+    ctx.fillStyle = '#735c46'; ctx.fillRect(-2, -31, 4, 34)
+    for (let layer = 0; layer < 4; layer += 1) {
+      const y = -17 - layer * 12
+      const spread = 20 - layer * 3.4
+      ctx.fillStyle = layer % 2 ? '#426e64' : '#355f59'
+      ctx.beginPath(); ctx.moveTo(0, y - 17); ctx.lineTo(-spread, y + 8); ctx.quadraticCurveTo(0, y + 1, spread, y + 8); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = 'rgba(247,250,241,.88)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(0, y - 15); ctx.lineTo(-spread * .48, y + 1); ctx.moveTo(0, y - 15); ctx.lineTo(spread * .48, y + 1); ctx.stroke()
+    }
+  } else if (prop.kind === 'boulder') {
+    const stones = [{x:-7,y:-4,rx:11,ry:8},{x:7,y:-3,rx:12,ry:9},{x:0,y:-11,rx:9,ry:8}]
+    for (const stone of stones) {
+      const gradient = ctx.createLinearGradient(stone.x-stone.rx,stone.y-stone.ry,stone.x+stone.rx,stone.y+stone.ry)
+      gradient.addColorStop(0, '#a6aaa4'); gradient.addColorStop(.52, '#747e7f'); gradient.addColorStop(1, '#4f5e63')
+      ctx.fillStyle = gradient
+      ctx.beginPath(); ctx.moveTo(stone.x-stone.rx,stone.y+stone.ry*.35); ctx.lineTo(stone.x-stone.rx*.55,stone.y-stone.ry); ctx.lineTo(stone.x+stone.rx*.25,stone.y-stone.ry*.88); ctx.lineTo(stone.x+stone.rx,stone.y+stone.ry*.18); ctx.lineTo(stone.x+stone.rx*.45,stone.y+stone.ry); ctx.closePath(); ctx.fill()
+      ctx.strokeStyle='rgba(226,231,222,.42)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(stone.x-stone.rx*.5,stone.y-stone.ry*.55);ctx.lineTo(stone.x+stone.rx*.18,stone.y-stone.ry*.62);ctx.stroke()
+    }
+  } else if (prop.kind === 'crystal') {
+    ctx.fillStyle = '#3b6778'; ctx.beginPath(); ctx.moveTo(-9,2); ctx.lineTo(-5,-22); ctx.lineTo(-1,-31); ctx.lineTo(5,-19); ctx.lineTo(9,2); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#9ad4dc'; ctx.beginPath(); ctx.moveTo(-1,-31); ctx.lineTo(2,-18); ctx.lineTo(-5,-22); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = 'rgba(224,251,247,.74)'; ctx.beginPath(); ctx.moveTo(-1,-29); ctx.lineTo(4,-18); ctx.lineTo(2,-6); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle='rgba(206,243,241,.72)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-5,-22);ctx.lineTo(-3,-8);ctx.stroke()
+  } else if (prop.kind === 'sea-grass') {
+    for (let blade = 0; blade < 5; blade += 1) {
+      const x = (blade - 2) * 4
+      const height = 14 + seeded(seed, prop.x, prop.y + blade, 11302) * 13
+      ctx.strokeStyle = blade % 2 ? '#548d76' : '#82a985'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(x, 5); ctx.quadraticCurveTo(x + sway * 2, -height * .45, x + (blade - 2) * 3, -height); ctx.stroke()
+      ctx.fillStyle = 'rgba(181,215,174,.6)'; ctx.beginPath(); ctx.ellipse(x + (blade-2)*2, -height*.48, 4, 1.5, -.4, 0, Math.PI*2); ctx.fill()
+    }
+  } else if (prop.kind === 'shell') {
+    ctx.fillStyle = '#e9d6bd'; ctx.beginPath(); ctx.ellipse(0,-3,10,5.4,-.08,Math.PI,Math.PI*2); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = '#b78e78'; ctx.lineWidth = .9
+    for(let rib=-3;rib<=3;rib+=1){ctx.beginPath();ctx.moveTo(0,-3);ctx.quadraticCurveTo(rib*2,-11,rib*2.6,-5);ctx.stroke()}
+    ctx.fillStyle='rgba(255,248,228,.75)';ctx.beginPath();ctx.ellipse(-3,-7,3,1.4,-.3,0,Math.PI*2);ctx.fill()
+  } else if (prop.kind === 'alpine-shrub') {
+    const palette = prop.y < MAP_H * .4 ? ['#6e925e','#8eac72','#b1bd7d'] : ['#587c55','#769669','#a3b77c']
+    for(let leaf=0;leaf<7;leaf+=1){
+      const x=(leaf-3)*4
+      const h=7+seeded(seed,prop.x+leaf,prop.y,11303)*6
+      ctx.fillStyle=palette[leaf%palette.length]
+      ctx.beginPath();ctx.ellipse(x,-h*.45,5.5,4.2,(leaf-3)*.12,0,Math.PI*2);ctx.fill()
+    }
+    if (terrainAt(prop.x,prop.y,seed)==='flowerHill') {
+      for(let flower=0;flower<3;flower+=1){const fx=(flower-1)*7;ctx.fillStyle=['#f2bad2','#dfc5f0','#f5dfad'][flower];ctx.beginPath();ctx.arc(fx,-13,2.1,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e8c66f';ctx.beginPath();ctx.arc(fx,-13,.7,0,Math.PI*2);ctx.fill()}
+    }
+  } else {
+    // Gentle fallbacks keep the scene composed even while optional prop sprites load.
+    if (prop.kind === 'shrub') {
+      ctx.fillStyle='#527b49';ctx.beginPath();ctx.arc(-7,-7,8,0,Math.PI*2);ctx.arc(3,-12,10,0,Math.PI*2);ctx.arc(10,-6,7,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='rgba(188,214,135,.65)';ctx.beginPath();ctx.arc(1,-15,3,0,Math.PI*2);ctx.arc(-8,-9,2.3,0,Math.PI*2);ctx.fill()
+    } else if (prop.kind === 'fern') {
+      ctx.strokeStyle='#548451';ctx.lineWidth=2
+      for(let frond=-2;frond<=2;frond+=1){ctx.beginPath();ctx.moveTo(0,3);ctx.quadraticCurveTo(frond*7,-10,frond*11-2,-24-Math.abs(frond)*2);ctx.stroke()}
+    } else if (prop.kind === 'mushrooms') {
+      for(let m=0;m<3;m+=1){const x=(m-1)*7;ctx.strokeStyle='#efe1c9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,-2);ctx.lineTo(x,-8);ctx.stroke();ctx.fillStyle=m%2?'#c87865':'#b95d4e';ctx.beginPath();ctx.arc(x,-9,4,Math.PI,Math.PI*2);ctx.fill()}
+    } else if (prop.kind === 'stump') {
+      ctx.fillStyle='#795a40';ctx.fillRect(-7,-16,14,17);ctx.fillStyle='#c49b6e';ctx.beginPath();ctx.ellipse(0,-16,7,3,0,0,Math.PI*2);ctx.fill()
+    } else if (prop.kind === 'fallen-log') {
+      ctx.fillStyle='#795c43';ctx.beginPath();ctx.roundRect(-18,-11,36,10,5);ctx.fill();ctx.fillStyle='#c39a6c';ctx.beginPath();ctx.ellipse(17,-6,4.4,4.5,0,0,Math.PI*2);ctx.fill()
+    }
+  }
+  ctx.restore()
 }
 
 function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildings: GameState['buildings']): Point[] {

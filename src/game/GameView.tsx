@@ -47,6 +47,18 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
  * Several cut-out environment props touch the left/right image borders.
  * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
  */
+function mixHexColors(from: string, to: string, amount: number): string {
+  const a = Number.parseInt(from.slice(1), 16)
+  const b = Number.parseInt(to.slice(1), 16)
+  const t = Math.max(0, Math.min(1, amount))
+  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t)
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`
+}
+
+/**
+ * Some cut-out environment props touch the left/right image borders.
+ * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
+ */
 function drawImageWithHorizontalBleed(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
@@ -1297,7 +1309,7 @@ export default function GameView() {
     ctx.fillRect(renderMinX * TILE_W - TILE_W, renderMinY * DEPTH_STEP - DEPTH_STEP * 2, (renderMaxX - renderMinX + 3) * TILE_W, (renderMaxY - renderMinY + 5) * DEPTH_STEP)
 
     // Blend unlike ground materials across a broad transition zone, not a sharp edge.
-    const blendWidth = 14
+    const blendWidth = 38
     for (let y = renderMinY; y <= renderMaxY; y += 1) {
       for (let x = renderMinX; x <= renderMaxX; x += 1) {
         const terrain = terrainAt(x, y, current.seed)
@@ -1312,8 +1324,12 @@ export default function GameView() {
           const nextTerrain = terrainAt(x + 1, y, current.seed)
           if (nextTerrain !== terrain) {
             const nextColor = tileColor(nextTerrain, .75, current.season)
-            const gradient = ctx.createLinearGradient(right - blendWidth, 0, right + blendWidth, 0)
+            const seamShift = (seeded(current.seed, x, y, 7721) - .5) * 18
+            const gradient = ctx.createLinearGradient(right - blendWidth + seamShift, 0, right + blendWidth + seamShift, 0)
             gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(.22, mixHexColors(baseColor, nextColor, .18))
+            gradient.addColorStop(.5, mixHexColors(baseColor, nextColor, .5))
+            gradient.addColorStop(.78, mixHexColors(baseColor, nextColor, .82))
             gradient.addColorStop(1, nextColor)
             ctx.fillStyle = gradient
             ctx.fillRect(right - blendWidth, top - 1.6, blendWidth * 2, DEPTH_STEP + 3.2)
@@ -1324,8 +1340,12 @@ export default function GameView() {
           const nextTerrain = terrainAt(x, y + 1, current.seed)
           if (nextTerrain !== terrain) {
             const nextColor = tileColor(nextTerrain, .75, current.season)
-            const gradient = ctx.createLinearGradient(0, bottom - blendWidth, 0, bottom + blendWidth)
+            const seamShift = (seeded(current.seed, x, y, 7722) - .5) * 18
+            const gradient = ctx.createLinearGradient(0, bottom - blendWidth + seamShift, 0, bottom + blendWidth + seamShift)
             gradient.addColorStop(0, baseColor)
+            gradient.addColorStop(.22, mixHexColors(baseColor, nextColor, .18))
+            gradient.addColorStop(.5, mixHexColors(baseColor, nextColor, .5))
+            gradient.addColorStop(.78, mixHexColors(baseColor, nextColor, .82))
             gradient.addColorStop(1, nextColor)
             ctx.fillStyle = gradient
             ctx.fillRect(left - 1.6, bottom - blendWidth, TILE_W + 3.2, blendWidth * 2)
@@ -1354,8 +1374,7 @@ export default function GameView() {
             const perspective = worldPerspective(y)
             ctx.scale(perspective, perspective)
             ctx.globalAlpha = .84
-            ctx.drawImage(rockArtForScenery, -w / 2, -size * .62, w, size * .62)
-            drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)
+            drawImageWithHorizontalBleed(ctx, rockArtForScenery, -w / 2, -size * .62, w * .84, size * .62, .12)
             ctx.restore()
           }
         }
@@ -1374,7 +1393,7 @@ export default function GameView() {
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
         const treeHeight = 111
         const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.12
-        ctx.drawImage(treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight)
+        drawImageWithHorizontalBleed(ctx, treeArtForScenery, -treeWidth / 2, -106, treeWidth * .86, treeHeight, .08)
         ctx.restore()
       }
     }
@@ -1468,7 +1487,7 @@ export default function GameView() {
           ctx.translate(sway, 0)
           const treeHeight = 132
           const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
-          ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)
+          drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth * .86, treeHeight, .08)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -1527,8 +1546,7 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
         const rockArt = worldArtRef.current.rock
         if (rockArt?.complete && rockArt.naturalWidth > 0) {
-          ctx.drawImage(rockArt, -22, -25, 44, 33)
-          drawRockRightEdge(ctx, seeded(current.seed, node.x, node.y, 8849))
+          drawImageWithHorizontalBleed(ctx, rockArt, -22, -25, 37, 33, .12)
         }
         else {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
@@ -1709,7 +1727,7 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -124, treeWidth, crownHeight)
+            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth * .86, crownHeight, .08, crownSourceHeight)
             ctx.restore()
           }
         }
@@ -1733,7 +1751,7 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            ctx.drawImage(treeArt, 0, 0, treeArt.naturalWidth, crownSourceHeight, -treeWidth / 2, -106, treeWidth, crownHeight)
+            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -106, treeWidth * .86, crownHeight, .08, crownSourceHeight)
             ctx.restore()
           }
         }

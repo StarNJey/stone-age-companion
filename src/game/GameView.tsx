@@ -649,7 +649,7 @@ type WorldRenderIndex = {
 type AmbientBird = { tile: Point; screen: Point; phase: number }
 type AmbientFirefly = { tile: Point; screen: Point; phase: number }
 type WorldArtName = 'rabbit' | 'squirrel' | 'deer' | 'bird' | 'butterfly' | 'firefly' | 'tree' | 'rock' | 'hut' | 'campfire' | 'flower' | 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms'
-type ScenicPropKind = 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | 'snow-pine' | 'alpine-shrub' | 'boulder' | 'crystal' | 'sea-grass' | 'shell'
+type ScenicPropKind = 'shrub' | 'fern' | 'stump' | 'fallen-log' | 'mushrooms' | 'snow-pine' | 'alpine-shrub' | 'boulder' | 'crystal' | 'sea-grass' | 'shell' | 'grass-tuft' | 'flower-patch' | 'pebble-patch' | 'dry-scrub' | 'snow-tuft'
 type ScenicProp = Point & { kind: ScenicPropKind }
 
 function ambientButterflyPosition(seed: number, index: number, time: number): AmbientButterfly | null {
@@ -1028,6 +1028,67 @@ function createScenicPropPoints(
   addCluster('shell', coast, ['shore'], [{x:-15,y:-5},{x:-12,y:1},{x:-10,y:7},{x:-5,y:11},{x:0,y:9},{x:4,y:12},{x:9,y:7},{x:14,y:3},{x:12,y:-5},{x:5,y:-9}], 11151, 30)
   addCluster('boulder', coast, ['shore'], [{x:-16,y:2},{x:15,y:-3},{x:0,y:13}], 11201, 30)
 
+  // Fill the long gaps between the large planned clusters with low ground cover.
+  // One jittered sample per 5×5 cell creates broad, irregular habitat coverage
+  // without returning to noisy independent per-tile decoration rolls.
+  const coverCell = 5
+  const homeCenter = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
+  let coverRow = 0
+  for (let cellY = 2; cellY < MAP_H - 2; cellY += coverCell, coverRow += 1) {
+    const rowStagger = coverRow % 2 === 0 ? 0 : 2
+    for (let cellX = 2; cellX < MAP_W - 2; cellX += coverCell) {
+      const x = Math.min(MAP_W - 3, cellX + ((rowStagger + Math.floor(seeded(seed, cellX, cellY, 11401) * coverCell)) % coverCell))
+      const y = Math.min(MAP_H - 3, cellY + Math.floor(seeded(seed, cellY, cellX, 11402) * coverCell))
+      const terrain = terrainAt(x, y, seed)
+      const densityRoll = seeded(seed, cellX, cellY, 11403)
+      const variant = seeded(seed, x, y, 11404)
+      let density = 0
+      let kind: ScenicPropKind = 'grass-tuft'
+
+      if (terrain === 'forest') {
+        density = .43
+        kind = variant < .54 ? 'grass-tuft' : variant < .82 ? 'fern' : variant < .94 ? 'shrub' : 'mushrooms'
+      } else if (terrain === 'meadow') {
+        density = .48
+        kind = variant < .64 ? 'grass-tuft' : 'flower-patch'
+      } else if (terrain === 'grass') {
+        density = .38
+        kind = variant < .82 ? 'grass-tuft' : 'flower-patch'
+      } else if (terrain === 'flowerHill') {
+        density = .52
+        kind = variant < .78 ? 'flower-patch' : 'alpine-shrub'
+      } else if (terrain === 'hill') {
+        density = .24
+        kind = variant < .72 ? 'pebble-patch' : 'dry-scrub'
+      } else if (terrain === 'shore') {
+        density = .32
+        kind = variant < .52 ? 'pebble-patch' : variant < .82 ? 'shell' : 'grass-tuft'
+      } else if (terrain === 'desert') {
+        density = .30
+        kind = variant < .68 ? 'dry-scrub' : 'pebble-patch'
+      } else if (terrain === 'snowMountain') {
+        density = .22
+        kind = variant < .68 ? 'snow-tuft' : 'pebble-patch'
+      } else if (terrain === 'rockMountain') {
+        density = .28
+        kind = variant < .72 ? 'pebble-patch' : 'alpine-shrub'
+      }
+      if (!density || densityRoll > density || occupied.has(`${x},${y}`)) continue
+      // Preserve a calm, uncluttered breathing space around the starting camp.
+      if (Math.hypot(x - homeCenter.x, y - homeCenter.y) < 8.5) continue
+
+      let crowded = false
+      for (let dy = -1; dy <= 1 && !crowded; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (occupied.has(`${x + dx},${y + dy}`)) { crowded = true; break }
+        }
+      }
+      if (crowded) continue
+      props.push({ x, y, kind })
+      occupied.add(`${x},${y}`)
+    }
+  }
+
   return props
 }
 
@@ -1045,8 +1106,9 @@ function drawScenicProp(
   ctx.save()
   ctx.translate(p.x + sway, p.y + 2)
   ctx.scale(worldPerspective(prop.y), worldPerspective(prop.y))
-  ctx.fillStyle = 'rgba(18,28,24,.22)'
-  ctx.beginPath(); ctx.ellipse(0, 4, prop.kind === 'snow-pine' ? 17 : 12, 4, 0, 0, Math.PI * 2); ctx.fill()
+  const groundCover = ['grass-tuft','flower-patch','pebble-patch','dry-scrub','snow-tuft'].includes(prop.kind)
+  ctx.fillStyle = groundCover ? 'rgba(18,28,24,.12)' : 'rgba(18,28,24,.22)'
+  ctx.beginPath(); ctx.ellipse(0, 4, groundCover ? 8.5 : prop.kind === 'snow-pine' ? 17 : 12, groundCover ? 2.6 : 4, 0, 0, Math.PI * 2); ctx.fill()
 
   const sprite = ['shrub','fern','stump','fallen-log','mushrooms'].includes(prop.kind) ? art[prop.kind as WorldArtName] : undefined
   if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -1105,6 +1167,63 @@ function drawScenicProp(
     }
     if (terrainAt(prop.x,prop.y,seed)==='flowerHill') {
       for(let flower=0;flower<3;flower+=1){const fx=(flower-1)*7;ctx.fillStyle=['#f2bad2','#dfc5f0','#f5dfad'][flower];ctx.beginPath();ctx.arc(fx,-13,2.1,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e8c66f';ctx.beginPath();ctx.arc(fx,-13,.7,0,Math.PI*2);ctx.fill()}
+    }
+  } else if (prop.kind === 'grass-tuft' || prop.kind === 'snow-tuft') {
+    const snowy = prop.kind === 'snow-tuft'
+    const terrain = terrainAt(prop.x, prop.y, seed)
+    const colors = snowy
+      ? ['#59766b','#6f8a78','#dce7df']
+      : terrain === 'forest'
+        ? ['#496d43','#63864d','#7e9b5d']
+        : terrain === 'meadow' || terrain === 'flowerHill'
+          ? ['#789657','#96aa68','#c2b477']
+          : ['#627f51','#83a064','#a7b47b']
+    for (let blade = 0; blade < 6; blade += 1) {
+      const bx = (blade - 2.5) * 2.5
+      const height = (snowy ? 5 : 7) + seeded(seed, prop.x + blade, prop.y, 11411) * (snowy ? 4 : 7)
+      const lean = (seeded(seed, prop.x, prop.y + blade, 11412) - .5) * 4 + sway * .6
+      ctx.strokeStyle = colors[blade % colors.length]
+      ctx.lineWidth = blade % 3 === 0 ? 1.25 : .9
+      ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(bx, 3); ctx.quadraticCurveTo(bx + lean * .3, -height * .45, bx + lean, -height); ctx.stroke()
+      if (snowy) {
+        ctx.fillStyle = 'rgba(241,247,240,.78)'
+        ctx.beginPath(); ctx.arc(bx + lean, -height, .9, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+  } else if (prop.kind === 'flower-patch') {
+    const petals = prop.y < MAP_H * .4 ? ['#e4b6cf','#d3c1e8','#f2d7a3'] : ['#e4b8a9','#e8d4a6','#c8c6df']
+    for (let flower = 0; flower < 3; flower += 1) {
+      const fx = (flower - 1) * 7 + (seeded(seed, prop.x, prop.y + flower, 11421) - .5) * 2
+      const height = 7 + seeded(seed, prop.x + flower, prop.y, 11422) * 4
+      ctx.strokeStyle = 'rgba(91,125,68,.72)'; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(fx, 3); ctx.quadraticCurveTo(fx + sway, -height * .45, fx + sway * .35, -height); ctx.stroke()
+      ctx.fillStyle = petals[flower]
+      ctx.beginPath(); ctx.arc(fx + sway * .35, -height - 1, season === '겨울' ? 1.2 : 2.1, 0, Math.PI * 2); ctx.fill()
+      if (season !== '겨울') {
+        ctx.fillStyle = '#e8c779'; ctx.beginPath(); ctx.arc(fx + sway * .35, -height - 1, .7, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+  } else if (prop.kind === 'pebble-patch') {
+    const stones = 3 + Math.floor(seeded(seed, prop.x, prop.y, 11431) * 2)
+    for (let stone = 0; stone < stones; stone += 1) {
+      const sx = (stone - (stones - 1) / 2) * 5 + (seeded(seed, prop.x + stone, prop.y, 11432) - .5) * 2
+      const sy = -1 + seeded(seed, prop.x, prop.y + stone, 11433) * 3
+      const radius = 1.7 + seeded(seed, prop.x + stone, prop.y + 2, 11434) * 2.1
+      ctx.fillStyle = stone % 2 ? '#8e9991' : '#a8aaa0'
+      ctx.beginPath(); ctx.ellipse(sx, sy, radius * 1.35, radius * .72, -.12, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = 'rgba(236,235,218,.48)'; ctx.lineWidth = .65
+      ctx.beginPath(); ctx.arc(sx - .4, sy - .4, radius * .66, Math.PI * 1.05, Math.PI * 1.8); ctx.stroke()
+    }
+  } else if (prop.kind === 'dry-scrub') {
+    for (let stem = 0; stem < 5; stem += 1) {
+      const sx = (stem - 2) * 3
+      const height = 5 + seeded(seed, prop.x + stem, prop.y, 11441) * 7
+      ctx.strokeStyle = stem % 2 ? '#9d926a' : '#b4a27a'
+      ctx.lineWidth = 1.1; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(sx, 3); ctx.quadraticCurveTo(sx + sway, -height * .55, sx + (stem - 2) * 2, -height); ctx.stroke()
+      ctx.fillStyle = 'rgba(195,174,126,.64)'
+      ctx.beginPath(); ctx.ellipse(sx + (stem - 2) * 2, -height, 2.3, .9, -.35, 0, Math.PI * 2); ctx.fill()
     }
   } else {
     // Gentle fallbacks keep the scene composed even while optional prop sprites load.

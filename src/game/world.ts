@@ -1720,7 +1720,7 @@ function scheduleCalmCompanionBehavior(state: GameState): GameState {
   const companions = (['aru', 'ara'] as const)
     .map((id) => state.units.find((unit) => unit.id === id))
     .filter((unit): unit is Unit => Boolean(unit))
-  if (companions.length !== 2 || companions.some((unit) => unit.companionTask && !['wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask))) return state
+  if (companions.length !== 2 || companions.some((unit) => unit.companionTask)) return state
   const ready = companions.filter((unit) =>
     unit.order === 'idle' &&
     unit.path.length === 0 &&
@@ -1744,7 +1744,7 @@ function scheduleCalmCompanionBehavior(state: GameState): GameState {
         progress: 0,
         companionTask: 'playful_chat' as const,
         companionTaskTarget: { x: unit.x, y: unit.y },
-        companionNextIdleTick: state.tick + 48,
+        companionNextIdleTick: state.tick + 12,
         ambientText: lines[unit.id],
         ambientUntilTick: state.tick + 9,
       } : unit),

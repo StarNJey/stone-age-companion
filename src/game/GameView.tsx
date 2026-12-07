@@ -1532,6 +1532,37 @@ export default function GameView() {
           const grain=seeded(current.seed,x,y,771)
           ctx.fillStyle='rgba(86,57,37,.16)';ctx.beginPath();ctx.ellipse(p.x+(grain-.5)*13,p.y+2,4+grain*3,1.1,grain*.5,0,Math.PI*2);ctx.fill()
           ctx.fillStyle='rgba(236,203,149,.36)';ctx.beginPath();ctx.arc(p.x-5+grain*9,p.y-2,1.2,0,Math.PI*2);ctx.fill()
+        } else if (terrain === 'flowerHill') {
+          const bloom=seeded(current.seed,x,y,8801)
+          // Dense alpine blooms form visible pink, violet and cream drifts.
+          if(bloom>.24){
+            const petals=['#f0c1d5','#d7b9ed','#f3dfad','#fff0df']
+            for(let flower=0;flower<3;flower+=1){
+              const fx=p.x+(seeded(current.seed,x+flower,y,8802)-.5)*23
+              const fy=p.y+(seeded(current.seed,x,y+flower,8803)-.5)*7
+              ctx.strokeStyle='rgba(74,112,61,.68)';ctx.lineWidth=.8
+              ctx.beginPath();ctx.moveTo(fx,fy+3);ctx.lineTo(fx,fy-2);ctx.stroke()
+              ctx.fillStyle=petals[(Math.floor(bloom*100)+flower)%petals.length]
+              ctx.beginPath();ctx.arc(fx,fy-3,1.8,0,Math.PI*2);ctx.fill()
+              ctx.fillStyle='#e9c36f';ctx.beginPath();ctx.arc(fx,fy-3,.65,0,Math.PI*2);ctx.fill()
+            }
+          }
+        } else if (terrain === 'rockMountain') {
+          const ridge=seeded(current.seed,x,y,8811)
+          if(ridge>.34){
+            ctx.fillStyle='rgba(37,45,51,.28)'
+            ctx.beginPath();ctx.moveTo(p.x-13,p.y+2);ctx.lineTo(p.x-4,p.y-12-ridge*5);ctx.lineTo(p.x+1,p.y-5);ctx.lineTo(p.x+8,p.y-15);ctx.lineTo(p.x+15,p.y+2);ctx.closePath();ctx.fill()
+            ctx.fillStyle='rgba(211,216,211,.32)'
+            ctx.beginPath();ctx.moveTo(p.x-4,p.y-12-ridge*5);ctx.lineTo(p.x-1,p.y-5);ctx.lineTo(p.x-7,p.y-7);ctx.closePath();ctx.fill()
+          }
+        } else if (terrain === 'snowMountain') {
+          const peak=seeded(current.seed,x,y,8821)
+          if(peak>.22){
+            ctx.fillStyle='rgba(88,117,129,.17)'
+            ctx.beginPath();ctx.moveTo(p.x-15,p.y+2);ctx.lineTo(p.x-3,p.y-16-peak*6);ctx.lineTo(p.x+14,p.y+2);ctx.closePath();ctx.fill()
+            ctx.fillStyle='rgba(250,253,250,.82)'
+            ctx.beginPath();ctx.moveTo(p.x-3,p.y-16-peak*6);ctx.lineTo(p.x+3,p.y-7);ctx.lineTo(p.x-1,p.y-9);ctx.lineTo(p.x-7,p.y-5);ctx.closePath();ctx.fill()
+          }
         } else if (terrain === 'meadow' || terrain === 'grass') {
           const detail = seeded(current.seed, x, y, 5501)
           const detailX = p.x + (seeded(current.seed, x, y, 5502) - .5) * 27

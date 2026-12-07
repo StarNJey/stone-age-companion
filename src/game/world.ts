@@ -1664,11 +1664,15 @@ export function startDailyMomentVisit(state: GameState, point: Point): GameState
 /** Finds a nearby flower-rich or leafy place without sending a companion on a long journey. */
 function nearbyCalmNatureSpot(unit: Unit, state: GameState): Point | null {
   let best: { point: Point; score: number } | null = null
+  const occupied = new Set([
+    ...state.nodes.map((node) => `${node.x},${node.y}`),
+    ...state.buildings.map((building) => `${building.x},${building.y}`),
+  ])
   for (let y = Math.max(2, Math.floor(unit.y - 8)); y <= Math.min(MAP_H - 3, Math.ceil(unit.y + 8)); y += 1) {
     for (let x = Math.max(2, Math.floor(unit.x - 8)); x <= Math.min(MAP_W - 3, Math.ceil(unit.x + 8)); x += 1) {
       const distanceFromUnit = Math.abs(unit.x - x) + Math.abs(unit.y - y)
       if (distanceFromUnit < 2 || distanceFromUnit > 9 || !passable(x, y, state)) continue
-      if (state.nodes.some((node) => node.x === x && node.y === y) || state.buildings.some((building) => building.x === x && building.y === y)) continue
+      if (occupied.has(`${x},${y}`)) continue
       const terrain = terrainAt(x, y, state.seed)
       const suitable = unit.id === 'ara'
         ? terrain === 'meadow' || terrain === 'flowerHill'
@@ -1753,7 +1757,8 @@ function scheduleCalmCompanionBehavior(state: GameState): GameState {
 
   // Let one companion begin an activity at a time so they do not crowd the same spot.
   const unit = ready.find((item) => item.id === 'ara') ?? ready[0]
-  if (unit.id === 'aru') {
+  const companionId: 'aru' | 'ara' = unit.id === 'ara' ? 'ara' : 'aru'
+  if (companionId === 'aru') {
     const deer = state.nodes
       .filter((node) => node.kind === 'deer' && node.amount > 0)
       .filter((node) => {
@@ -1783,7 +1788,7 @@ function scheduleCalmCompanionBehavior(state: GameState): GameState {
     const line = unit.id === 'ara'
       ? '들꽃이 바람에 살랑살랑 흔들리고 있어.'
       : '숲에서 작은 새소리가 들려. 잠깐 귀 기울여 보자.'
-    const started = startCalmCompanionPause(state, unit.id, unit.id === 'ara' ? 'flower_pause' : 'wildlife_watch', spot, line)
+    const started = startCalmCompanionPause(state, companionId, companionId === 'ara' ? 'flower_pause' : 'wildlife_watch', spot, line)
     if (started !== state) return started
   }
 

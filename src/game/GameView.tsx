@@ -1367,7 +1367,7 @@ function drawDailyMomentScene(
   ctx.restore()
 }
 
-function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season']) {
+function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point) {
   const p = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
@@ -1380,14 +1380,18 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   ctx.globalAlpha = season === '겨울' && plantSpecies.includes(species) ? .72 : 1
   const isFlyingButterfly = butterflySpecies.includes(species)
   const isFlyingBird = birdSpecies.includes(species)
+  const companionDistance = nearbyCompanion ? Math.hypot(marker.x - nearbyCompanion.x, marker.y - nearbyCompanion.y) : Infinity
+  const startledBird = isFlyingBird && companionDistance < 3.8
+  const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2
+  const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5
   const flightBob = isFlyingButterfly
-    ? Math.sin(time / 170 + marker.x * .9) * 4.2
-    : isFlyingBird ? Math.sin(time / 300 + marker.y) * 2.4 : 0
+    ? Math.sin(time / (flutteringButterfly ? 72 : 170) + marker.x * .9) * (flutteringButterfly ? 7.2 : 4.2)
+    : isFlyingBird ? Math.sin(time / (startledBird ? 105 : 300) + marker.y) * (startledBird ? 5.4 : 2.4) : 0
   ctx.translate(p.x, p.y - 6 - flightBob)
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
-  const sway = Math.sin(time / (isFlyingButterfly ? 260 : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? .25 : .7)
+  const sway = Math.sin(time / (isFlyingButterfly ? (flutteringButterfly ? 90 : 260) : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? (flutteringButterfly ? .9 : .25) : .7)
   if (marker.bonded) {
     const bondGlow = ctx.createRadialGradient(0, -15, 2, 0, -15, 33)
     bondGlow.addColorStop(0, 'rgba(255,225,137,.42)')
@@ -1413,7 +1417,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       const w = h * bird.naturalWidth / bird.naturalHeight
       ctx.save()
       ctx.translate(sway, (species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2) + Math.sin(time / 480 + marker.x) * 1.5)
-      ctx.rotate((['magpie','crimsonPheasant'].includes(species) ? -.08 : .04) + Math.sin(time / 880 + marker.y) * .07)
+      ctx.rotate((['magpie','crimsonPheasant'].includes(species) ? -.08 : .04) + Math.sin(time / (startledBird ? 170 : 880) + marker.y) * (startledBird ? .2 : .07))
       if (species === 'blackSwan') ctx.filter = 'brightness(.38) saturate(.7)'
       if (species === 'snowyOwl') ctx.filter = 'brightness(1.4) saturate(.35)'
       ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
@@ -1444,7 +1448,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
     }
   } else if (mammalSpecies.includes(species)) {
-    const step = Math.sin(time / (species === 'riverOtter' ? 430 : 680) + marker.x) * 1.8
+    const step = alertMammal ? 0 : Math.sin(time / (species === 'riverOtter' ? 430 : 680) + marker.x) * 1.8
     if (species === 'whiteStag') {
       ctx.fillStyle = '#f0ead3'; ctx.beginPath(); ctx.ellipse(0,-11,11,6,-.12,0,Math.PI*2); ctx.arc(8,-17,5,0,Math.PI*2); ctx.fill()
       ctx.fillStyle='#e0d9c3';ctx.beginPath();ctx.moveTo(7,-20);ctx.lineTo(4,-29);ctx.lineTo(11,-22);ctx.moveTo(12,-20);ctx.lineTo(17,-28);ctx.lineTo(15,-19);ctx.closePath();ctx.fill()
@@ -2450,7 +2454,16 @@ export default function GameView() {
       const position=natureMarkerPosition(marker,animationTimeRef.current)
       if(position.x<renderMinX||position.x>renderMaxX||position.y<renderMinY||position.y>renderMaxY)continue
       const movingMarker={...marker,...position,bonded:(current.natureBonds??[]).includes(marker.species)}
-      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season)})
+      const nearestCompanion = sceneUnits
+        .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
+        .sort((a, b) => Math.hypot(a.x - position.x, a.y - position.y) - Math.hypot(b.x - position.x, b.y - position.y))[0]
+      const reactionRadius = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species) ? 3.8
+        : ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species) ? 5.2
+        : ['whiteStag','riverOtter','silverFox','mountainCat'].includes(marker.species) ? 5.5 : 0
+      const nearbyCompanion = nearestCompanion && reactionRadius > 0 && Math.hypot(nearestCompanion.x - position.x, nearestCompanion.y - position.y) < reactionRadius
+        ? { x: nearestCompanion.x, y: nearestCompanion.y }
+        : undefined
+      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season,nearbyCompanion)})
     }
 
     for (const building of current.buildings) {
@@ -2511,8 +2524,13 @@ export default function GameView() {
     }
     for (const unit of sceneUnits) {
       const visual = visualUnitsRef.current[unit.id] ?? unit
-      const nearestWildlife = ambientAnimals
-        .map((animal) => ambientAnimalPosition(animal, animationTimeRef.current))
+      const nearbyWildlife = [
+        ...ambientAnimals.map((animal) => ambientAnimalPosition(animal, animationTimeRef.current)),
+        ...natureMarkers
+          .filter((marker) => ['rabbit','squirrel','whiteStag','riverOtter','silverFox','mountainCat','bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl','butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species))
+          .map((marker) => natureMarkerPosition(marker, animationTimeRef.current)),
+      ]
+      const nearestWildlife = nearbyWildlife
         .sort((a, b) => Math.hypot(a.x - visual.x, a.y - visual.y) - Math.hypot(b.x - visual.x, b.y - visual.y))[0]
       const wildlifeLookDirection = nearestWildlife && Math.hypot(nearestWildlife.x - visual.x, nearestWildlife.y - visual.y) < 5.8
         ? (nearestWildlife.x < visual.x ? -1 : 1) as -1 | 1

@@ -51,8 +51,8 @@ assert(viewSource.includes('function drawProceduralTreeCanopy') && viewSource.in
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 assert(viewSource.includes("gameWeather === 'sunny'") && viewSource.includes("gameWeather === 'cloudy'") && viewSource.includes('<Moon'), '상단 상태 아이콘은 밤·맑음·흐림·비에 맞춰 구분')
-assert(viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway)') && viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway, .84)'), '나무 전경 가림은 기본 렌더러와 같은 절차적 수관 형태를 재사용')
-assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && viewSource.includes('Every animal is anchored to a walkable ground tile'), '다람쥐와 토끼는 그림자와 함께 지면 접점에 고정')
+assert(viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway, 1, treeVariant)') && viewSource.includes('drawProceduralTreeCanopy(ctx, current.season, sway, .84, treeVariant)'), '전경 나무 가림도 같은 변형 수관 형태를 재사용')
+assert(viewSource.includes('ctx.translate(p.x, p.y - (animal.species === \'rabbit\' ? hop') && viewSource.includes('drawAmbientRabbit(ctx, animal') && viewSource.includes('drawAmbientSquirrel(ctx, animal'), '토끼와 다람쥐는 지면 그림자와 관절형 신체로 렌더링')
 assert(viewSource.includes('const sunX = width * .86') && viewSource.includes('const cloudDrift'), '맑은 날 태양과 흐린 날 구름을 캔버스 상단에 표시')
 assert(viewSource.includes('const renderMinX') && viewSource.includes('visibleNodes'), '확장 맵은 카메라 주변만 렌더링')
 assert(viewSource.includes('Soft, irregular ground-cover patches') && viewSource.includes('bladeCount = 5 +') && viewSource.includes('if (detail > .16)') && viewSource.includes('leafX'), '초지에 더 촘촘한 풀 무리·낮은 잎·드문 꽃 디테일 추가')
@@ -69,7 +69,7 @@ assert(!viewSource.includes('const roll = seeded(current.seed, x, y, 3301)') && 
 assert(!source.includes('Math.hypot(offset.x, offset.y) > 5.1 && random01(seed, x, y, 3201)'), '자원 나무 군락의 바깥 나무도 무작위로 솎지 않고 배치 패턴 유지')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
 assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
-assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && !viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐를 공중으로 띄우는 임시 가지 오프셋을 제거')
+assert(viewSource.includes('ctx.translate(p.x, p.y - (animal.species === \'rabbit\' ? hop') && !viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐와 토끼는 지면에 붙은 상태에서 독립 다리·꼬리 동작')
 assert(!viewSource.includes('drawImageWithHorizontalBleed') && !viewSource.includes('worldArtRef.current.tree') && !viewSource.includes('worldArtRef.current.rock'), '나무와 돌 렌더링은 잘린 원본 비트맵에 의존하지 않음')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.
@@ -582,7 +582,7 @@ assert(viewSource.includes('nature-encounter-card') && viewSource.includes('natu
 assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
 assert(viewSource.includes('function drawProceduralRock') && viewSource.includes('stone: [') && viewSource.includes('copper: [') && viewSource.includes('iron: ['), '배경 돌과 광물은 독립적인 닫힌 외곽과 재질별 면 색상으로 그림')
 assert(!viewSource.includes('sourceEdgeRatio') && !viewSource.includes('centerSourceWidth') && !viewSource.includes('drawImageWithHorizontalBleed'), '좌우 이미지 조각을 반사해 붙이는 임시 보정 함수를 완전히 제거')
-assert(viewSource.includes('drawProceduralTree(ctx, current.season, sway)') && viewSource.includes('drawProceduralTree(ctx, current.season, sway, .84)'), '자원 나무와 배경 나무는 동일한 크기 체계의 절차적 모델을 사용')
+assert(viewSource.includes('drawProceduralTree(ctx, current.season, sway, 1, treeVariant)') && viewSource.includes('drawProceduralTree(ctx, current.season, sway, .84, treeVariant)'), '자원 나무와 배경 나무는 같은 절차적 입체 모델과 자연스러운 수형 변형을 사용')
 assert(viewSource.includes('function natureMarkerPosition') && viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('butterfly ? 1.6 : bird ? 1.35'), '나비와 새는 빠르고 넓은 범위로 움직이며 클릭 위치도 함께 따라감')
 assert(viewSource.includes("addPatch('butterfly', meadow(0), 1") && viewSource.includes("addPatch('swallowtail', meadow(2), 1") && viewSource.includes("addPatch('monarch', meadow(1), 1"), '나비 표식은 세 서식지에 각각 한 마리씩만 배치')
 assert(viewSource.includes('for (let i = 0; i < 1; i += 1) {\n        const butterfly = ambientButterflyPosition') && viewSource.includes('Array.from({ length: 1 }, (_, index) => ambientButterflyPosition'), '시작 마을의 별도 나비 무리는 한 마리로 제한')
@@ -625,11 +625,11 @@ assert(viewSource.includes('function createScenicTreePoints') && viewSource.incl
 assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('const insectSpecies') && viewSource.includes('const plantSpecies'), '곤충·식물의 형태를 그림자와 음영을 넣은 2.5D 도형으로 렌더링')
 
 // Original wildlife art is used at a larger size and with depth/shadows.
-assert(viewSource.includes('animal.species === \'rabbit\' ? 57 : 63') && viewSource.includes('ctx.shadowBlur = 7'), '토끼·다람쥐의 원본 일러스트 크기와 입체 음영 복원')
-assert(viewSource.includes('const deerH = 55') && viewSource.includes('deerArt'), '사슴 원본 일러스트를 큰 크기와 그림자로 렌더링')
+assert(viewSource.includes('function drawAmbientRabbit') && viewSource.includes('function drawAmbientSquirrel') && viewSource.includes('drawAmbientRabbit(ctx, animal, time, moving, hop)'), '토끼·다람쥐는 단일 비트맵 대신 몸통·머리·귀·다리·꼬리가 따로 움직이는 관절형 드로잉')
+assert(viewSource.includes('function drawDeerRig') && viewSource.includes('drawDeerRig(ctx, animationTimeRef.current + node.x * 120') && !viewSource.includes('const deerH = 55'), '사슴은 목·머리·뿔·네 다리를 분리한 절차적 애니메이션으로 렌더링')
 assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number)") && viewSource.includes('const x = node.x + xWave * 2.35') && viewSource.includes('const y = node.y + yWave * 1.05'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
 assert(viewSource.includes('deerMotion?.screenDx') && viewSource.includes('deerMotion?.screenDy') && viewSource.includes('applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴 그림 전체를 실제 화면 이동 벡터에 맞춰 회전시키고 걸음·몸 흔들림을 동기화')
-assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.includes('const h = 27 + (i % 2) * 4'), '새와 나비는 작은 단일 평면 아이콘이 아니라 무리와 큰 원본 그림으로 표시')
+assert(viewSource.includes('function drawBirdRig') && viewSource.includes('function drawButterflyRig') && viewSource.includes('drawBirdRig(ctx, animationTimeRef.current + bird.phase * 28') && viewSource.includes('drawButterflyRig(ctx, animationTimeRef.current + phase * 17'), '새의 양쪽 날개와 나비의 네 날개가 각각 독립적으로 움직이는 애니메이션')
 
 // Materials and construction must be earned, and the build must take time.
 let economy = world.newGame(8821)

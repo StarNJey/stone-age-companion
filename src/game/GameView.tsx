@@ -1368,7 +1368,7 @@ function drawDailyMomentScene(
 }
 
 function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point) {
-  const p = iso(marker.x, marker.y)
+  const basePoint = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
   const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher', 'heron', 'egret', 'crane', 'owl', 'woodpecker', 'pheasant', 'swallow', 'blackSwan', 'crimsonPheasant', 'snowyOwl']
@@ -1384,10 +1384,28 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const startledBird = isFlyingBird && companionDistance < 3.8
   const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2
   const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5
+  // Butterflies ease into a loose orbit around a visitor instead of snapping to a new point.
+  const orbitProximity = flutteringButterfly ? Math.max(0, Math.min(1, (5.2 - companionDistance) / 2.8)) : 0
+  const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)
+  const orbitAngle = time / 1750 + marker.x * .73 + marker.y * .41
+  const orbitTarget = nearbyCompanion
+    ? iso(nearbyCompanion.x + Math.cos(orbitAngle) * 2.25, nearbyCompanion.y + Math.sin(orbitAngle) * 1.25)
+    : basePoint
+  const p = {
+    x: basePoint.x + (orbitTarget.x - basePoint.x) * orbitBlend,
+    y: basePoint.y + (orbitTarget.y - basePoint.y) * orbitBlend,
+  }
+  // Nearby birds share one gentle take-off pulse, so a small group responds together.
+  const flockPulse = startledBird && nearbyCompanion
+    ? Math.max(0, Math.sin(time / 430 + nearbyCompanion.x * .6 + nearbyCompanion.y * .4))
+    : 0
+  const awayX = nearbyCompanion ? (marker.x - nearbyCompanion.x) / Math.max(.001, companionDistance) : 0
+  const birdDriftX = isFlyingBird ? awayX * flockPulse * 4.2 : 0
+  const birdLift = isFlyingBird ? flockPulse * 8.5 : 0
   const flightBob = isFlyingButterfly
     ? Math.sin(time / (flutteringButterfly ? 72 : 170) + marker.x * .9) * (flutteringButterfly ? 7.2 : 4.2)
     : isFlyingBird ? Math.sin(time / (startledBird ? 105 : 300) + marker.y) * (startledBird ? 5.4 : 2.4) : 0
-  ctx.translate(p.x, p.y - 6 - flightBob)
+  ctx.translate(p.x + birdDriftX, p.y - 6 - flightBob - birdLift)
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
@@ -1449,23 +1467,35 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     }
   } else if (mammalSpecies.includes(species)) {
     const step = alertMammal ? 0 : Math.sin(time / (species === 'riverOtter' ? 430 : 680) + marker.x) * 1.8
+    const alertTilt = alertMammal
+      ? -.14 + Math.sin(time / 900 + marker.x) * .035
+      : Math.sin(time / 1900 + marker.x) * .012
     if (species === 'whiteStag') {
-      ctx.fillStyle = '#f0ead3'; ctx.beginPath(); ctx.ellipse(0,-11,11,6,-.12,0,Math.PI*2); ctx.arc(8,-17,5,0,Math.PI*2); ctx.fill()
-      ctx.fillStyle='#e0d9c3';ctx.beginPath();ctx.moveTo(7,-20);ctx.lineTo(4,-29);ctx.lineTo(11,-22);ctx.moveTo(12,-20);ctx.lineTo(17,-28);ctx.lineTo(15,-19);ctx.closePath();ctx.fill()
-      ctx.strokeStyle='#9d8868';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(9,-22);ctx.lineTo(7,-31);ctx.lineTo(4,-33);ctx.moveTo(8,-27);ctx.lineTo(3,-29);ctx.moveTo(12,-22);ctx.lineTo(17,-31);ctx.lineTo(20,-32);ctx.moveTo(15,-27);ctx.lineTo(20,-29);ctx.stroke()
-      ctx.fillStyle='#433b33';ctx.beginPath();ctx.arc(10,-18,1,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle = '#f0ead3'; ctx.beginPath(); ctx.ellipse(0,-11,11,6,-.12,0,Math.PI*2); ctx.fill()
+      ctx.save(); ctx.translate(8,-17); ctx.rotate(alertTilt)
+      ctx.fillStyle='#e0d9c3';ctx.beginPath();ctx.ellipse(0,0,5,4.4,-.1,0,Math.PI*2);ctx.moveTo(-1,-2);ctx.lineTo(-4,-12);ctx.lineTo(2,-4);ctx.moveTo(3,-2);ctx.lineTo(8,-11);ctx.lineTo(6,-1);ctx.closePath();ctx.fill()
+      ctx.strokeStyle='#9d8868';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(-2,-12);ctx.lineTo(-5,-14);ctx.moveTo(-1,-8);ctx.lineTo(-6,-10);ctx.moveTo(3,-3);ctx.lineTo(8,-12);ctx.lineTo(11,-13);ctx.moveTo(6,-8);ctx.lineTo(11,-10);ctx.stroke()
+      ctx.fillStyle='#433b33';ctx.beginPath();ctx.arc(2,-1,1,0,Math.PI*2);ctx.fill()
+      ctx.restore()
       ctx.strokeStyle='#cabd9e';ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-6+step,-1);ctx.moveTo(5,-6);ctx.lineTo(6-step,-1);ctx.stroke()
     } else if (species === 'riverOtter') {
       const fur=ctx.createLinearGradient(-12,-17,12,-3);fur.addColorStop(0,'#b68c5b');fur.addColorStop(1,'#604b37')
-      ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(0,-10,13,5.5,-.16,0,Math.PI*2);ctx.arc(10,-14,4.4,0,Math.PI*2);ctx.moveTo(-10,-11);ctx.quadraticCurveTo(-19,-10,-20,-4);ctx.stroke();ctx.fill()
-      ctx.fillStyle='#e6d5b6';ctx.beginPath();ctx.ellipse(10,-11,3,2,0,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(0,-10,13,5.5,-.16,0,Math.PI*2);ctx.moveTo(-10,-11);ctx.quadraticCurveTo(-19,-10,-20,-4);ctx.stroke();ctx.fill()
+      ctx.save();ctx.translate(10,-14);ctx.rotate(alertTilt)
+      ctx.fillStyle=fur;ctx.beginPath();ctx.arc(0,0,4.4,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#e6d5b6';ctx.beginPath();ctx.ellipse(1,3,3,2,0,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#332d27';ctx.beginPath();ctx.arc(2,-1,1,0,Math.PI*2);ctx.fill()
+      ctx.restore()
       ctx.strokeStyle='#806043';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+step,-1);ctx.moveTo(5,-6);ctx.lineTo(7-step,-1);ctx.stroke()
     } else {
       const fox=species==='silverFox'
       const coat=ctx.createLinearGradient(-12,-20,13,-2);coat.addColorStop(0,fox?'#e0ddd4':'#a9a39a');coat.addColorStop(.55,fox?'#9c9992':'#686d69');coat.addColorStop(1,fox?'#6b625c':'#393d3b')
-      ctx.fillStyle=coat;ctx.beginPath();ctx.ellipse(-1,-10,10,6,-.12,0,Math.PI*2);ctx.arc(8,-15,5,0,Math.PI*2);ctx.fill()
-      ctx.fillStyle=fox?'#d2b7a2':'#8e9692';ctx.beginPath();ctx.moveTo(5,-19);ctx.lineTo(3,-28);ctx.lineTo(10,-21);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(11,-19);ctx.lineTo(16,-27);ctx.lineTo(15,-17);ctx.closePath();ctx.fill()
-      ctx.fillStyle='#e9e2d4';ctx.beginPath();ctx.ellipse(10,-12,3.3,2.1,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#262523';ctx.beginPath();ctx.arc(10,-16,1,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle=coat;ctx.beginPath();ctx.ellipse(-1,-10,10,6,-.12,0,Math.PI*2);ctx.fill()
+      ctx.save();ctx.translate(8,-15);ctx.rotate(alertTilt)
+      ctx.fillStyle=coat;ctx.beginPath();ctx.ellipse(0,0,5,5,0,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle=fox?'#d2b7a2':'#8e9692';ctx.beginPath();ctx.moveTo(-3,-3);ctx.lineTo(-5,-12);ctx.lineTo(1,-5);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(2,-3);ctx.lineTo(7,-11);ctx.lineTo(6,-1);ctx.closePath();ctx.fill()
+      ctx.fillStyle='#e9e2d4';ctx.beginPath();ctx.ellipse(2,3,3.3,2.1,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#262523';ctx.beginPath();ctx.arc(2,-1,1,0,Math.PI*2);ctx.fill()
+      ctx.restore()
       ctx.strokeStyle=fox?'#776052':'#5b5d58';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+step,-1);ctx.moveTo(3,-6);ctx.lineTo(5-step,-1);ctx.stroke()
       ctx.fillStyle=fox?'#ece0cf':'#c3c8c1';ctx.beginPath();ctx.ellipse(-11,-10,5,2.5,-.3,0,Math.PI*2);ctx.fill()
     }

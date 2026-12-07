@@ -50,6 +50,9 @@ export type Unit = Point & {
   targetId: string | null
   order: 'idle' | 'move' | 'gather' | 'hunt' | 'build' | 'social' | 'sleep'
   progress: number
+  /** Player-directed gathering pauses at the resource until the player starts each work action. */
+  manualGather?: boolean
+  gatheringStarted?: boolean
   health: number
   autonomous: boolean
   role: WorkerRole
@@ -1400,7 +1403,7 @@ function routeAdjacent(unit: Unit, target: Point, state: GameState): Point[] {
 export function orderMove(state: GameState, unitId: UnitId, point: Point): GameState {
   const movingUnit = state.units.find((unit) => unit.id === unitId)
   if (movingUnit && (movingUnit.ageDays ?? 420) < 48) return addLog(state, `${movingUnit.name}은(는) 아직 어려서 혼자 이동할 수 없습니다.`)
-  const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, companionTask: null, companionTaskTarget: undefined }))
+  const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, manualGather: false, gatheringStarted: false, companionTask: null, companionTaskTarget: undefined }))
   return addLog({ ...state, units }, `${state.units.find((unit) => unit.id === unitId)?.name ?? '주민'}에게 이동을 지시했습니다.`)
 }
 
@@ -1424,6 +1427,8 @@ export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameS
       targetId: null,
       order: 'move' as const,
       progress: 0,
+      manualGather: false,
+      gatheringStarted: false,
       companionTask: null,
       companionTaskTarget: undefined,
     })),
@@ -1487,8 +1492,23 @@ export function orderGather(state: GameState, unitId: UnitId, nodeId: string): G
   const path = routeAdjacent(unit, target, state)
   if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')
   const order: Unit['order'] = target.kind === 'deer' ? 'hunt' : 'gather'
-  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, companionTask: null, companionTaskTarget: undefined } : item)
+  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: item.id === 'aru' || item.id === 'ara', gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
   return addLog({ ...state, units }, `${unit.name}: ${resourceLabel(target.kind)}을(를) 시작합니다.`)
+}
+
+/** Starts one deliberate gathering action after a companion has reached the resource. */
+export function startGathering(state: GameState, unitId: UnitId): GameState {
+  const unit = state.units.find((item) => item.id === unitId)
+  if (!unit || unit.order !== 'gather' || !unit.manualGather || !unit.targetId) return state
+  const target = state.nodes.find((item) => item.id === unit.targetId && item.amount > 0)
+  if (!target) return state
+  if (unit.path.length > 0 || distance(unit, target) > 1) return addLog(state, `${unit.name}이(가) 자원 가까이 다가가고 있어요.`)
+  if (requiresStoneAxe(target.kind) && (state.stoneAxeDurability ?? 0) <= 0) {
+    return addLog(state, '돌도끼가 필요해요. 새 도구를 만든 뒤 다시 시도해 주세요.')
+  }
+  if (unit.gatheringStarted) return state
+  const units = state.units.map((item) => item.id === unitId ? { ...item, gatheringStarted: true, progress: 0 } : item)
+  return { ...state, units }
 }
 
 function resourceLabel(kind: ResourceKind): string {
@@ -2284,6 +2304,8 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next = processCompanionTasks(next)
     for (const unit of next.units) {
       if (!unit.targetId || !['gather', 'hunt', 'build'].includes(unit.order)) continue
+      // Aru and Ara pause beside a resource until the player starts the action.
+      if (unit.order === 'gather' && unit.manualGather && !unit.gatheringStarted) continue
       if (unit.order === 'build') {
         const building = next.buildings.find((item) => item.id === unit.targetId)
         if (building && building.progress < 100 && distance(unit, building) <= 1) {
@@ -2347,7 +2369,14 @@ export function tickGame(state: GameState, speed = 1): GameState {
           next.stock[key] += yieldAmount
           if (usesStoneAxe) next.stoneAxeDurability = Math.max(0, (next.stoneAxeDurability ?? 0) - 1)
           if (['berry', 'fish', 'tree', 'stone'].includes(target.kind)) next.knowledge += 1
-          if (target.amount <= 0) { unit.targetId = null; unit.order = 'idle'; unit.progress = 0 }
+          if (target.amount <= 0) {
+            unit.targetId = null; unit.order = 'idle'; unit.progress = 0
+            unit.manualGather = false; unit.gatheringStarted = false
+          } else if (unit.manualGather) {
+            // One player-triggered action yields one harvest, then pauses again.
+            unit.progress = 0
+            unit.gatheringStarted = false
+          }
           if (usesStoneAxe && next.stoneAxeDurability === 0) {
             // The broken handle and stone flakes can be reused for the next tool,
             // preventing a soft-lock when the last axe use was spent on one resource type.

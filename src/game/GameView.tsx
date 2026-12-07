@@ -88,79 +88,117 @@ function drawProceduralTreeCanopy(
   ctx.save()
   ctx.scale(size, size)
   ctx.translate(sway, 0)
-  const greens = season === '가을'
-    ? ['#8d7548', '#b08b4d', '#708348', '#c19a57', '#647a43']
+
+  const palette = season === '가을'
+    ? { base: '#786844', light: '#c09a58', mid: '#9b854c', dark: '#4f673b', leaf: '#c7a25d' }
     : season === '겨울'
-      ? ['#60745a', '#718565', '#536d55', '#89966b', '#52684d']
+      ? { base: '#536b50', light: '#91a071', mid: '#71865f', dark: '#3b5941', leaf: '#a7b48a' }
       : season === '봄'
-        ? ['#78a852', '#91ba65', '#568743', '#a8c96e', '#4b7b3f']
-        : ['#5f9148', '#7da955', '#4d813f', '#91b95f', '#48783c']
+        ? { base: '#527f43', light: '#a7c96f', mid: '#7da653', dark: '#385f36', leaf: '#b5d77a' }
+        : { base: '#4b793e', light: '#9fbe65', mid: '#739c4e', dark: '#345b34', leaf: '#a8c96f' }
 
-  const silhouette = new Path2D()
-  silhouette.moveTo(-47, -48)
-  silhouette.bezierCurveTo(-59, -57, -56, -75, -46, -83)
-  silhouette.bezierCurveTo(-52, -98, -36, -109, -21, -104)
-  silhouette.bezierCurveTo(-15, -121, 5, -124, 18, -111)
-  silhouette.bezierCurveTo(34, -114, 50, -101, 46, -85)
-  silhouette.bezierCurveTo(61, -74, 57, -56, 42, -49)
-  silhouette.bezierCurveTo(20, -39, -25, -40, -47, -48)
-  silhouette.closePath()
+  // One continuous crown silhouette: broad, asymmetrical and finished on both sides.
+  const crown = new Path2D()
+  crown.moveTo(-48, -43)
+  crown.bezierCurveTo(-61, -51, -61, -67, -52, -79)
+  crown.bezierCurveTo(-57, -95, -43, -107, -27, -105)
+  crown.bezierCurveTo(-22, -120, -5, -125, 8, -116)
+  crown.bezierCurveTo(24, -124, 43, -113, 45, -98)
+  crown.bezierCurveTo(60, -91, 63, -73, 53, -61)
+  crown.bezierCurveTo(58, -47, 43, -38, 28, -40)
+  crown.bezierCurveTo(11, -33, -28, -34, -48, -43)
+  crown.closePath()
 
-  const body = ctx.createRadialGradient(-19, -104, 5, -2, -78, 77)
-  body.addColorStop(0, '#9fc56b')
-  body.addColorStop(.38, greens[1])
-  body.addColorStop(.78, greens[0])
-  body.addColorStop(1, '#315c35')
-  ctx.fillStyle = body
-  ctx.shadowColor = 'rgba(27,48,27,.22)'
-  ctx.shadowBlur = 5
+  const base = ctx.createRadialGradient(-20, -108, 4, -3, -77, 83)
+  base.addColorStop(0, palette.light)
+  base.addColorStop(.32, palette.mid)
+  base.addColorStop(.78, palette.base)
+  base.addColorStop(1, palette.dark)
+  ctx.fillStyle = base
+  ctx.shadowColor = 'rgba(24,42,25,.25)'
+  ctx.shadowBlur = 6
   ctx.shadowOffsetY = 4
-  ctx.fill(silhouette)
+  ctx.fill(crown)
   ctx.shadowColor = 'transparent'
   ctx.shadowBlur = 0
   ctx.shadowOffsetY = 0
-  ctx.strokeStyle = 'rgba(37,72,39,.54)'
-  ctx.lineWidth = 1.8
-  ctx.stroke(silhouette)
 
-  const clusters: Array<[number, number, number, number, number]> = [
-    [-34,-82,17,17,0],[-18,-97,20,18,2],[5,-101,21,18,1],[28,-89,18,18,3],
-    [42,-70,14,16,0],[-42,-64,14,15,2],[-22,-72,20,18,1],[1,-79,21,19,0],
-    [24,-68,18,17,2],[-9,-53,17,12,3],[14,-52,16,12,1],
+  ctx.save()
+  ctx.clip(crown)
+
+  // Broad connected color planes create depth without a pile of round "bubble" leaves.
+  const shadowPlane = new Path2D()
+  shadowPlane.moveTo(-66,-73)
+  shadowPlane.bezierCurveTo(-38,-88,-20,-76,-6,-83)
+  shadowPlane.bezierCurveTo(12,-91,35,-78,66,-63)
+  shadowPlane.lineTo(70,8); shadowPlane.lineTo(-70,8); shadowPlane.closePath()
+  const shadow = ctx.createLinearGradient(0,-85,0,-35)
+  shadow.addColorStop(0,'rgba(43,75,42,0)')
+  shadow.addColorStop(.55,'rgba(28,61,36,.12)')
+  shadow.addColorStop(1,'rgba(24,49,31,.43)')
+  ctx.fillStyle=shadow
+  ctx.fill(shadowPlane)
+
+  const lightPlane = new Path2D()
+  lightPlane.moveTo(-58,-79)
+  lightPlane.bezierCurveTo(-43,-112,-13,-118,6,-101)
+  lightPlane.bezierCurveTo(-10,-91,-19,-79,-36,-76)
+  lightPlane.bezierCurveTo(-45,-68,-53,-70,-58,-79)
+  lightPlane.closePath()
+  ctx.fillStyle='rgba(194,220,132,.24)'
+  ctx.fill(lightPlane)
+
+  const rightPlane = new Path2D()
+  rightPlane.moveTo(1,-108)
+  rightPlane.bezierCurveTo(25,-123,48,-105,49,-88)
+  rightPlane.bezierCurveTo(57,-72,43,-60,25,-61)
+  rightPlane.bezierCurveTo(17,-72,11,-87,1,-108)
+  rightPlane.closePath()
+  ctx.fillStyle='rgba(36,75,40,.18)'
+  ctx.fill(rightPlane)
+
+  // Fine tapered leaves grouped along branches; their pointed ends read as foliage,
+  // while their low contrast keeps the canopy from looking like polka-dot spheres.
+  const leafRows: Array<[number, number, number, number]> = [
+    [-43,-86,5,-.7],[-30,-100,6,-.35],[-15,-107,5,.2],[1,-111,6,.45],
+    [20,-106,5,.7],[38,-93,5,1],[-48,-68,5,-.9],[-32,-75,6,-.35],
+    [-14,-83,5,.1],[5,-88,6,.6],[25,-79,5,.9],[43,-70,5,1.1],
+    [-35,-55,5,-.4],[-15,-59,6,.15],[7,-62,5,.55],[28,-57,5,1],
   ]
-  for (const [x, y, rx, ry, tone] of clusters) {
-    const shade = ctx.createRadialGradient(x - rx * .35, y - ry * .42, 1, x, y, Math.max(rx, ry) * 1.12)
-    shade.addColorStop(0, '#b4d77b')
-    shade.addColorStop(.26, greens[(tone + 1) % greens.length])
-    shade.addColorStop(.72, greens[tone])
-    shade.addColorStop(1, '#315d35')
-    ctx.fillStyle = shade
+  for (let i=0;i<leafRows.length;i+=1) {
+    const [x,y,length,angle]=leafRows[i]
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.rotate(angle)
+    ctx.fillStyle=i%4===0?palette.leaf:i%4===1?palette.light:i%4===2?palette.mid:'#5f8b45'
     ctx.beginPath()
-    ctx.ellipse(x, y, rx, ry, (x / 90) * .12, 0, Math.PI * 2)
+    ctx.moveTo(-length,0)
+    ctx.quadraticCurveTo(-length*.2,-3.5, length,0)
+    ctx.quadraticCurveTo(length*.05,3.3,-length,0)
+    ctx.closePath()
     ctx.fill()
-    ctx.strokeStyle = 'rgba(223,239,176,.16)'
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.arc(x - 1.5, y - 2, Math.min(rx, ry) * .68, 3.55, 5.15)
-    ctx.stroke()
+    ctx.strokeStyle='rgba(231,241,190,.22)'
+    ctx.lineWidth=.65
+    ctx.beginPath();ctx.moveTo(-length*.7,0);ctx.quadraticCurveTo(0,-.4,length*.72,0);ctx.stroke()
+    ctx.restore()
   }
 
-  const leaves: Array<[number, number, number, number]> = [
-    [-45,-78,5,2.6],[-31,-101,5.8,3],[-10,-112,5.4,2.6],[13,-113,5.8,2.7],
-    [35,-99,5.2,2.8],[49,-77,4.8,2.5],[-48,-60,4.2,2.2],[-27,-59,5.5,2.8],
-    [-4,-88,5.5,2.8],[18,-86,5.2,2.6],[39,-59,4.8,2.5],[-11,-44,5.5,2.4],
-    [12,-43,5,2.5],
-  ]
-  for (let i = 0; i < leaves.length; i += 1) {
-    const [x, y, rx, ry] = leaves[i]
-    ctx.fillStyle = i % 3 === 0 ? '#b4d47a' : i % 3 === 1 ? '#8fb85e' : '#6f9d4e'
-    ctx.beginPath()
-    ctx.ellipse(x, y, rx, ry, -.32 + (i % 4) * .16, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  // A few quiet branch veins tie the foliage into one crown.
+  ctx.strokeStyle='rgba(47,76,39,.34)'
+  ctx.lineWidth=1.3
+  ctx.lineCap='round'
+  ctx.beginPath()
+  ctx.moveTo(-3,-45);ctx.quadraticCurveTo(-18,-66,-39,-80)
+  ctx.moveTo(0,-47);ctx.quadraticCurveTo(10,-68,35,-88)
+  ctx.moveTo(-1,-57);ctx.quadraticCurveTo(-3,-82,1,-105)
+  ctx.stroke()
+
+  ctx.restore()
+  ctx.strokeStyle='rgba(38,69,37,.62)'
+  ctx.lineWidth=1.6
+  ctx.stroke(crown)
   ctx.restore()
 }
-
 function drawProceduralTree(
   ctx: CanvasRenderingContext2D,
   season: GameState['season'],
@@ -396,14 +434,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? .52 : .58
+  const segmentDuration = animal.species === 'rabbit' ? .20 : .23
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .72 : .62))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .84 : .80))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -413,16 +451,16 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
 
 type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean; rare?: boolean }
-type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean }
+type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
 function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
   const butterfly = ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species)
   const bird = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species)
   const fish = ['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout'].includes(marker.species)
-  const phase = time / (butterfly ? 2450 : bird ? 4300 : fish ? 6100 : marker.species === 'desertFox' ? 7200 : 9200) + marker.x * .31 + marker.y * .19
-  const radiusX = butterfly ? 1.35 : bird ? 1.15 : fish ? .62 : marker.species === 'desertFox' ? .48 : marker.species === 'scorpion' ? .28 : .42
-  const radiusY = butterfly ? .82 : bird ? .48 : fish ? .32 : .30
+  const phase = time / (butterfly ? 760 : bird ? 1450 : fish ? 2200 : marker.species === 'desertFox' ? 2400 : 3000) + marker.x * .31 + marker.y * .19
+  const radiusX = butterfly ? 1.6 : bird ? 1.35 : fish ? .78 : marker.species === 'desertFox' ? .75 : marker.species === 'scorpion' ? .38 : .58
+  const radiusY = butterfly ? .95 : bird ? .62 : fish ? .42 : .40
   return { x: marker.x + Math.sin(phase) * radiusX, y: marker.y + Math.cos(phase * .82) * radiusY }
 }
 type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean; feedback?: string }
@@ -455,7 +493,7 @@ function ambientButterflyPosition(seed: number, index: number, time: number): Am
 }
 
 function ambientBirdPosition(seed: number, index: number, time: number): AmbientBird {
-  const progress = ((time / 42000 + index * .38) % 1 + 1) % 1
+  const progress = ((time / 11500 + index * .38) % 1 + 1) % 1
   const tx = MAP_HOME_OFFSET_X - 14 + progress * 28
   const ty = MAP_HOME_OFFSET_Y - 14 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * .45
   const offset = seeded(seed, index * 17 + 5, index * 9 + 2, 931) * .8
@@ -477,15 +515,15 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? .52 : .58
+  const segmentDuration = animal.species === 'rabbit' ? .20 : .23
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .72 : .62)
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .84 : .80)
   const hop = animal.species === 'rabbit'
-    ? (moving ? Math.max(0, Math.sin(t * 12)) * .9 : Math.sin(t * 1.8) * .08)
-    : Math.sin(t * (moving ? 9.5 : .8)) * (moving ? .7 : .16)
+    ? (moving ? Math.max(0, Math.sin(t * 20)) * .9 : Math.sin(t * 1.8) * .08)
+    : Math.sin(t * (moving ? 16 : 1.2)) * (moving ? .7 : .16)
   ctx.save()
   // Every animal is anchored to a walkable ground tile with a visible contact shadow.
   ctx.translate(p.x, p.y + hop)
@@ -742,13 +780,22 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const isFlyingButterfly = butterflySpecies.includes(species)
   const isFlyingBird = birdSpecies.includes(species)
   const flightBob = isFlyingButterfly
-    ? Math.sin(time / 285 + marker.x * .9) * 4.2
-    : isFlyingBird ? Math.sin(time / 510 + marker.y) * 2.4 : 0
+    ? Math.sin(time / 170 + marker.x * .9) * 4.2
+    : isFlyingBird ? Math.sin(time / 300 + marker.y) * 2.4 : 0
   ctx.translate(p.x, p.y - 6 - flightBob)
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
-  const sway = Math.sin(time / (isFlyingButterfly ? 540 : 1750) + marker.x * .8 + marker.y) * (isFlyingButterfly ? .25 : .7)
+  const sway = Math.sin(time / (isFlyingButterfly ? 260 : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? .25 : .7)
+  if (marker.bonded) {
+    const bondGlow = ctx.createRadialGradient(0, -15, 2, 0, -15, 33)
+    bondGlow.addColorStop(0, 'rgba(255,225,137,.42)')
+    bondGlow.addColorStop(.55, 'rgba(255,215,120,.18)')
+    bondGlow.addColorStop(1, 'rgba(255,215,120,0)')
+    ctx.fillStyle = bondGlow; ctx.beginPath(); ctx.arc(0, -15, 33, 0, Math.PI * 2); ctx.fill()
+    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff0b0'
+    ctx.shadowColor = 'rgba(84,61,29,.45)'; ctx.shadowBlur = 4; ctx.fillText('♥', 0, -40); ctx.shadowBlur = 0
+  }
   if (marker.rare) {
     const glow = ctx.createRadialGradient(0, -13, 1, 0, -13, 29)
     glow.addColorStop(0, 'rgba(255,231,157,.34)'); glow.addColorStop(.55, 'rgba(255,216,130,.16)'); glow.addColorStop(1, 'rgba(255,216,130,0)')
@@ -889,7 +936,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       whiteButterfly:['#fff4d8','#d7d9ca','#899e91'], moonMoth:['#d8e9a9','#a3bf83','#688a73'], pearlButterfly:['#fff7e0','#e5c9a7','#b38f7b'],
     }
     const [upper,lower,edge]=palettes[species]??palettes.butterfly
-    const flap=.52+Math.abs(Math.sin(time/92+marker.x))*.48
+    const flap=.5+Math.abs(Math.sin(time/58+marker.x))*.5
     for(const side of [-1,1]){
       const wing=ctx.createLinearGradient(0,-25,side*12,-5);wing.addColorStop(0,upper);wing.addColorStop(1,lower)
       ctx.fillStyle=wing;ctx.strokeStyle=edge;ctx.lineWidth=.85
@@ -1550,7 +1597,7 @@ export default function GameView() {
         ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(phase) * .22)
         const butterflyArt = worldArtRef.current.butterfly
         if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
-          const h = 21; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
+          const h = 19; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
           ctx.drawImage(butterflyArt, -w / 2, -h / 2, w, h)
         } else {
           ctx.fillStyle = ['#d8bd8e', '#c99eaa', '#b9b68a', '#b6a7ce'][i % 4]
@@ -1733,7 +1780,7 @@ export default function GameView() {
     for (const marker of natureMarkers) {
       const position=natureMarkerPosition(marker,animationTimeRef.current)
       if(position.x<renderMinX||position.x>renderMaxX||position.y<renderMinY||position.y>renderMaxY)continue
-      const movingMarker={...marker,...position}
+      const movingMarker={...marker,...position,bonded:(current.natureBonds??[]).includes(marker.species)}
       depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season)})
     }
 

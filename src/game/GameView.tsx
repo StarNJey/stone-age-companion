@@ -3941,6 +3941,15 @@ export default function GameView() {
       setToast(`${clickedUnit.name} 선택됨 · ${clickedUnit.order === 'idle' ? '대기 중' : clickedUnit.order === 'hunt' ? '동물 친구 구경 중' : clickedUnit.order === 'build' ? '건설 중' : '작업 중'}`)
       return
     }
+    const selectedForCommand = current.units.find((unit) => unit.id === current.selectedUnit)
+    const selectedBuildStillActive = selectedForCommand?.order === 'build' && selectedForCommand.targetId
+      ? current.buildings.some((building) => building.id === selectedForCommand.targetId && building.progress < 100)
+      : false
+    const alternateCompanion = selectedBuildStillActive
+      ? current.units.find((unit) => (unit.id === 'aru' || unit.id === 'ara') && unit.id !== selectedForCommand?.id && unit.order !== 'build' && (unit.ageDays ?? 420) >= 48)
+      : undefined
+    const commandUnitId = alternateCompanion?.id ?? current.selectedUnit
+    const commandState = commandUnitId === current.selectedUnit ? current : { ...current, selectedUnit: commandUnitId }
     const clickedBuilding = [...current.buildings].reverse().find((building) => {
       const p = iso(building.x, building.y)
       return Math.hypot(p.x - wx, p.y - 18 - wy) < (building.kind === 'hut' ? 48 : 38)
@@ -3950,12 +3959,12 @@ export default function GameView() {
         setToast('아직 만들고 있어요. 재료를 옮기고 차근차근 완성하고 있어요.')
         return
       }
-      const active = current.units.find((unit) => unit.id === current.selectedUnit)
+      const active = commandState.units.find((unit) => unit.id === commandUnitId)
       if (!active) return
       const alreadyVisited = (current.visitedBuildings ?? []).includes(clickedBuilding.id)
       const distance = Math.abs(active.x - clickedBuilding.x) + Math.abs(active.y - clickedBuilding.y)
       if (distance <= 2.2) {
-        if (!alreadyVisited) setGame(recordBuildingVisit(current, clickedBuilding.id))
+        if (!alreadyVisited) setGame(recordBuildingVisit(commandState, clickedBuilding.id))
         setBuildingEncounter({ buildingId: clickedBuilding.id, kind: clickedBuilding.kind, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyVisited })
         return
       }
@@ -3965,7 +3974,7 @@ export default function GameView() {
       ].sort((a, b) => (Math.abs(a.x - active.x) + Math.abs(a.y - active.y)) - (Math.abs(b.x - active.x) + Math.abs(b.y - active.y)))
       let route: GameState | null = null
       for (const target of candidates) {
-        const attempt = steerUnit(current, active.id, target)
+        const attempt = steerUnit(commandState, active.id, target)
         if (attempt !== current && (attempt.units.find((unit) => unit.id === active.id)?.path.length ?? 0) > 0) { route = attempt; break }
       }
       if (route) {
@@ -4020,8 +4029,8 @@ export default function GameView() {
       const entry = NATURE_GUIDE.find((item) => item.species === species)
       const distance = Math.abs(active.x - targetTile.x) + Math.abs(active.y - targetTile.y)
       if (distance <= 2.2) {
-        const recorded = !alreadyKnown && canObserveNature(current, species)
-        if (recorded) setGame(observeNature(current, species))
+        const recorded = !alreadyKnown && canObserveNature(commandState, species)
+        if (recorded) setGame(observeNature(commandState, species))
         setNatureEncounter({ species, characterId: active.id === 'ara' ? 'ara' : 'aru', alreadyKnown, recorded, rare: Boolean(clickedMarker?.rare) })
         setToast(entry ? `${entry.label}을(를) 만났어요!` : '새로운 자연 친구를 만났어요!')
       } else {
@@ -4031,7 +4040,7 @@ export default function GameView() {
         ].sort((a, b) => (Math.abs(a.x - active.x) + Math.abs(a.y - active.y)) - (Math.abs(b.x - active.x) + Math.abs(b.y - active.y)))
         let route: GameState | null = null
         for (const target of candidates) {
-          const attempt = steerUnit(current, active.id, target)
+          const attempt = steerUnit(commandState, active.id, target)
           if (attempt !== current && (attempt.units.find((unit) => unit.id === active.id)?.path.length ?? 0) > 0) { route = attempt; break }
         }
         if (route) {
@@ -4060,12 +4069,14 @@ export default function GameView() {
         tree: '나무', berry: '열매', deer: '사슴', stone: '돌', fish: '물고기',
         clay: '점토', copper: '구리', tin: '주석', iron: '철광석', fiber: '풀·섬유',
       }
-      setGame(orderGather(current, current.selectedUnit, clickedNode.id))
-      setToast(`${selectedUnit.name}가 ${labels[clickedNode.kind]}을(를) 모으러 가요.`)
+      setGame(orderGather(commandState, commandUnitId, clickedNode.id))
+      const commanded = commandState.units.find((unit) => unit.id === commandUnitId)
+      setToast(`${commanded?.name ?? selectedUnit.name}가 ${labels[clickedNode.kind]}을(를) 모으러 가요.`)
       return
     }
-    setGame((prev) => orderMove(prev, prev.selectedUnit, point))
-    setToast(`${selectedUnit.name}에게 이동을 지시했습니다.`)
+    setGame(orderMove(commandState, commandUnitId, point))
+    const commanded = commandState.units.find((unit) => unit.id === commandUnitId)
+    setToast(`${commanded?.name ?? selectedUnit.name}에게 이동을 지시했습니다.${selectedBuildStillActive ? ' 건설은 다른 친구가 계속하고 있어요.' : ''}`)
   }
 
   function runSimpleBuild(kind: BuildingKind) {

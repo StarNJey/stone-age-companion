@@ -23,6 +23,15 @@ function worldPerspective(y: number) {
 }
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
+function tileColorAt(terrain: ReturnType<typeof terrainAt>, x: number, y: number, seed: number, season: GameState['season']): string {
+  // Tiny seeded color shifts avoid a single flat lime plane without making
+  // individual diamond tiles read as a checkerboard.
+  const variation = terrain === 'grass' || terrain === 'meadow'
+    ? .49 + seeded(seed, x, y, 5506) * .02
+    : .75
+  return tileColor(terrain, variation, season)
+}
+
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
   if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
   if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
@@ -85,11 +94,11 @@ function drawImageWithHorizontalBleed(
   ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
   ctx.restore()
 
-  ctx.drawImage(
-    image,
-    sourceWidth - sourceEdgeWidth, 0, sourceEdgeWidth, cropHeight,
-    x + width - edgeWidth, y, edgeWidth, height,
-  )
+  ctx.save()
+  ctx.translate(x + width, y)
+  ctx.scale(-1, 1)
+  ctx.drawImage(image, sourceWidth - sourceEdgeWidth, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
+  ctx.restore()
 }
 
 type AmbientAnimal = {
@@ -1227,7 +1236,7 @@ export default function GameView() {
         const terrain = terrainAt(x, y, current.seed)
         const p = iso(x, y)
         poly(x, y)
-        const baseColor = tileColor(terrain, .75, current.season)
+        const baseColor = tileColorAt(terrain, x, y, current.seed, current.season)
         ctx.fillStyle = baseColor
         ctx.fill()
         // Keep the ground surface calm and readable; only occasional material
@@ -1320,7 +1329,7 @@ export default function GameView() {
       for (let x = renderMinX; x <= renderMaxX; x += 1) {
         const terrain = terrainAt(x, y, current.seed)
         const point = iso(x, y)
-        const baseColor = tileColor(terrain, .75, current.season)
+        const baseColor = tileColorAt(terrain, x, y, current.seed, current.season)
         const left = point.x - TILE_W / 2
         const right = point.x + TILE_W / 2
         const top = point.y - DEPTH_STEP / 2
@@ -1329,7 +1338,7 @@ export default function GameView() {
         if (x + 1 < MAP_W) {
           const nextTerrain = terrainAt(x + 1, y, current.seed)
           if (nextTerrain !== terrain) {
-            const nextColor = tileColor(nextTerrain, .75, current.season)
+            const nextColor = tileColorAt(nextTerrain, x + 1, y, current.seed, current.season)
             const seamShift = (seeded(current.seed, x, y, 7721) - .5) * 18
             const gradient = ctx.createLinearGradient(right - blendWidth + seamShift, 0, right + blendWidth + seamShift, 0)
             gradient.addColorStop(0, baseColor)
@@ -1345,7 +1354,7 @@ export default function GameView() {
         if (y + 1 < MAP_H) {
           const nextTerrain = terrainAt(x, y + 1, current.seed)
           if (nextTerrain !== terrain) {
-            const nextColor = tileColor(nextTerrain, .75, current.season)
+            const nextColor = tileColorAt(nextTerrain, x, y + 1, current.seed, current.season)
             const seamShift = (seeded(current.seed, x, y, 7722) - .5) * 18
             const gradient = ctx.createLinearGradient(0, bottom - blendWidth + seamShift, 0, bottom + blendWidth + seamShift)
             gradient.addColorStop(0, baseColor)

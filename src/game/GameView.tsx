@@ -265,9 +265,12 @@ function drawProceduralTreeCanopy(
   season: GameState['season'],
   sway = 0,
   size = 1,
+  variant = 0,
 ) {
   ctx.save()
-  ctx.scale(size, size)
+  const widthFactor = variant === 1 ? .88 : variant === 2 ? 1.08 : 1
+  const heightFactor = variant === 1 ? 1.12 : variant === 2 ? .94 : 1
+  ctx.scale(size * widthFactor, size * heightFactor)
   ctx.translate(sway, 0)
   const palette = season === '가을'
     ? { deep: '#604d31', shadow: '#79613b', mid: '#9b8147', light: '#c5a65e', tip: '#d7b86d' }
@@ -289,6 +292,16 @@ function drawProceduralTreeCanopy(
   crown.bezierCurveTo(30, -43, 12, -48, 5, -38)
   crown.bezierCurveTo(1, -34, -1, -34, -4, -38)
   crown.closePath()
+  // Back boughs sit behind the crown, creating visible layers instead of one flat cut-out.
+  const backShade = ctx.createLinearGradient(-42, -110, 44, -42)
+  backShade.addColorStop(0, palette.shadow); backShade.addColorStop(.55, palette.mid); backShade.addColorStop(1, palette.deep)
+  ctx.fillStyle = backShade
+  for (const [x,y,rx,ry,angle] of [[-29,-83,18,24,-.3],[0,-111,22,23,0],[29,-82,19,24,.35]] as number[][]) {
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle)
+    ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2); ctx.fill()
+    ctx.restore()
+  }
+
   const fill = ctx.createLinearGradient(-34, -118, 34, -39)
   fill.addColorStop(0, palette.light)
   fill.addColorStop(.36, palette.mid)
@@ -330,6 +343,25 @@ function drawProceduralTreeCanopy(
     ctx.fill()
     ctx.restore()
   }
+  // Rounded leaf masses overlap like real boughs; each has its own light-facing edge and dark underside.
+  const leafMasses: Array<[number,number,number,number,number]> = [
+    [-28,-79,15,12,-.35],[-14,-94,17,13,-.18],[8,-96,18,13,.2],[29,-78,15,12,.42],
+    [-26,-59,17,11,-.2],[-5,-68,20,12,.05],[19,-59,17,11,.26],[2,-47,15,9,0],
+  ]
+  for (let i=0;i<leafMasses.length;i+=1) {
+    const [x,y,rx,ry,angle]=leafMasses[i]
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle)
+    const mass=ctx.createLinearGradient(-rx,-ry,rx,ry)
+    mass.addColorStop(0,i%3===0?palette.tip:palette.light)
+    mass.addColorStop(.5,palette.mid)
+    mass.addColorStop(1,palette.deep)
+    ctx.fillStyle=mass
+    ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2); ctx.fill()
+    ctx.strokeStyle='rgba(31,59,34,.18)'; ctx.lineWidth=.7
+    ctx.beginPath(); ctx.arc(0,0,rx*.72,Math.PI*1.05,Math.PI*1.85); ctx.stroke()
+    ctx.restore()
+  }
+
   // Small leaf strokes sit on the outer edges of the boughs to give the crown a fine silhouette.
   for (let i=0;i<38;i+=1) {
     const x=-39+((i*37)%79)
@@ -357,6 +389,13 @@ function drawProceduralTreeCanopy(
   ctx.moveTo(1,-47);ctx.quadraticCurveTo(13,-69,34,-82)
   ctx.moveTo(0,-54);ctx.quadraticCurveTo(-2,-84,2,-111)
   ctx.stroke()
+  // Sunlit leaf tips and darker pockets make the crown read as a deep volume.
+  for (let i=0;i<18;i+=1) {
+    const x=-34+((i*29)%69)
+    const y=-108+((i*19)%61)
+    ctx.fillStyle=i%3===0?'rgba(238,220,151,.34)':'rgba(19,43,27,.16)'
+    ctx.beginPath(); ctx.ellipse(x,y,2.3+(i%3),1.2+(i%2)*.6,(i%5-2)*.16,0,Math.PI*2); ctx.fill()
+  }
   ctx.restore()
   ctx.strokeStyle='rgba(35,65,39,.72)'
   ctx.lineWidth=1.25
@@ -368,64 +407,55 @@ function drawProceduralTree(
   season: GameState['season'],
   sway = 0,
   size = 1,
+  variant = 0,
 ) {
+  const widthFactor = variant === 1 ? .88 : variant === 2 ? 1.08 : 1
+  const heightFactor = variant === 1 ? 1.12 : variant === 2 ? .94 : 1
   ctx.save()
-  ctx.scale(size, size)
-  ctx.fillStyle = 'rgba(17,29,21,.20)'
+  ctx.scale(size * widthFactor, size * heightFactor)
+  const ground = ctx.createRadialGradient(0,1,2,0,2,28)
+  ground.addColorStop(0,'rgba(16,27,19,.30)'); ground.addColorStop(.58,'rgba(21,33,23,.16)'); ground.addColorStop(1,'rgba(21,33,23,0)')
+  ctx.fillStyle = ground; ctx.beginPath(); ctx.ellipse(0,3,29,10,0,0,Math.PI*2); ctx.fill()
+  // Exposed roots anchor the tree to the ground plane.
+  ctx.strokeStyle = '#644632'; ctx.lineCap = 'round'; ctx.lineWidth = 5.4
   ctx.beginPath()
-  ctx.ellipse(0, 3, 19, 6, 0, 0, Math.PI * 2)
-  ctx.fill()
+  ctx.moveTo(-1,-5); ctx.quadraticCurveTo(-10,2,-20,4)
+  ctx.moveTo(2,-5); ctx.quadraticCurveTo(11,1,21,4)
+  ctx.moveTo(0,-4); ctx.quadraticCurveTo(-2,1,-6,5)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(194,145,94,.48)'; ctx.lineWidth = 1.25
+  ctx.beginPath(); ctx.moveTo(-8,1); ctx.quadraticCurveTo(-15,4,-19,4); ctx.moveTo(7,1); ctx.quadraticCurveTo(15,4,19,4); ctx.stroke()
 
   const bark = ctx.createLinearGradient(-10, 0, 11, 0)
-  bark.addColorStop(0, '#62412e')
-  bark.addColorStop(.22, '#a36d43')
-  bark.addColorStop(.5, '#c28b58')
-  bark.addColorStop(.78, '#8b5b3b')
-  bark.addColorStop(1, '#583c2b')
-
-  ctx.strokeStyle = '#765036'
-  ctx.lineCap = 'round'
-  ctx.lineWidth = 7
-  ctx.beginPath()
-  ctx.moveTo(-1, -35); ctx.quadraticCurveTo(-11, -48, -25, -66)
-  ctx.moveTo(2, -39); ctx.quadraticCurveTo(13, -52, 25, -68)
-  ctx.stroke()
-  ctx.strokeStyle = 'rgba(213,157,99,.5)'
-  ctx.lineWidth = 2.1
-  ctx.beginPath()
-  ctx.moveTo(-2, -39); ctx.quadraticCurveTo(-12, -51, -22, -64)
-  ctx.moveTo(1, -41); ctx.quadraticCurveTo(12, -54, 22, -66)
-  ctx.stroke()
-
+  bark.addColorStop(0, '#4f382b'); bark.addColorStop(.2, '#8c5b3a'); bark.addColorStop(.48, '#c08b59')
+  bark.addColorStop(.72, '#8a5939'); bark.addColorStop(1, '#493326')
   ctx.fillStyle = bark
   ctx.beginPath()
-  ctx.moveTo(-7, -4)
-  ctx.bezierCurveTo(-10, -15, -7, -32, -8, -49)
-  ctx.quadraticCurveTo(-8, -57, -3, -59)
-  ctx.lineTo(4, -58)
-  ctx.quadraticCurveTo(9, -43, 7, -27)
-  ctx.bezierCurveTo(7, -14, 11, -8, 8, -4)
-  ctx.quadraticCurveTo(3, 0, 0, 1)
-  ctx.quadraticCurveTo(-5, 1, -7, -4)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.strokeStyle = '#805638'
-  ctx.lineWidth = 5
+  ctx.moveTo(-7,-4); ctx.bezierCurveTo(-10,-15,-7,-32,-8,-49)
+  ctx.quadraticCurveTo(-8,-57,-3,-59); ctx.lineTo(4,-58)
+  ctx.quadraticCurveTo(9,-43,7,-27); ctx.bezierCurveTo(7,-14,11,-8,8,-4)
+  ctx.quadraticCurveTo(3,1,0,1); ctx.quadraticCurveTo(-5,1,-7,-4); ctx.closePath(); ctx.fill()
+  // Bark ridges catch light independently from the shaded trunk sides.
+  ctx.strokeStyle = 'rgba(54,36,26,.56)'; ctx.lineWidth = 1.15; ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.moveTo(-4, -3); ctx.quadraticCurveTo(-11, 0, -17, 2)
-  ctx.moveTo(3, -3); ctx.quadraticCurveTo(10, 1, 16, 2)
-  ctx.moveTo(0, -2); ctx.quadraticCurveTo(-1, 1, -3, 3)
+  ctx.moveTo(-5,-52); ctx.quadraticCurveTo(-3,-29,-5,-8)
+  ctx.moveTo(5,-48); ctx.quadraticCurveTo(3,-30,5,-13)
+  ctx.moveTo(0,-42); ctx.quadraticCurveTo(1,-25,0,-6)
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(235,184,122,.48)'
-  ctx.lineWidth = 1.7
-  ctx.beginPath()
-  ctx.moveTo(-3, -48); ctx.quadraticCurveTo(-5, -27, -2, -8)
-  ctx.moveTo(2, -45); ctx.quadraticCurveTo(4, -29, 3, -13)
-  ctx.stroke()
-
+  ctx.strokeStyle = 'rgba(224,175,119,.56)'; ctx.lineWidth = 1.5
+  ctx.beginPath(); ctx.moveTo(-2,-48); ctx.quadraticCurveTo(-4,-30,-2,-10); ctx.stroke()
+  // A small bark knot and moss tuft prevent the trunk from reading as a flat cylinder.
+  ctx.fillStyle = 'rgba(57,39,29,.52)'; ctx.beginPath(); ctx.ellipse(2,-24,2.5,4,.18,0,Math.PI*2); ctx.fill()
+  ctx.strokeStyle = 'rgba(220,172,114,.46)'; ctx.lineWidth = .75; ctx.beginPath(); ctx.arc(2,-24,1.4,0,Math.PI*1.6); ctx.stroke()
+  ctx.fillStyle = season === '겨울' ? '#6f8873' : '#67864d'
+  ctx.beginPath(); ctx.ellipse(-5,-5,3.6,1.35,-.25,0,Math.PI*2); ctx.ellipse(4,-6,2.8,1.1,.2,0,Math.PI*2); ctx.fill()
+  // Branches are visible through the lower crown openings.
+  ctx.strokeStyle = '#765036'; ctx.lineWidth = 6.4
+  ctx.beginPath(); ctx.moveTo(-1,-37); ctx.quadraticCurveTo(-11,-50,-25,-66); ctx.moveTo(2,-39); ctx.quadraticCurveTo(13,-52,25,-68); ctx.stroke()
+  ctx.strokeStyle = 'rgba(213,157,99,.54)'; ctx.lineWidth = 1.65
+  ctx.beginPath(); ctx.moveTo(-2,-39); ctx.quadraticCurveTo(-12,-51,-22,-64); ctx.moveTo(1,-41); ctx.quadraticCurveTo(12,-54,22,-66); ctx.stroke()
   ctx.restore()
-  drawProceduralTreeCanopy(ctx, season, sway, size)
+  drawProceduralTreeCanopy(ctx, season, sway, size, variant)
 }
 
 function drawProceduralRock(ctx: CanvasRenderingContext2D, kind: string = 'stone', size = 1) {
@@ -714,10 +744,246 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
   return { tile: { x: Math.floor(tx), y: Math.floor(ty) }, screen: { x: base.x, y: base.y - 7 + Math.sin(time / 2600 + index) * .65 }, phase }
 }
 
-function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement, nearbyCompanion?: Point) {
+
+function drawBirdRig(ctx: CanvasRenderingContext2D, time: number, species: NatureSpecies, size = 1, startled = false) {
+  const phase = time / (startled ? 72 : 125) + (species.length * .37)
+  const flap = Math.sin(phase)
+  const longLegged = ['heron','egret','crane'].includes(species)
+  const owl = species === 'owl' || species === 'snowyOwl'
+  const swan = species === 'blackSwan'
+  const snowy = species === 'snowyOwl'
+  const palette = snowy ? ['#f4f0e5','#d8d5c8','#b8b9b0'] :
+    owl ? ['#b99b71','#80684d','#594b3c'] :
+    swan ? ['#303638','#1d2528','#11191c'] :
+    species === 'kingfisher' ? ['#5e9a9b','#d58c54','#3d6a70'] :
+    ['#b6a27d','#7e7763','#4d554c']
+  ctx.save()
+  ctx.scale(size, size)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  // Tail feathers fan independently behind the torso.
+  ctx.fillStyle = palette[2]
+  for (let feather = 0; feather < 4; feather += 1) {
+    const spread = (feather - 1.5) * 2.2
+    ctx.beginPath()
+    ctx.moveTo(-6, -12)
+    ctx.quadraticCurveTo(-13, -17 + spread, -17, -12 + spread * .7)
+    ctx.quadraticCurveTo(-11, -9, -5, -10)
+    ctx.closePath()
+    ctx.fill()
+  }
+  const body = ctx.createLinearGradient(-8, -20, 9, -5)
+  body.addColorStop(0, palette[0]); body.addColorStop(.58, palette[1]); body.addColorStop(1, palette[2])
+  ctx.fillStyle = body
+  ctx.beginPath(); ctx.ellipse(0, -13, longLegged ? 9 : 10, longLegged ? 5.5 : 6.2, -.08, 0, Math.PI * 2); ctx.fill()
+  // The far wing is a separate articulated shape, not a rotation of the whole bird.
+  ctx.save()
+  ctx.translate(-1, -15)
+  ctx.rotate(-.24 - flap * .48)
+  ctx.scale(1, startled ? .28 + (flap + 1) * .39 : .42 + (flap + 1) * .27)
+  ctx.fillStyle = palette[2]
+  ctx.beginPath(); ctx.moveTo(-2, 1); ctx.quadraticCurveTo(-7, -12, -15, -16); ctx.quadraticCurveTo(-13, -5, -7, 4); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = palette[0]
+  ctx.beginPath(); ctx.moveTo(-3, 0); ctx.quadraticCurveTo(-6, -9, -12, -13); ctx.quadraticCurveTo(-9, -3, -5, 3); ctx.closePath(); ctx.fill()
+  ctx.restore()
+  // Shoulder, flight feathers and coverts flex around the near-wing joint.
+  ctx.save()
+  ctx.translate(1, -15)
+  ctx.rotate(.18 + flap * (startled ? .76 : .57))
+  ctx.scale(1, startled ? .36 + (flap + 1) * .34 : .48 + (flap + 1) * .25)
+  ctx.fillStyle = palette[2]
+  ctx.beginPath(); ctx.moveTo(-2, 1); ctx.quadraticCurveTo(-7, -13, -14, -17); ctx.quadraticCurveTo(-12, -4, -6, 4); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = palette[0]
+  ctx.beginPath(); ctx.moveTo(-2, 0); ctx.quadraticCurveTo(-5, -9, -10, -13); ctx.quadraticCurveTo(-8, -3, -4, 3); ctx.closePath(); ctx.fill()
+  ctx.strokeStyle = 'rgba(255,245,220,.36)'; ctx.lineWidth = .65
+  for (let i = 0; i < 3; i += 1) {
+    ctx.beginPath(); ctx.moveTo(-3 - i * 1.4, -2); ctx.quadraticCurveTo(-7 - i * 1.2, -7, -9 - i * 1.3, -10 - i * .7); ctx.stroke()
+  }
+  ctx.restore()
+  // Neck and head are allowed to counter-bob while the body stays level.
+  ctx.save()
+  ctx.translate(7, -17 + Math.sin(phase * .5) * .55)
+  if (swan) {
+    ctx.strokeStyle = palette[1]; ctx.lineWidth = 3.2
+    ctx.beginPath(); ctx.moveTo(-1, 4); ctx.quadraticCurveTo(6, -2, 4, -10); ctx.stroke()
+    ctx.fillStyle = palette[0]; ctx.beginPath(); ctx.arc(4, -10, 2.6, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#d7a45f'; ctx.beginPath(); ctx.moveTo(6, -10); ctx.lineTo(11, -9); ctx.lineTo(6, -7); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#f3e6c8'; ctx.beginPath(); ctx.arc(4.8, -11, .62, 0, Math.PI * 2); ctx.fill()
+  } else {
+    ctx.fillStyle = palette[0]; ctx.beginPath(); ctx.ellipse(0, 0, owl ? 5.6 : 4.4, 4.7, .1, 0, Math.PI * 2); ctx.fill()
+    if (owl) {
+      ctx.beginPath(); ctx.moveTo(-4,-2); ctx.lineTo(-5,-8); ctx.lineTo(-1,-4); ctx.moveTo(2,-3); ctx.lineTo(6,-8); ctx.lineTo(5,-1); ctx.fill()
+      ctx.fillStyle = snowy ? '#d9ab54' : '#e1c174'
+      ctx.beginPath(); ctx.arc(-1.6, .4, 2.2, 0, Math.PI * 2); ctx.arc(2.2, .4, 2.2, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#282a27'; ctx.beginPath(); ctx.arc(-1.4,.4,.9,0,Math.PI*2); ctx.arc(2.2,.4,.9,0,Math.PI*2); ctx.fill()
+    } else {
+      ctx.fillStyle = '#f5ead1'; ctx.beginPath(); ctx.arc(1.4,-1.2,1.35,0,Math.PI*2); ctx.fill()
+      ctx.fillStyle = '#242724'; ctx.beginPath(); ctx.arc(1.8,-1.1,.65,0,Math.PI*2); ctx.fill()
+      ctx.fillStyle = species === 'woodpecker' ? '#b84f42' : palette[1]
+      ctx.beginPath(); ctx.moveTo(3,1); ctx.lineTo(10,-.2); ctx.lineTo(3,2.6); ctx.closePath(); ctx.fill()
+      if (species === 'woodpecker' || species === 'pheasant' || species === 'crimsonPheasant') {
+        ctx.fillStyle = species === 'woodpecker' ? '#c44b3e' : '#9d6544'
+        ctx.beginPath(); ctx.moveTo(-2,-3); ctx.quadraticCurveTo(0,-9,4,-5); ctx.quadraticCurveTo(1,-3,-2,-3); ctx.fill()
+      }
+    }
+  }
+  ctx.restore()
+  if (longLegged) {
+    ctx.strokeStyle = species === 'crane' ? '#9a5b43' : '#a77f53'; ctx.lineWidth = 1.25
+    const legSwing = Math.sin(phase * .7) * (startled ? 2.6 : .7)
+    ctx.beginPath(); ctx.moveTo(-2,-8); ctx.lineTo(-3 + legSwing,-1); ctx.moveTo(4,-8); ctx.lineTo(5 - legSwing,-1); ctx.stroke()
+  } else if (!startled) {
+    ctx.strokeStyle = swan ? '#b2a69a' : '#9a805e'; ctx.lineWidth = .9
+    ctx.beginPath(); ctx.moveTo(-2,-7); ctx.lineTo(-2, -3); ctx.moveTo(3,-7); ctx.lineTo(3,-3); ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawButterflyRig(ctx: CanvasRenderingContext2D, time: number, species: NatureSpecies, size = 1) {
+  const flap = Math.sin(time / 72 + species.length * .61)
+  const fold = .14 + Math.abs(flap) * .86
+  const colors: Record<string, [string,string,string]> = {
+    swallowtail: ['#e8c45f','#292b2a','#f4e8c8'], monarch: ['#e58c4e','#40302a','#f4d9a2'],
+    blueMorpho: ['#77b8cb','#315d85','#e4f0e9'], redAdmiral: ['#b95c59','#302f35','#e8d8c4'],
+    peacockButterfly: ['#c18b5d','#644d3e','#83a0a0'], whiteButterfly: ['#eee8d7','#a6a397','#f5f0dd'],
+  }
+  const palette = colors[species] ?? ['#d8bd8e','#8e7168','#f0dfc8']
+  ctx.save()
+  ctx.scale(size, size)
+  ctx.lineCap = 'round'
+  // Four wings pivot separately from the thorax; the upper pair has a wider beat.
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.translate(0, -1)
+    ctx.scale(side * fold, 1)
+    const wing = ctx.createRadialGradient(-4, -5, 1, -4, -5, 13)
+    wing.addColorStop(0, palette[2]); wing.addColorStop(.55, palette[0]); wing.addColorStop(1, palette[1])
+    ctx.fillStyle = wing
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(-4,-13,-15,-12); ctx.quadraticCurveTo(-17,-3,-4,2); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = 'rgba(255,246,224,.48)'; ctx.lineWidth = .7
+    ctx.beginPath(); ctx.moveTo(-1,-1); ctx.quadraticCurveTo(-8,-7,-13,-10); ctx.moveTo(-2,0); ctx.quadraticCurveTo(-9,-2,-15,-3); ctx.stroke()
+    ctx.restore()
+    ctx.save()
+    ctx.translate(0,0)
+    ctx.scale(side * fold * .72, 1)
+    ctx.fillStyle = palette[0]
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(-6,5,-10,10); ctx.quadraticCurveTo(-12,3,-3,-2); ctx.closePath(); ctx.fill()
+    ctx.restore()
+  }
+  ctx.strokeStyle = '#59493d'; ctx.lineWidth = 1.15
+  ctx.beginPath(); ctx.moveTo(0,-1); ctx.lineTo(0,7); ctx.stroke()
+  ctx.fillStyle = '#433b35'; ctx.beginPath(); ctx.ellipse(0,2,1.7,5,0,0,Math.PI*2); ctx.fill()
+  ctx.strokeStyle = '#665345'; ctx.lineWidth = .65
+  ctx.beginPath(); ctx.moveTo(-.7,-2); ctx.quadraticCurveTo(-4,-9,-7,-9); ctx.moveTo(.7,-2); ctx.quadraticCurveTo(4,-9,7,-9); ctx.stroke()
+  ctx.restore()
+}
+
+function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, headDip: number, white = false) {
+  const coat = ctx.createLinearGradient(-18,-31,18,1)
+  coat.addColorStop(0, white ? '#fff9e8' : '#d1a16a')
+  coat.addColorStop(.48, white ? '#e9e3d2' : '#a87849')
+  coat.addColorStop(1, white ? '#b9b4a6' : '#765137')
+  const legSwing = step * 3.6
+  const drawLeg = (hipX: number, hipY: number, phase: number, thickness: number) => {
+    ctx.save()
+    ctx.translate(hipX, hipY)
+    ctx.rotate(phase * .16)
+    ctx.strokeStyle = white ? '#aaa695' : '#68472f'; ctx.lineWidth = thickness + 1.1
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * 1.15,7); ctx.lineTo(phase * 1.55,14); ctx.stroke()
+    ctx.strokeStyle = coat; ctx.lineWidth = thickness
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * 1.15,7); ctx.lineTo(phase * 1.55,14); ctx.stroke()
+    ctx.fillStyle = '#40362e'
+    ctx.beginPath(); ctx.moveTo(phase * 1.55 - 1.3,13); ctx.lineTo(phase * 1.55 + 2.3,13); ctx.lineTo(phase * 1.55 + 2.1,16); ctx.lineTo(phase * 1.55 - .8,16); ctx.closePath(); ctx.fill()
+    ctx.restore()
+  }
+  // Far legs are drawn first, each with its own gait phase.
+  drawLeg(-11,-12,-legSwing,2.4)
+  drawLeg(8,-12,legSwing,2.4)
+  ctx.fillStyle = 'rgba(23,30,23,.25)'; ctx.beginPath(); ctx.ellipse(0,5,18,4.4,0,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(-1,-17,17,8.2,-.08,0,Math.PI*2); ctx.fill()
+  const belly = ctx.createLinearGradient(0,-12,0,-3); belly.addColorStop(0,'rgba(255,241,213,.36)'); belly.addColorStop(1,'rgba(60,39,26,.12)')
+  ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(0,-13,13,5.2,.04,0,Math.PI*2); ctx.fill()
+  // Neck and head counterbalance the stride instead of being baked into a single picture.
+  ctx.save()
+  ctx.translate(10,-20 + headDip * .38)
+  ctx.rotate(-.27 + Math.sin(time / 320) * .018)
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.moveTo(-3,4); ctx.quadraticCurveTo(3,-8,5,-15); ctx.lineTo(11,-14); ctx.quadraticCurveTo(7,-2,5,7); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(9,-15,5.3,4.1,.1,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = white ? '#e8e1d1' : '#b98656'
+  ctx.beginPath(); ctx.moveTo(7,-17); ctx.lineTo(5,-23); ctx.lineTo(10,-19); ctx.closePath(); ctx.fill()
+  ctx.beginPath(); ctx.moveTo(11,-17); ctx.lineTo(16,-22); ctx.lineTo(14,-16); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = '#342b25'; ctx.beginPath(); ctx.arc(11,-16,1,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = white ? '#ded9c9' : '#8f5d39'; ctx.beginPath(); ctx.ellipse(14,-12,2.1,1.5,0,0,Math.PI*2); ctx.fill()
+  // Antlers branch from the skull and flex slightly with the head.
+  if (!white || true) {
+    ctx.strokeStyle = white ? '#d2c5a1' : '#745237'; ctx.lineWidth = 1.35; ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(8,-18); ctx.lineTo(5,-25); ctx.lineTo(2,-28); ctx.moveTo(5,-25); ctx.lineTo(1,-25); ctx.moveTo(5,-25); ctx.lineTo(6,-30)
+    ctx.moveTo(12,-18); ctx.lineTo(15,-25); ctx.lineTo(18,-28); ctx.moveTo(15,-25); ctx.lineTo(20,-25); ctx.moveTo(15,-25); ctx.lineTo(14,-30)
+    ctx.stroke()
+  }
+  ctx.restore()
+  // Near legs swing opposite to the far pair and show separate knees and hooves.
+  drawLeg(-7,-12,legSwing,2.8)
+  drawLeg(11,-12,-legSwing,2.8)
+  ctx.strokeStyle = white ? 'rgba(255,255,245,.64)' : 'rgba(244,205,153,.52)'
+  ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-9,-21); ctx.quadraticCurveTo(-18,-20,-19,-14); ctx.stroke()
+  if (!white) {
+    ctx.fillStyle = 'rgba(247,225,190,.76)'
+    for (let i = 0; i < 5; i += 1) { ctx.beginPath(); ctx.arc(-7 + i * 4,-20 - (i % 2) * 2,.75,0,Math.PI*2); ctx.fill() }
+  }
+}
+
+function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean, hop: number) {
+  const fur = ctx.createLinearGradient(-9,-20,9,5)
+  fur.addColorStop(0, animal.fur); fur.addColorStop(.7, animal.accent); fur.addColorStop(1, '#79624d')
+  const stride = moving ? Math.sin(time / 82 + animal.phase) : 0
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-1,-5,8.6,5.2,-.12,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#f0e6d2'; ctx.beginPath(); ctx.arc(-9,-5,2.3,0,Math.PI*2); ctx.fill()
+  // Rear and front legs are separate joints; the hind pair folds during each hop.
+  ctx.strokeStyle = '#725c48'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-5,-2); ctx.quadraticCurveTo(-10 + stride * 2,2,-11 + stride * 3,5)
+  ctx.moveTo(3,-2); ctx.quadraticCurveTo(6 - stride * 2,1,7 - stride * 2,5)
+  ctx.stroke()
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(5,-10,4.3,4.1,.12,0,Math.PI*2); ctx.fill()
+  const earLift = moving ? Math.sin(time / 95 + animal.phase) * .11 : Math.sin(time / 850) * .035
+  ctx.save(); ctx.translate(3,-13); ctx.rotate(-.28 + earLift)
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(0,-5,1.8,6.1,-.22,0,Math.PI*2); ctx.ellipse(3,-4.4,1.65,5.6,.18,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#c68e91'; ctx.beginPath(); ctx.ellipse(0,-5, .7,4.2,-.22,0,Math.PI*2); ctx.ellipse(3,-4.4,.65,3.8,.18,0,Math.PI*2); ctx.fill()
+  ctx.restore()
+  ctx.fillStyle = '#302a25'; ctx.beginPath(); ctx.arc(6,-10.8,.78,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#b77d77'; ctx.beginPath(); ctx.arc(9,-8.7,.9,0,Math.PI*2); ctx.fill()
+  ctx.strokeStyle = 'rgba(255,245,225,.5)'; ctx.lineWidth = .7; ctx.beginPath(); ctx.arc(-1,-6,4,3.4,5.2); ctx.stroke()
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(3,0,2.7,2.2,stride * .1,0,Math.PI*2); ctx.fill()
+  void hop
+}
+
+function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean) {
+  const fur = ctx.createLinearGradient(-12,-24,10,4)
+  fur.addColorStop(0, '#d3a16b'); fur.addColorStop(.58, animal.fur); fur.addColorStop(1, '#704b31')
+  const run = moving ? Math.sin(time / 105 + animal.phase) : Math.sin(time / 540 + animal.phase) * .12
+  // The large tail bends through its own curve while the feet take alternating steps.
+  ctx.strokeStyle = '#68432d'; ctx.lineWidth = 6.2; ctx.lineCap = 'round'
+  ctx.beginPath(); ctx.moveTo(-5,-4); ctx.bezierCurveTo(-17,-9,-16 + run * 2,-24,-6 + run * 3,-23); ctx.bezierCurveTo(4,-23,2,-13,-5,-12); ctx.stroke()
+  ctx.strokeStyle = '#c08a55'; ctx.lineWidth = 3.8
+  ctx.beginPath(); ctx.moveTo(-5,-4); ctx.bezierCurveTo(-17,-9,-16 + run * 2,-24,-6 + run * 3,-23); ctx.bezierCurveTo(4,-23,2,-13,-5,-12); ctx.stroke()
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-1,-5,6.7,8.1,-.16,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.arc(5,-13,4.1,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#b77c55'; ctx.beginPath(); ctx.moveTo(2,-16); ctx.lineTo(2,-21); ctx.lineTo(6,-17); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.moveTo(3,-17); ctx.lineTo(3,-20); ctx.lineTo(5,-17); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = '#302820'; ctx.beginPath(); ctx.arc(6.5,-13.8,.72,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#e7d0ab'; ctx.beginPath(); ctx.ellipse(6,-10,2.1,2.4,0,0,Math.PI*2); ctx.fill()
+  ctx.strokeStyle = '#674a34'; ctx.lineWidth = 1.8
+  ctx.beginPath(); ctx.moveTo(-3,1); ctx.lineTo(-4 + run * 1.6,5); ctx.moveTo(3,1); ctx.lineTo(4 - run * 1.6,5); ctx.stroke()
+  ctx.fillStyle = '#b08a58'; ctx.beginPath(); ctx.arc(1,-4,1.2,0,Math.PI*2); ctx.fill()
+  void time
+}
+
+
+function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, _sprite?: HTMLImageElement, nearbyCompanion?: Point) {
   const basePos = ambientAnimalPosition(animal, time)
   const companionDistance = nearbyCompanion ? Math.hypot(basePos.x - nearbyCompanion.x, basePos.y - nearbyCompanion.y) : Infinity
-  // Rabbits keep a little distance; squirrels pause to inspect the visitors before scurrying away if they get very close.
   const retreating = (animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 2.2)
   const observing = animal.species === 'squirrel' && companionDistance < 5.8 && !retreating
   const separation = Math.max(.001, companionDistance)
@@ -733,15 +999,13 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const t = time / 1000 + animal.phase
   const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
   const cycle = (time / 1000 + animal.phase) / segmentDuration
-  const segment = Math.floor(cycle)
-  const routeMoving = (cycle - segment) < (animal.species === 'rabbit' ? .82 : .78)
+  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .78)
   const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * (retreating ? 27 : 20))) * (retreating ? 1.45 : .9) : Math.sin(t * 1.8) * .08)
     : Math.sin(t * (moving ? (retreating ? 19 : 16) : 1.2)) * (moving ? (retreating ? 1.05 : .7) : .16)
   ctx.save()
-  // Every animal is anchored to a walkable ground tile with a visible contact shadow.
-  ctx.translate(p.x, p.y + hop)
+  ctx.translate(p.x, p.y - (animal.species === 'rabbit' ? hop : Math.max(0, hop * .4)))
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
   const before = ambientAnimalPosition(animal, time - 100)
@@ -749,51 +1013,12 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const headingX = retreating ? awayX : observing && nearbyCompanion ? nearbyCompanion.x - basePos.x : after.x - before.x
   const headingY = retreating ? awayY : observing && nearbyCompanion ? nearbyCompanion.y - basePos.y : after.y - before.y
   applyCreatureHeading(ctx, headingX * TILE_W, headingY * DEPTH_STEP)
-  ctx.fillStyle = 'rgba(17,25,18,.27)'
-  ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
-  if (sprite?.complete && sprite.naturalWidth > 0) {
-    const h = animal.species === 'rabbit' ? 57 : 63
-    const w = h * sprite.naturalWidth / sprite.naturalHeight
-    ctx.save()
-    ctx.shadowColor = 'rgba(29,24,19,.36)'; ctx.shadowBlur = 7; ctx.shadowOffsetY = 3
-    ctx.drawImage(sprite, -w / 2, -h + 4, w, h)
-    ctx.restore()
-    // The tiny highlight and contact shading keep the original soft artwork
-    // dimensional instead of flattening it into a small floating cut-out.
-    ctx.fillStyle = 'rgba(255,245,221,.17)'
-    ctx.beginPath(); ctx.ellipse(-w * .17, -h * .58, w * .17, h * .11, -.32, Math.PI, Math.PI * 1.85); ctx.fill()
-    ctx.fillStyle = 'rgba(42,31,23,.12)'
-    ctx.beginPath(); ctx.ellipse(w * .10, -h * .13, w * .27, h * .065, .08, 0, Math.PI); ctx.fill()
-  } else if (animal.species === 'rabbit') {
-    ctx.fillStyle = animal.fur
-    ctx.beginPath(); ctx.ellipse(-1, -1, 7.4, 4.7, -.14, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.ellipse(5, -5.1, 4.5, 4, .12, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.ellipse(3.8, -10, 1.65, 5.6, -.24, 0, Math.PI * 2); ctx.ellipse(7.5, -9.7, 1.55, 5.2, .2, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = animal.accent
-    ctx.beginPath(); ctx.ellipse(3.8, -10.1, .68, 3.8, -.24, 0, Math.PI * 2); ctx.ellipse(7.5, -9.8, .62, 3.4, .2, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#f0e6d2'; ctx.beginPath(); ctx.arc(-8, -1, 2.1, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#3b3028'; ctx.beginPath(); ctx.arc(6.4, -5.8, .78, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#b77d77'; ctx.beginPath(); ctx.arc(9.1, -4.1, .9, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = '#78624d'; ctx.lineWidth = 1.1; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(-4.4, 5); ctx.moveTo(3, 2); ctx.lineTo(4, 5); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,245,225,.48)'; ctx.lineWidth = .8
-    ctx.beginPath(); ctx.arc(-2, -2.2, 2.8, 3.4, 5.3); ctx.stroke()
+  ctx.fillStyle = 'rgba(17,25,18,.29)'
+  ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 10 : 11, 3.4, 0, 0, Math.PI * 2); ctx.fill()
+  if (animal.species === 'rabbit') {
+    drawAmbientRabbit(ctx, animal, time, moving, hop)
   } else {
-    const sway = Math.sin(t * .55) * .55
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-    ctx.strokeStyle = '#67472f'; ctx.lineWidth = 5.4
-    ctx.beginPath(); ctx.moveTo(-3, -2); ctx.bezierCurveTo(-14, -8, -13 + sway, -20, -5, -19); ctx.bezierCurveTo(2, -18, 0, -10, -5, -10); ctx.stroke()
-    ctx.strokeStyle = animal.fur; ctx.lineWidth = 4.1
-    ctx.beginPath(); ctx.moveTo(-3, -2); ctx.bezierCurveTo(-14, -8, -13 + sway, -20, -5, -19); ctx.bezierCurveTo(2, -18, 0, -10, -5, -10); ctx.stroke()
-    ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.ellipse(-8, -16, 2.2, 3.5, -.4, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.ellipse(-1, -1, 6.5, 7.1, -.2, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.arc(5, -8.1, 4.1, 0, Math.PI * 2); ctx.fill()
-    ctx.beginPath(); ctx.moveTo(2, -11); ctx.lineTo(2.8, -15); ctx.lineTo(5.2, -11); ctx.closePath(); ctx.fill()
-    ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.moveTo(3.1, -12); ctx.lineTo(3.2, -14); ctx.lineTo(4.4, -11.8); ctx.closePath(); ctx.fill()
-    ctx.fillStyle = '#f2e4ca'; ctx.beginPath(); ctx.ellipse(5.4, -5.5, 2.2, 2.8, 0, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#302820'; ctx.beginPath(); ctx.arc(6.1, -8.3, .75, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = '#704a31'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-1, 4); ctx.lineTo(-2, 7); ctx.moveTo(3, 3); ctx.lineTo(4, 7); ctx.stroke()
-    ctx.fillStyle = '#b18a58'; ctx.beginPath(); ctx.arc(1.5, -2.2, 1.2, 0, Math.PI * 2); ctx.fill()
+    drawAmbientSquirrel(ctx, animal, time, moving)
   }
   ctx.restore()
 }
@@ -1591,43 +1816,12 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
 
   if (birdSpecies.includes(species)) {
     ctx.save()
+    ctx.translate(sway, (species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2) + Math.sin(time / 480 + marker.x) * 1.1)
     applyCreatureHeading(ctx, movementVector.x, movementVector.y)
-    const bird = art.bird
-    if (bird?.complete && bird.naturalWidth > 0) {
-      const h = ['heron','egret','crane','blackSwan'].includes(species) ? 38 : ['magpie','crimsonPheasant','snowyOwl'].includes(species) ? 34 : species === 'kingfisher' ? 31 : 27
-      const w = h * bird.naturalWidth / bird.naturalHeight
-      ctx.save()
-      ctx.translate(sway, (species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2) + Math.sin(time / 480 + marker.x) * 1.5)
-      ctx.rotate((['magpie','crimsonPheasant'].includes(species) ? -.08 : .04) + Math.sin(time / (startledBird ? 170 : 880) + marker.y) * (startledBird ? .2 : .07))
-      if (species === 'blackSwan') ctx.filter = 'brightness(.38) saturate(.7)'
-      if (species === 'snowyOwl') ctx.filter = 'brightness(1.4) saturate(.35)'
-      ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
-      ctx.drawImage(bird, -w / 2, -h + 3, w, h)
-      ctx.filter = 'none'
-      ctx.restore()
-      if (['heron','egret','crane'].includes(species)) {
-        ctx.strokeStyle = species === 'crane' ? '#9b5944' : '#b28b54'; ctx.lineWidth = 1.45; ctx.lineCap = 'round'
-        ctx.beginPath(); ctx.moveTo(-3, -1); ctx.lineTo(-4, 8); ctx.moveTo(4, -1); ctx.lineTo(5, 8); ctx.stroke()
-        ctx.strokeStyle = '#a27a4e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(8, -20); ctx.lineTo(18, -18); ctx.stroke()
-      } else if (species === 'owl' || species === 'snowyOwl') {
-        ctx.fillStyle = species === 'snowyOwl' ? '#f6efdb' : '#e7d8a9'
-        ctx.beginPath(); ctx.arc(-4, -20, 4.2, 0, Math.PI * 2); ctx.arc(4, -20, 4.2, 0, Math.PI * 2); ctx.fill()
-        ctx.fillStyle = '#342c25'; ctx.beginPath(); ctx.arc(-4,-20,1.8,0,Math.PI*2); ctx.arc(4,-20,1.8,0,Math.PI*2); ctx.fill()
-      } else if (species === 'woodpecker') {
-        ctx.fillStyle = '#c84e3f'; ctx.beginPath(); ctx.moveTo(-5,-26); ctx.lineTo(2,-32); ctx.lineTo(6,-25); ctx.closePath(); ctx.fill()
-        ctx.strokeStyle = '#3e3a33'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(8,-20); ctx.lineTo(16,-18); ctx.stroke()
-      } else if (species === 'pheasant' || species === 'crimsonPheasant') {
-        ctx.strokeStyle = species === 'crimsonPheasant' ? '#b75a45' : '#97734b'; ctx.lineWidth = 2.2
-        ctx.beginPath(); ctx.moveTo(-7,-10); ctx.quadraticCurveTo(-20,-5,-25,1); ctx.moveTo(-7,-10); ctx.quadraticCurveTo(-19,-15,-24,-12); ctx.stroke()
-      } else if (species === 'swallow') {
-        ctx.strokeStyle = '#3d4c55'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-7,-10); ctx.lineTo(-14,-2); ctx.moveTo(-7,-10); ctx.lineTo(-17,-8); ctx.stroke()
-      } else if (species === 'blackSwan') {
-        ctx.strokeStyle = '#242c2d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(5,-15); ctx.quadraticCurveTo(13,-28,8,-35); ctx.stroke()
-        ctx.fillStyle = '#d7a65d'; ctx.beginPath(); ctx.moveTo(8,-35); ctx.lineTo(15,-34); ctx.lineTo(9,-31); ctx.closePath(); ctx.fill()
-      }
-      ctx.strokeStyle = '#75583b'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'
-      ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
-    }
+    ctx.rotate(Math.sin(time / (startledBird ? 170 : 880) + marker.y) * (startledBird ? .035 : .012))
+    ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
+    drawBirdRig(ctx, time + marker.x * 83, species, ['heron','egret','crane','blackSwan'].includes(species) ? 1.16 : 1, startledBird)
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
     ctx.restore()
   } else if (mammalSpecies.includes(species)) {
     ctx.save()
@@ -2536,7 +2730,8 @@ export default function GameView() {
       const perspective = worldPerspective(tree.y) * .82
       ctx.scale(perspective, perspective)
       ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
-      drawProceduralTree(ctx, current.season, sway, .84)
+      const treeVariant = Math.floor(seeded(current.seed, tree.x, tree.y, 18031) * 3)
+      drawProceduralTree(ctx, current.season, sway, .84, treeVariant)
       ctx.restore()
     }
 
@@ -2553,15 +2748,7 @@ export default function GameView() {
         ctx.save(); ctx.translate(bx, by)
         applyCreatureHeading(ctx, butterflyAfter.screen.x - butterflyBefore.screen.x, butterflyAfter.screen.y - butterflyBefore.screen.y)
         ctx.rotate(Math.sin(phase) * .06)
-        const butterflyArt = worldArtRef.current.butterfly
-        if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
-          const h = 19; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
-          ctx.drawImage(butterflyArt, -w / 2, -h / 2, w, h)
-        } else {
-          ctx.fillStyle = ['#d8bd8e', '#c99eaa', '#b9b68a', '#b6a7ce'][i % 4]
-          ctx.beginPath(); ctx.ellipse(-2, 0, wing, 2.1, -.38, 0, Math.PI * 2); ctx.ellipse(2, 0, wing, 2.1, .38, 0, Math.PI * 2); ctx.fill()
-          ctx.strokeStyle = 'rgba(68,61,49,.5)'; ctx.lineWidth = .55; ctx.beginPath(); ctx.moveTo(0,-1); ctx.lineTo(0,2); ctx.stroke()
-        }
+        drawButterflyRig(ctx, animationTimeRef.current + phase * 17, 'butterfly', .9)
         ctx.restore()
       }
     }
@@ -2588,19 +2775,12 @@ export default function GameView() {
         const birdAfter = ambientBirdPosition(current.seed, i, animationTimeRef.current + 140).screen
         const { x, y } = bird.screen
         const wing = Math.sin(bird.phase) * 1.7
-        const birdArt = worldArtRef.current.bird
         ctx.save()
         ctx.translate(x, y + Math.sin(bird.phase * .7) * 1.6)
         applyCreatureHeading(ctx, birdAfter.x - birdBefore.x, birdAfter.y - birdBefore.y)
-        if (birdArt?.complete && birdArt.naturalWidth > 0) {
-          const h = 27 + (i % 2) * 4; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
-          ctx.rotate(Math.sin(bird.phase) * .035)
-          ctx.shadowColor = 'rgba(22,31,26,.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
-          ctx.drawImage(birdArt, -w / 2, -h / 2, w, h)
-        } else {
-          ctx.strokeStyle = 'rgba(247,241,218,.78)'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'
-          ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-1, -3 - wing, 0, 0); ctx.quadraticCurveTo(2, -3 + wing, 4, 0); ctx.stroke()
-        }
+        ctx.shadowColor = 'rgba(22,31,26,.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
+        drawBirdRig(ctx, animationTimeRef.current + bird.phase * 28, 'sparrow', 1 + (i % 2) * .08, false)
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
         ctx.restore()
       }
     }
@@ -2633,7 +2813,8 @@ export default function GameView() {
       ctx.scale(nodePerspective, nodePerspective)
       if (node.kind === 'tree') {
         const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
-        drawProceduralTree(ctx, current.season, sway)
+        const treeVariant = Math.floor(seeded(current.seed, node.x, node.y, 18031) * 3)
+        drawProceduralTree(ctx, current.season, sway, 1, treeVariant)
       } else if (node.kind === 'berry') {
         ctx.fillStyle = '#476a3b'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
         for (const [x, y] of [[-5,-2],[1,-4],[5,0],[-1,2]] as number[][]) { ctx.fillStyle = '#a64d50'; ctx.beginPath(); ctx.arc(x,y,1.8,0,Math.PI*2); ctx.fill() }
@@ -2645,24 +2826,8 @@ export default function GameView() {
         ctx.save()
         applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)
         ctx.translate(0, -(deerMotion?.bob ?? 0))
-        ctx.rotate(deerMotion?.moving ? Math.sin(deerTime * 2.4) * .035 : 0)
-        ctx.fillStyle = 'rgba(25,35,26,.3)'; ctx.beginPath(); ctx.ellipse(0, 8, 15, 5.2, 0, 0, Math.PI * 2); ctx.fill()
-        const deerArt = worldArtRef.current.deer
-        if (deerArt?.complete && deerArt.naturalWidth > 0) {
-          const deerH = 55
-          const deerW = deerH * deerArt.naturalWidth / deerArt.naturalHeight
-          ctx.save(); ctx.shadowColor = 'rgba(27,25,20,.3)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2
-          ctx.drawImage(deerArt, -deerW / 2, -deerH + 5 + headDip * .25, deerW, deerH)
-          ctx.restore()
-          ctx.strokeStyle = 'rgba(255,238,205,.26)'; ctx.lineWidth = 1.1
-          ctx.beginPath(); ctx.ellipse(-deerW * .13, -deerH * .56 + headDip * .25, deerW * .18, deerH * .1, -.35, Math.PI, Math.PI * 1.8); ctx.stroke()
-        } else {
-          ctx.fillStyle = '#a77c4c'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 4.6, -.15, 0, Math.PI * 2); ctx.fill()
-          ctx.beginPath(); ctx.arc(8, -3 + headDip, 3, 0, Math.PI * 2); ctx.fill()
-          ctx.strokeStyle = '#5a412d'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-5, 2); ctx.lineTo(-6 - step, 8); ctx.moveTo(3,2); ctx.lineTo(4 + step,8); ctx.stroke()
-          ctx.fillStyle = '#d7b77a'; ctx.beginPath(); ctx.arc(-8, -1, 2, 0, Math.PI * 2); ctx.fill()
-          ctx.strokeStyle = '#d0b98e'; ctx.beginPath(); ctx.moveTo(8,-5 + headDip); ctx.lineTo(6,-10 + headDip); ctx.lineTo(4,-11 + headDip); ctx.moveTo(8,-5 + headDip); ctx.lineTo(10,-10 + headDip); ctx.lineTo(12,-11 + headDip); ctx.stroke()
-        }
+        ctx.rotate(deerMotion?.moving ? Math.sin(deerTime * 2.4) * .018 : 0)
+        drawDeerRig(ctx, animationTimeRef.current + node.x * 120, deerMotion?.moving ? step : step * .18, headDip, false)
         ctx.restore()
       } else if (node.kind === 'stone' || node.kind === 'clay' || node.kind === 'copper' || node.kind === 'tin' || node.kind === 'iron') {
         drawProceduralRock(ctx, node.kind)
@@ -2829,7 +2994,8 @@ export default function GameView() {
         ctx.translate(p.x, p.y - 3)
         ctx.scale(worldPerspective(node.y), worldPerspective(node.y))
         const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
-        drawProceduralTreeCanopy(ctx, current.season, sway)
+        const treeVariant = Math.floor(seeded(current.seed, node.x, node.y, 18031) * 3)
+        drawProceduralTreeCanopy(ctx, current.season, sway, 1, treeVariant)
         ctx.restore()
       }
     }
@@ -2849,7 +3015,8 @@ export default function GameView() {
         const treeScale = worldPerspective(tree.y) * .82
         ctx.scale(treeScale, treeScale)
         ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
-        drawProceduralTreeCanopy(ctx, current.season, sway, .84)
+        const treeVariant = Math.floor(seeded(current.seed, tree.x, tree.y, 18031) * 3)
+        drawProceduralTreeCanopy(ctx, current.season, sway, .84, treeVariant)
         ctx.restore()
       }
     }

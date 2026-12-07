@@ -600,7 +600,7 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
     {
       // Wildlife explores a broad home range instead of pacing a tiny 1-tile square.
       // Squirrels roam around a grove; rabbits make wider loops across open grass.
-      const radius = spec.species === 'squirrel' ? 7 + seeded(seed,index,31,924)*4 : 5 + seeded(seed,index,32,924)*4
+      const radius = spec.species === 'squirrel' ? 3.2 + seeded(seed,index,31,924)*2.1 : 5 + seeded(seed,index,32,924)*4
       const startAngle = seeded(seed,index,33,924) * Math.PI * 2
       const steps = 14
       for (let step=1;step<steps;step+=1) {
@@ -647,14 +647,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
+  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 5.2
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .78))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .38))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -667,13 +667,13 @@ type PendingNatureObservation = { species: NatureSpecies; target: Point; expires
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
 function deerVisualMotion(node: GameState['nodes'][number], time: number) {
-  const phase = time / 5200 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
+  const phase = time / 8200 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
   const xWave = Math.sin(phase)
   const yWave = Math.sin(phase * .72 + .8)
-  const x = node.x + xWave * 2.35
-  const y = node.y + yWave * 1.05
-  const velocityX = Math.cos(phase) * 2.35
-  const velocityY = Math.cos(phase * .72 + .8) * .72 * 1.05
+  const x = node.x + xWave * 1.05
+  const y = node.y + yWave * .42
+  const velocityX = Math.cos(phase) * 1.05
+  const velocityY = Math.cos(phase * .72 + .8) * .72 * .42
   const moving = Math.abs(velocityX) + Math.abs(velocityY) > .52
   return {
     x, y,
@@ -883,17 +883,17 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
   coat.addColorStop(0, white ? '#fff9e8' : '#d1a16a')
   coat.addColorStop(.48, white ? '#e9e3d2' : '#a87849')
   coat.addColorStop(1, white ? '#b9b4a6' : '#765137')
-  const legSwing = step * 3.6
+  const legSwing = step * 1.45
   const drawLeg = (hipX: number, hipY: number, phase: number, thickness: number) => {
     ctx.save()
     ctx.translate(hipX, hipY)
-    ctx.rotate(phase * .16)
+    ctx.rotate(phase * .075)
     ctx.strokeStyle = white ? '#aaa695' : '#68472f'; ctx.lineWidth = thickness + 1.1
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * 1.15,7); ctx.lineTo(phase * 1.55,14); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * .62,6); ctx.lineTo(phase * .78,12); ctx.stroke()
     ctx.strokeStyle = coat; ctx.lineWidth = thickness
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * 1.15,7); ctx.lineTo(phase * 1.55,14); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(phase * .62,6); ctx.lineTo(phase * .78,12); ctx.stroke()
     ctx.fillStyle = '#40362e'
-    ctx.beginPath(); ctx.moveTo(phase * 1.55 - 1.3,13); ctx.lineTo(phase * 1.55 + 2.3,13); ctx.lineTo(phase * 1.55 + 2.1,16); ctx.lineTo(phase * 1.55 - .8,16); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(phase * .78 - 1.1,11); ctx.lineTo(phase * .78 + 1.8,11); ctx.lineTo(phase * .78 + 1.7,13); ctx.lineTo(phase * .78 - .7,13); ctx.closePath(); ctx.fill()
     ctx.restore()
   }
   // Far legs are drawn first, each with its own gait phase.
@@ -960,7 +960,7 @@ function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
 function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean) {
   const fur = ctx.createLinearGradient(-12,-24,10,4)
   fur.addColorStop(0, '#d3a16b'); fur.addColorStop(.58, animal.fur); fur.addColorStop(1, '#704b31')
-  const run = moving ? Math.sin(time / 105 + animal.phase) : Math.sin(time / 540 + animal.phase) * .12
+  const run = moving ? Math.sin(time / 360 + animal.phase) * .28 : Math.sin(time / 1100 + animal.phase) * .06
   // The large tail bends through its own curve while the feet take alternating steps.
   ctx.strokeStyle = '#68432d'; ctx.lineWidth = 6.2; ctx.lineCap = 'round'
   ctx.beginPath(); ctx.moveTo(-5,-4); ctx.bezierCurveTo(-17,-9,-16 + run * 2,-24,-6 + run * 3,-23); ctx.bezierCurveTo(4,-23,2,-13,-5,-12); ctx.stroke()
@@ -995,13 +995,13 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const pos = { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
-  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
+  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 5.2
   const cycle = (time / 1000 + animal.phase) / segmentDuration
-  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .78)
+  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .38)
   const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * (retreating ? 27 : 20))) * (retreating ? 1.45 : .9) : Math.sin(t * 1.8) * .08)
-    : Math.sin(t * (moving ? (retreating ? 19 : 16) : 1.2)) * (moving ? (retreating ? 1.05 : .7) : .16)
+     : Math.sin(t * (moving ? (retreating ? 8 : 5.5) : .8)) * (moving ? (retreating ? .42 : .22) : .08)
   ctx.save()
   ctx.translate(p.x, p.y - (animal.species === 'rabbit' ? hop : Math.max(0, hop * .4)))
   const perspective = worldPerspective(pos.y)

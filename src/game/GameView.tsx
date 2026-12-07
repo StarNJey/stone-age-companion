@@ -2577,8 +2577,7 @@ export default function GameView() {
     const clickedAnimal = [...ambientAnimals].reverse().find((animal) => {
       const animalPosition = ambientAnimalPosition(animal, animationTimeRef.current)
       const animalPoint = iso(animalPosition.x, animalPosition.y)
-      const hitPoint = animal.perchedOnTreeId ? { x: animalPoint.x + 12, y: animalPoint.y - 32 } : animalPoint
-      return Math.hypot(hitPoint.x - wx, hitPoint.y - wy) < 17
+      return Math.hypot(animalPoint.x - wx, animalPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')
       ? Array.from({ length: 3 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 17)

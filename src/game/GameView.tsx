@@ -2745,6 +2745,10 @@ export default function GameView() {
 
   function applyNatureInteraction(action: 'observe' | 'feed' | 'play') {
     if (!natureEncounter) return
+    if (action === 'feed' && game.stock.food < 1) {
+      setNatureEncounter((current) => current ? { ...current, feedback: '먹이를 나누려면 식량 1개가 필요해요.' } : current)
+      return
+    }
     const hadBond = (game.natureBonds ?? []).includes(natureEncounter.species)
     const next = interactWithNature(game, natureEncounter.species, action)
     const becameBonded = !hadBond && (next.natureBonds ?? []).includes(natureEncounter.species)

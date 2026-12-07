@@ -55,6 +55,50 @@ function tileColorAt(terrain: ReturnType<typeof terrainAt>, x: number, y: number
   return result
 }
 
+function blendGroundColors(first: string, second: string, amount: number): string {
+  const a = Number.parseInt(first.slice(1), 16)
+  const b = Number.parseInt(second.slice(1), 16)
+  const t = Math.max(0, Math.min(1, amount))
+  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t)
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`
+}
+
+function drawGroundBoundaryBlend(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  side: 'left' | 'right' | 'top' | 'bottom',
+  ownColor: string,
+  neighborColor: string,
+) {
+  const edgeColor = blendGroundColors(ownColor, neighborColor, .5)
+  const width = 19
+  const left = center.x - TILE_W / 2
+  const top = center.y - DEPTH_STEP / 2
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(left, top, TILE_W, DEPTH_STEP)
+  ctx.clip()
+  let gradient: CanvasGradient
+  if (side === 'left') {
+    gradient = ctx.createLinearGradient(left, 0, left + width, 0)
+    gradient.addColorStop(0, edgeColor); gradient.addColorStop(1, ownColor)
+    ctx.fillStyle = gradient; ctx.fillRect(left, top, width, DEPTH_STEP)
+  } else if (side === 'right') {
+    gradient = ctx.createLinearGradient(left + TILE_W - width, 0, left + TILE_W, 0)
+    gradient.addColorStop(0, ownColor); gradient.addColorStop(1, edgeColor)
+    ctx.fillStyle = gradient; ctx.fillRect(left + TILE_W - width, top, width, DEPTH_STEP)
+  } else if (side === 'top') {
+    gradient = ctx.createLinearGradient(0, top, 0, top + width)
+    gradient.addColorStop(0, edgeColor); gradient.addColorStop(1, ownColor)
+    ctx.fillStyle = gradient; ctx.fillRect(left, top, TILE_W, width)
+  } else {
+    gradient = ctx.createLinearGradient(0, top + DEPTH_STEP - width, 0, top + DEPTH_STEP)
+    gradient.addColorStop(0, ownColor); gradient.addColorStop(1, edgeColor)
+    ctx.fillStyle = gradient; ctx.fillRect(left, top + DEPTH_STEP - width, TILE_W, width)
+  }
+  ctx.restore()
+}
+
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
   if (terrain === 'water') return variation > .5 ? '#679ca4' : '#568a96'
   if (terrain === 'shallowWater') return variation > .5 ? '#a5c9bc' : '#8fb8ad'
@@ -1467,6 +1511,18 @@ export default function GameView() {
         const baseColor = tileColorAt(terrain, x, y, current.seed, current.season)
         ctx.fillStyle = baseColor
         ctx.fill()
+        // Both sides of a material boundary fade toward the exact same midpoint
+        // color, preventing the abrupt seam that remained between solid tile fills.
+        const edgeNeighbors: Array<[number, number, 'left' | 'right' | 'top' | 'bottom']> = [
+          [x - 1, y, 'left'], [x + 1, y, 'right'], [x, y - 1, 'top'], [x, y + 1, 'bottom'],
+        ]
+        for (const [nx, ny, side] of edgeNeighbors) {
+          if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue
+          const neighborTerrain = terrainAt(nx, ny, current.seed)
+          if (neighborTerrain === terrain) continue
+          const neighborColor = tileColorAt(neighborTerrain, nx, ny, current.seed, current.season)
+          drawGroundBoundaryBlend(ctx, p, side, baseColor, neighborColor)
+        }
         // Keep the ground surface calm and readable; only occasional material
         // details are drawn below, instead of speckles and patches on every tile.
         if (terrain === 'water' || terrain === 'shallowWater') {
@@ -2687,6 +2743,22 @@ export default function GameView() {
     adjustCameraZoom(event.deltaY < 0 ? .08 : -.08)
   }
 
+  function applyNatureInteraction(action: 'observe' | 'feed' | 'play') {
+    if (!natureEncounter) return
+    const hadBond = (game.natureBonds ?? []).includes(natureEncounter.species)
+    const next = interactWithNature(game, natureEncounter.species, action)
+    const becameBonded = !hadBond && (next.natureBonds ?? []).includes(natureEncounter.species)
+    setGame(next)
+    const feedback = becameBonded
+      ? '🎉 특별한 우정! 이 동물은 이제 숲의 친구예요. 식량 3, 지식 2, 명성 3을 받았고 지도에 황금빛 하트가 표시됩니다.'
+      : action === 'observe'
+        ? '조용히 기다리자, 조금씩 경계심을 풀고 있어요.'
+        : action === 'feed'
+          ? '먹이를 놓고 한 걸음 물러났어요. 친구가 다가오는지 지켜봐요.'
+          : '와! 이제 도망가지 않고 먼저 다가와 함께 놀아 줘요.'
+    setNatureEncounter((current) => current ? { ...current, feedback } : current)
+  }
+
   function selectPlayCompanion(id: 'aru' | 'ara') {
     pendingAnimalObservationRef.current = null
     setGame((prev) => ({
@@ -3020,21 +3092,22 @@ export default function GameView() {
               <span className="nature-encounter-ground"/>
             </div>
             <div className="nature-encounter-copy">
-              <span className="nature-encounter-kicker">{natureEncounter.alreadyKnown ? '다시 만난 자연 친구' : natureEncounter.rare ? '✨ 아주 희귀한 친구를 만났어요!' : '새로운 자연 친구 발견!'}</span>
+              <span className="nature-encounter-kicker">{(game.natureBonds ?? []).includes(natureEncounter.species) ? '🌟 숲의 친구가 되었어요!' : natureEncounter.alreadyKnown ? '다시 만난 자연 친구' : natureEncounter.rare ? '✨ 아주 희귀한 친구를 만났어요!' : '새로운 자연 친구 발견!'}</span>
               <h2 id="nature-encounter-title">{entry.label}</h2>
               <p className="nature-encounter-description">{entry.description}</p>
+              {(game.natureBonds ?? []).includes(natureEncounter.species) && <div className="nature-bond-unlocked"><strong>특별한 우정 달성!</strong><span>선물: 식량 +3 · 지식 +2 · 마을 명성 +3</span><small>이 친구는 지도에서 황금빛 하트로 표시됩니다.</small></div>}
               <blockquote className="nature-encounter-greeting">
                 <strong>{natureEncounter.characterId === 'aru' ? '아루' : '아라'}</strong>
                 <p>{natureGreeting(natureEncounter.species, natureEncounter.characterId)}</p>
               </blockquote>
-              <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.rare && natureEncounter.recorded ? '이 맵에서 단 한 번 만날 수 있는 희귀한 친구를 도감에 기록했어요!' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
+              <small>{(game.natureBonds ?? []).includes(natureEncounter.species) ? '서로 믿는 사이가 되었어요. 다시 찾아가면 먼저 다가옵니다.' : natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.rare && natureEncounter.recorded ? '이 맵에서 단 한 번 만날 수 있는 희귀한 친구를 도감에 기록했어요!' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
               <div className="nature-friendship-meter"><span>친밀도</span><div><i style={{ width: `${Math.min(100, (game.natureAffinity?.[natureEncounter.species] ?? 0) * 10)}%` }}/></div><b>{game.natureAffinity?.[natureEncounter.species] ?? 0}/10</b></div>
               {natureEncounter.feedback && <p className="nature-interaction-feedback">{natureEncounter.feedback}</p>}
             </div>
             <div className="nature-interaction-actions">
-              <button type="button" onClick={() => { setGame((state) => interactWithNature(state, natureEncounter.species, 'observe')); setNatureEncounter((current) => current ? { ...current, feedback: '조용히 기다리자, 조금씩 경계심을 풀고 있어요.' } : current) }}>조용히 관찰하기</button>
-              <button type="button" onClick={() => { if (game.stock.food < 1) { setNatureEncounter((current) => current ? { ...current, feedback: '먹이를 나누려면 식량 1개가 필요해요.' } : current); return } setGame((state) => interactWithNature(state, natureEncounter.species, 'feed')); setNatureEncounter((current) => current ? { ...current, feedback: '먹이를 놓고 한 걸음 물러났어요. 친구가 다가오는지 지켜봐요.' } : current) }}>먹이 놓기 · 식량 1</button>
-              <button type="button" onClick={() => { const affinity = game.natureAffinity?.[natureEncounter.species] ?? 0; if (affinity < 2) { setNatureEncounter((current) => current ? { ...current, feedback: '먼저 관찰하거나 먹이를 놓아 친해져 보세요.' } : current); return } setGame((state) => interactWithNature(state, natureEncounter.species, 'play')); setNatureEncounter((current) => current ? { ...current, feedback: '와! 이제 도망가지 않고 함께 놀아 줘요. 친밀도가 크게 올랐어요!' } : current) }}>함께 놀기</button>
+              <button type="button" onClick={() => applyNatureInteraction('observe')}>조용히 관찰하기</button>
+              <button type="button" onClick={() => applyNatureInteraction('feed')}>먹이 놓기 · 식량 1</button>
+              <button type="button" onClick={() => applyNatureInteraction('play')}>함께 놀기</button>
             </div>
             <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>헤어지기</button>
           </article>

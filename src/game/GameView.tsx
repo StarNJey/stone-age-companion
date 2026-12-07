@@ -22,6 +22,13 @@ function worldPerspective(y: number) {
   return .86 + depth * .28
 }
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
+function applyCreatureHeading(ctx: CanvasRenderingContext2D, screenDx: number, screenDy: number) {
+  if (Math.hypot(screenDx, screenDy) < .001) return
+  const facingLeft = screenDx < 0
+  const pitch = Math.atan2(screenDy, Math.max(.001, Math.abs(screenDx)))
+  ctx.rotate(facingLeft ? -pitch : pitch)
+  if (facingLeft) ctx.scale(-1, 1)
+}
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
 const terrainColorCache = new Map<string, string>()
 
@@ -640,7 +647,8 @@ function deerVisualMotion(node: GameState['nodes'][number], time: number) {
   const moving = Math.abs(velocityX) + Math.abs(velocityY) > .52
   return {
     x, y,
-    direction: (velocityX >= 0 ? 1 : -1) as -1 | 1,
+    screenDx: velocityX * TILE_W,
+    screenDy: velocityY * DEPTH_STEP,
     moving,
     stride: Math.sin(phase * 2.4 + node.x) * (moving ? 1 : .16),
     bob: moving ? Math.abs(Math.sin(phase * 2.4 + node.x)) * 1.25 : Math.sin(time / 1500 + node.x) * .18,
@@ -739,9 +747,11 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   ctx.translate(p.x, p.y + hop)
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
-  if (retreating && nearbyCompanion) ctx.scale(awayX < 0 ? -1 : 1, 1)
-  else if (observing && nearbyCompanion) ctx.scale(nearbyCompanion.x < basePos.x ? -1 : 1, 1)
-  else if (to.x < from.x) ctx.scale(-1, 1)
+  const before = ambientAnimalPosition(animal, time - 100)
+  const after = ambientAnimalPosition(animal, time + 100)
+  const headingX = retreating ? awayX : observing && nearbyCompanion ? nearbyCompanion.x - basePos.x : after.x - before.x
+  const headingY = retreating ? awayY : observing && nearbyCompanion ? nearbyCompanion.y - basePos.y : after.y - before.y
+  applyCreatureHeading(ctx, headingX * TILE_W, headingY * DEPTH_STEP)
   ctx.fillStyle = 'rgba(17,25,18,.27)'
   ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
   if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -1060,7 +1070,7 @@ function createScenicPropPoints(
 
   // Two jittered samples per habitat cell create connected patches of ground cover.
   // Low plants may sit near one another; only occupied tiles and the camp clearing are protected.
-  const coverCell = 4
+  const coverCell = 3
   const homeCenter = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
   let coverRow = 0
   for (let cellY = 2; cellY < MAP_H - 2; cellY += coverCell, coverRow += 1) {
@@ -1288,6 +1298,9 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: MAP_W * .12, y: MAP_H * .43 }, { x: MAP_W * .88, y: MAP_H * .36 },
     { x: MAP_W * .13, y: MAP_H * .65 }, { x: MAP_W * .88, y: MAP_H * .77 },
     { x: MAP_W * .56, y: MAP_H * .49 }, { x: MAP_W * .34, y: MAP_H * .90 },
+    { x: MAP_W * .24, y: MAP_H * .36 }, { x: MAP_W * .76, y: MAP_H * .48 },
+    { x: MAP_W * .24, y: MAP_H * .61 }, { x: MAP_W * .76, y: MAP_H * .88 },
+    { x: MAP_W * .44, y: MAP_H * .73 }, { x: MAP_W * .56, y: MAP_H * .28 },
   ]
   // Broken staggered rows make each grove read as a planted stand, not scattered dots.
   const offsets: Point[] = [
@@ -1518,7 +1531,7 @@ function drawDailyMomentScene(
   ctx.restore()
 }
 
-function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point, movementDirection: -1 | 1 = 1) {
+function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point, movementVector: Point = { x: 1, y: 0 }) {
   const basePoint = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
@@ -1535,11 +1548,6 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const startledBird = isFlyingBird && companionDistance < 3.8
   const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2
   const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5
-  const creatureFacing: -1 | 1 = alertMammal && nearbyCompanion
-    ? (nearbyCompanion.x >= marker.x ? 1 : -1)
-    : startledBird && nearbyCompanion
-      ? (marker.x >= nearbyCompanion.x ? 1 : -1)
-      : movementDirection
   // Butterflies ease into a loose orbit around a visitor instead of snapping to a new point.
   const orbitProximity = flutteringButterfly ? Math.max(0, Math.min(1, (5.2 - companionDistance) / 2.8)) : 0
   const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)
@@ -1565,7 +1573,6 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
-  if (isFlyingBird || mammalSpecies.includes(species)) ctx.scale(creatureFacing, 1)
   const sway = Math.sin(time / (isFlyingButterfly ? (flutteringButterfly ? 90 : 260) : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? (flutteringButterfly ? .9 : .25) : .7)
   if (marker.bonded) {
     const bondGlow = ctx.createRadialGradient(0, -15, 2, 0, -15, 33)
@@ -1586,6 +1593,8 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   ctx.beginPath(); ctx.ellipse(0, 5, plantSpecies.includes(species) ? 11 : 13, 4, 0, 0, Math.PI * 2); ctx.fill()
 
   if (birdSpecies.includes(species)) {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     const bird = art.bird
     if (bird?.complete && bird.naturalWidth > 0) {
       const h = ['heron','egret','crane','blackSwan'].includes(species) ? 38 : ['magpie','crimsonPheasant','snowyOwl'].includes(species) ? 34 : species === 'kingfisher' ? 31 : 27
@@ -1622,7 +1631,10 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.strokeStyle = '#75583b'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'
       ctx.beginPath(); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(0, -1, 11, 2); ctx.stroke()
     }
+    ctx.restore()
   } else if (mammalSpecies.includes(species)) {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     const step = alertMammal ? 0 : Math.sin(time / (species === 'riverOtter' ? 430 : 680) + marker.x) * 1.8
     const alertTilt = alertMammal
       ? -.14 + Math.sin(time / 900 + marker.x) * .035
@@ -1656,6 +1668,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.strokeStyle=fox?'#776052':'#5b5d58';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+step,-1);ctx.moveTo(3,-6);ctx.lineTo(5-step,-1);ctx.stroke()
       ctx.fillStyle=fox?'#ece0cf':'#c3c8c1';ctx.beginPath();ctx.ellipse(-11,-10,5,2.5,-.3,0,Math.PI*2);ctx.fill()
     }
+    ctx.restore()
   } else if (species === 'goldenTurtle' || species === 'giantSalamander') {
     if (species === 'goldenTurtle') {
       const shell=ctx.createRadialGradient(-3,-19,1,0,-12,14);shell.addColorStop(0,'#f8df8b');shell.addColorStop(.6,'#c39a43');shell.addColorStop(1,'#685032')
@@ -1739,6 +1752,8 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-5, -14, 5, 2.1, -.3, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#986c39'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(-4, 2); ctx.moveTo(5, -3); ctx.lineTo(6, 2); ctx.stroke()
   } else if (butterflySpecies.includes(species)) {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     const palettes: Record<string,[string,string,string]> = {
       butterfly:['#f6d98d','#e98f85','#9c5368'], swallowtail:['#ffdf83','#d9a647','#433c36'], monarch:['#f9a34f','#df683b','#312c2b'],
       blueMorpho:['#a4e1ef','#368fc2','#284f80'], redAdmiral:['#f0b5a0','#cb5360','#493d4d'], peacockButterfly:['#dfb4d7','#986a9c','#443a52'],
@@ -1755,6 +1770,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       if(species==='moonMoth'){ctx.fillStyle='#e9dcae';ctx.beginPath();ctx.arc(side*8,-15,1.8,0,Math.PI*2);ctx.fill()}
     }
     ctx.strokeStyle='#51463a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(0,-1);ctx.moveTo(0,-12);ctx.quadraticCurveTo(-4,-20,-6,-21);ctx.moveTo(0,-12);ctx.quadraticCurveTo(4,-20,6,-21);ctx.stroke()
+    ctx.restore()
   } else if (insectSpecies.includes(species)) {
     const wing = 3.2 + Math.abs(Math.sin(time / 140 + marker.x)) * 1.1
     const shellColor = species === 'ladybug' ? '#d85d4c' : species === 'honeybee' ? '#e4ba55' : species === 'grasshopper' || species === 'cricket' ? '#85a85c' : species === 'stagBeetle' ? '#70513d' : species === 'rhinocerosBeetle' ? '#675448' : species === 'jewelBeetle' ? '#2b9a88' : species === 'tigerBeetle' ? '#4d7658' : species === 'cicada' ? '#8f9a6e' : species === 'prayingMantis' ? '#71944d' : '#d2a5b5'
@@ -2327,6 +2343,35 @@ export default function GameView() {
               ctx.fillStyle='rgba(224,240,214,.45)';ctx.beginPath();ctx.ellipse(p.x+7,p.y+2,3.2,1.1,.1,0,Math.PI*2);ctx.fill()
             }
           }
+        } else if (terrain === 'forest') {
+          const floor = seeded(current.seed, x, y, 5611)
+          const patchX = p.x + (seeded(current.seed, x, y, 5612) - .5) * 30
+          const patchY = p.y + (seeded(current.seed, x, y, 5613) - .5) * 9
+          if (floor > .08) {
+            ctx.fillStyle = floor > .68 ? 'rgba(115,145,78,.17)' : 'rgba(53,88,52,.14)'
+            ctx.beginPath()
+            ctx.ellipse(patchX, patchY + 2, 8 + floor * 10, 2.4 + floor * 1.3, (floor - .5) * .65, 0, Math.PI * 2)
+            ctx.fill()
+            const fronds = floor > .72 ? 7 : 5
+            ctx.lineCap = 'round'
+            for (let blade = 0; blade < fronds; blade += 1) {
+              const bx = patchX + (blade - (fronds - 1) / 2) * 2.7
+              const height = 5 + seeded(current.seed, x + blade, y, 5614) * 8
+              const lean = (seeded(current.seed, x, y + blade, 5615) - .5) * 4
+              ctx.strokeStyle = ['rgba(49,91,47,.48)','rgba(93,129,61,.50)','rgba(135,157,83,.38)'][blade % 3]
+              ctx.lineWidth = blade % 3 === 0 ? 1.25 : .85
+              ctx.beginPath(); ctx.moveTo(bx, patchY + 4); ctx.quadraticCurveTo(bx + lean * .35, patchY + 1, bx + lean, patchY - height); ctx.stroke()
+            }
+          }
+          if (floor > .58) {
+            ctx.fillStyle = 'rgba(74,109,59,.38)'
+            ctx.beginPath(); ctx.ellipse(patchX + 5, patchY - 1, 3.8, 1.7, -.24, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath(); ctx.ellipse(patchX + 9, patchY - 2, 2.5, 1.25, .32, 0, Math.PI * 2); ctx.fill()
+          }
+          if (floor > .91 && current.season !== '겨울') {
+            ctx.fillStyle = 'rgba(222,202,156,.78)'
+            ctx.beginPath(); ctx.arc(patchX - 5, patchY - 4, 1.2, 0, Math.PI * 2); ctx.fill()
+          }
         } else if (terrain === 'desert') {
           const grain=seeded(current.seed,x,y,771)
           ctx.fillStyle='rgba(86,57,37,.16)';ctx.beginPath();ctx.ellipse(p.x+(grain-.5)*13,p.y+2,4+grain*3,1.1,grain*.5,0,Math.PI*2);ctx.fill()
@@ -2375,20 +2420,20 @@ export default function GameView() {
           const detailY = p.y + (seeded(current.seed, x, y, 5503) - .5) * 8
           // Soft, irregular ground-cover patches break up the large green planes
           // without introducing a visible tile grid.
-          if (detail > .20) {
+          if (detail > .10) {
             ctx.fillStyle = terrain === 'meadow' ? 'rgba(190,184,126,.13)' : 'rgba(53,82,48,.115)'
             ctx.beginPath()
             ctx.ellipse(detailX, detailY + 2, 10 + detail * 10, 2.8 + detail * 1.6, (detail - .5) * .7, 0, Math.PI * 2)
             ctx.fill()
           }
-          if (detail > .27) {
-            const bladeCount = 4 + Math.floor(detail * 4)
+          if (detail > .16) {
+            const bladeCount = 5 + Math.floor(detail * 5)
             const colors = terrain === 'meadow'
               ? ['rgba(89,125,62,.42)', 'rgba(159,177,101,.48)', 'rgba(210,196,122,.38)', 'rgba(103,145,76,.48)']
               : ['rgba(48,91,49,.42)', 'rgba(120,157,83,.45)', 'rgba(169,185,111,.38)', 'rgba(77,126,61,.48)']
             ctx.lineCap = 'round'
             for (let blade = 0; blade < bladeCount; blade += 1) {
-              const bx = detailX - 7 + blade * 2.8
+              const bx = detailX - 8 + blade * 2.45
               const height = 4.5 + seeded(current.seed, x + blade, y, 5504) * 7.5
               const lean = (seeded(current.seed, x, y + blade, 5505) - .5) * 5
               ctx.strokeStyle = colors[blade % colors.length]
@@ -2400,13 +2445,13 @@ export default function GameView() {
             }
           }
           // Low clover-like leaves and occasional tiny flowers add a natural scale cue.
-          if (detail > .68) {
+          if (detail > .52) {
             const leafX = detailX + 5
             const leafY = detailY - 2
             ctx.fillStyle = 'rgba(67,111,57,.48)'
             ctx.beginPath(); ctx.ellipse(leafX - 2, leafY, 2.2, 1.25, -.35, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.ellipse(leafX + 1.5, leafY - 1, 2.1, 1.2, .38, 0, Math.PI * 2); ctx.fill()
-            if (terrain === 'meadow' && detail > .93) {
+            if (terrain === 'meadow' && detail > .86) {
               ctx.fillStyle = 'rgba(239,221,170,.86)'
               ctx.beginPath(); ctx.arc(leafX + 1, leafY - 4, 1.25, 0, Math.PI * 2); ctx.fill()
               ctx.fillStyle = 'rgba(190,150,84,.76)'
@@ -2421,9 +2466,19 @@ export default function GameView() {
         } else if (terrain === 'hill' && seeded(current.seed, x, y, 64) > .90) {
           ctx.fillStyle = 'rgba(44,49,38,.18)'; ctx.beginPath(); ctx.ellipse(p.x + 4, p.y + 1, 5, 2, -.2, 0, Math.PI * 2); ctx.fill()
           ctx.fillStyle = 'rgba(204,196,160,.26)'; ctx.beginPath(); ctx.moveTo(p.x - 4, p.y + 1); ctx.lineTo(p.x - 1, p.y - 4); ctx.lineTo(p.x + 2, p.y); ctx.closePath(); ctx.fill()
-        } else if (terrain === 'shore' && seeded(current.seed, x, y, 76) > .84) {
-          ctx.fillStyle = 'rgba(220,209,169,.35)'; ctx.beginPath(); ctx.ellipse(p.x - 4, p.y + 1, 2.4, 1.1, .3, 0, Math.PI * 2); ctx.fill()
-          ctx.beginPath(); ctx.ellipse(p.x + 5, p.y - 2, 1.5, .8, -.2, 0, Math.PI * 2); ctx.fill()
+        } else if (terrain === 'shore') {
+          const coastDetail = seeded(current.seed, x, y, 76)
+          const coastX = p.x + (seeded(current.seed, x, y, 77) - .5) * 27
+          if (coastDetail > .43) {
+            ctx.fillStyle = 'rgba(220,209,169,.30)'
+            ctx.beginPath(); ctx.ellipse(coastX, p.y + 1, 5 + coastDetail * 3, 1.4, -.12, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = 'rgba(150,145,125,.42)'
+            ctx.beginPath(); ctx.ellipse(coastX - 4, p.y - 1, 2.2, 1.1, .22, 0, Math.PI * 2); ctx.ellipse(coastX + 4, p.y + 1, 1.8, 1, -.2, 0, Math.PI * 2); ctx.fill()
+          }
+          if (coastDetail > .76) {
+            ctx.strokeStyle = 'rgba(103,135,91,.46)'; ctx.lineWidth = 1.15; ctx.lineCap = 'round'
+            ctx.beginPath(); ctx.moveTo(coastX - 3, p.y + 3); ctx.quadraticCurveTo(coastX - 5, p.y - 3, coastX - 7, p.y - 8); ctx.moveTo(coastX + 2, p.y + 3); ctx.quadraticCurveTo(coastX + 4, p.y - 2, coastX + 7, p.y - 6); ctx.stroke()
+          }
         }
         if (current.season === '겨울' && terrain !== 'water' && seeded(current.seed, x, y, 92) > .93) {
           ctx.fillStyle = 'rgba(238,239,220,.46)'; ctx.beginPath(); ctx.arc(p.x - 5, p.y - 2, 1.8, 0, Math.PI * 2); ctx.fill()
@@ -2483,11 +2538,15 @@ export default function GameView() {
     if (current.season === '봄' || current.season === '여름') {
       for (let i = 0; i < 1; i += 1) {
         const butterfly = ambientButterflyPosition(current.seed, i, animationTimeRef.current)
-        if (!butterfly) continue
+        const butterflyBefore = ambientButterflyPosition(current.seed, i, animationTimeRef.current - 140)
+        const butterflyAfter = ambientButterflyPosition(current.seed, i, animationTimeRef.current + 140)
+        if (!butterfly || !butterflyBefore || !butterflyAfter) continue
         const { x: bx, y: by } = butterfly.screen
         const phase = butterfly.phase
         const wing = 1.2 + Math.abs(Math.sin(phase * 2.4)) * 1.8
-        ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(phase) * .22)
+        ctx.save(); ctx.translate(bx, by)
+        applyCreatureHeading(ctx, butterflyAfter.screen.x - butterflyBefore.screen.x, butterflyAfter.screen.y - butterflyBefore.screen.y)
+        ctx.rotate(Math.sin(phase) * .06)
         const butterflyArt = worldArtRef.current.butterfly
         if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
           const h = 19; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
@@ -2519,21 +2578,24 @@ export default function GameView() {
     if (dayPhase === '아침' || dayPhase === '낮') {
       for (let i = 0; i < 3; i += 1) {
         const bird = ambientBirdPosition(current.seed, i, animationTimeRef.current)
+        const birdBefore = ambientBirdPosition(current.seed, i, animationTimeRef.current - 140).screen
+        const birdAfter = ambientBirdPosition(current.seed, i, animationTimeRef.current + 140).screen
         const { x, y } = bird.screen
         const wing = Math.sin(bird.phase) * 1.7
         const birdArt = worldArtRef.current.bird
+        ctx.save()
+        ctx.translate(x, y + Math.sin(bird.phase * .7) * 1.6)
+        applyCreatureHeading(ctx, birdAfter.x - birdBefore.x, birdAfter.y - birdBefore.y)
         if (birdArt?.complete && birdArt.naturalWidth > 0) {
           const h = 27 + (i % 2) * 4; const w = h * birdArt.naturalWidth / birdArt.naturalHeight
-          ctx.save()
-          ctx.translate(x, y + Math.sin(bird.phase * .7) * 1.6)
-          ctx.rotate(Math.sin(bird.phase) * .07)
+          ctx.rotate(Math.sin(bird.phase) * .035)
           ctx.shadowColor = 'rgba(22,31,26,.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2
           ctx.drawImage(birdArt, -w / 2, -h / 2, w, h)
-          ctx.restore()
         } else {
           ctx.strokeStyle = 'rgba(247,241,218,.78)'; ctx.lineWidth = 1.25; ctx.lineCap = 'round'
-          ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.quadraticCurveTo(x - 1, y - 3 - wing, x, y); ctx.quadraticCurveTo(x + 2, y - 3 + wing, x + 4, y); ctx.stroke()
+          ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-1, -3 - wing, 0, 0); ctx.quadraticCurveTo(2, -3 + wing, 4, 0); ctx.stroke()
         }
+        ctx.restore()
       }
     }
 
@@ -2575,7 +2637,7 @@ export default function GameView() {
         const step = (deerMotion?.stride ?? Math.sin(deerTime * 3.2)) * (grazing ? .28 : 1.25)
         const headDip = grazing ? 4 + Math.max(0, Math.sin(deerTime * 2.1)) * 1.7 : Math.sin(deerTime * .8) * .45
         ctx.save()
-        if (deerMotion?.direction === -1) ctx.scale(-1, 1)
+        applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)
         ctx.translate(0, -(deerMotion?.bob ?? 0))
         ctx.rotate(deerMotion?.moving ? Math.sin(deerTime * 2.4) * .035 : 0)
         ctx.fillStyle = 'rgba(25,35,26,.3)'; ctx.beginPath(); ctx.ellipse(0, 8, 15, 5.2, 0, 0, Math.PI * 2); ctx.fill()
@@ -2649,9 +2711,9 @@ export default function GameView() {
       const position=natureMarkerPosition(marker,animationTimeRef.current)
       if(position.x<renderMinX||position.x>renderMaxX||position.y<renderMinY||position.y>renderMaxY)continue
       const movingMarker={...marker,...position,bonded:(current.natureBonds??[]).includes(marker.species)}
-      const markerBefore = natureMarkerPosition(marker, animationTimeRef.current - 110)
-      const markerAfter = natureMarkerPosition(marker, animationTimeRef.current + 110)
-      const movementDirection: -1 | 1 = markerAfter.x >= markerBefore.x ? 1 : -1
+      const markerBefore = iso(...Object.values(natureMarkerPosition(marker, animationTimeRef.current - 150)) as [number, number])
+      const markerAfter = iso(...Object.values(natureMarkerPosition(marker, animationTimeRef.current + 150)) as [number, number])
+      const movementVector = { x: markerAfter.x - markerBefore.x, y: markerAfter.y - markerBefore.y }
       const nearestCompanion = sceneUnits
         .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
         .sort((a, b) => Math.hypot(a.x - position.x, a.y - position.y) - Math.hypot(b.x - position.x, b.y - position.y))[0]
@@ -2661,7 +2723,7 @@ export default function GameView() {
       const nearbyCompanion = nearestCompanion && reactionRadius > 0 && Math.hypot(nearestCompanion.x - position.x, nearestCompanion.y - position.y) < reactionRadius
         ? { x: nearestCompanion.x, y: nearestCompanion.y }
         : undefined
-      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season,nearbyCompanion,movementDirection)})
+      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season,nearbyCompanion,movementVector)})
     }
 
     for (const building of current.buildings) {

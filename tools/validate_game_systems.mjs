@@ -112,7 +112,8 @@ assert(constructionCommand.units.find((unit) => unit.id === 'aru')?.order === 'b
 assert(constructionCommand.units.find((unit) => unit.id === 'ara')?.order === 'move' && constructionCommand.selectedUnit === 'ara', '건설 중 다른 장소 이동 명령은 다른 동료에게 전달')
 const constructionProgress = world.tickGame(construction, 12)
 assert((constructionProgress.buildings.find((item) => item.id === unfinishedHut.id)?.progress ?? 0) > 0, '다른 명령과 무관하게 배정된 건설 작업은 계속 진척')
-const constructionGather = world.orderGather(construction, 'aru', fiberSource?.id ?? '')
+const constructionFiber = construction.nodes.find((node) => node.kind === 'fiber' && node.amount > 0)
+const constructionGather = constructionFiber ? world.orderGather(construction, 'aru', constructionFiber.id) : construction
 assert(constructionGather.units.find((unit) => unit.id === 'aru')?.order === 'build' && constructionGather.units.find((unit) => unit.id === 'ara')?.order === 'gather', '건설 중 자원 클릭도 건설을 보존하고 다른 동료에게 채집을 지시')
 
 const savedCreative = world.setCreativeMode(game, true)

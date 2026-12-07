@@ -584,7 +584,7 @@ assert(viewSource.includes("addPatch('butterfly', meadow(0), 1") && viewSource.i
 assert(viewSource.includes('for (let i = 0; i < 1; i += 1) {\n        const butterfly = ambientButterflyPosition') && viewSource.includes('Array.from({ length: 1 }, (_, index) => ambientButterflyPosition'), '시작 마을의 별도 나비 무리는 한 마리로 제한')
 assert(viewSource.includes('screen: { x: base.x + Math.sin(phase) * 18') && viewSource.includes('base.y - 13 + Math.cos(phase * 1.3) * 7'), '배경 나비는 넓은 비행 궤적과 높낮이로 움직임')
 assert(viewSource.includes("const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45") && viewSource.includes("animal.species === 'rabbit' ? .82 : .78") && viewSource.includes('Math.sin(t * (retreating ? 27 : 20))') && viewSource.includes('const routeMoving ='), '토끼와 다람쥐가 평소에는 넓은 경로를 따라 이동하고 가까운 캐릭터에는 반응')
-assert(viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('time / 11500') && viewSource.includes('time / 170 + marker.x'), '나비와 새의 비행 궤도가 몇 초 내에 눈에 띄게 이동')
+assert(viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('time / 11500') && viewSource.includes('time / (flutteringButterfly ? 72 : 170) + marker.x'), '나비와 새의 비행 궤도가 몇 초 내에 눈에 띄게 이동하고 가까운 캐릭터에 반응')
 assert(viewSource.includes('const progress = ((time / 11500 + index * .38) % 1 + 1) % 1'), '새는 더 빠른 비행 주기로 화면을 가로질러 이동')
 assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
 assert(!viewSource.includes("rgba(3, 9, 13, .88)") && !viewSource.includes("globalCompositeOperation='destination-out'") && !viewSource.includes('vision.addColorStop('), '전체 화면을 항상 표시하고 시야 음영·원형 마스크를 사용하지 않음')

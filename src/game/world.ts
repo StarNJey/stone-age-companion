@@ -1558,11 +1558,34 @@ function routeAdjacent(unit: Unit, target: Point, state: GameState): Point[] {
   return best
 }
 
+function resolveCommandUnit(state: GameState, unitId: UnitId): { state: GameState; unit: Unit } | null {
+  const selected = state.units.find((unit) => unit.id === unitId)
+  if (!selected) return null
+  const unfinishedBuild = selected.order === 'build' && selected.targetId
+    ? state.buildings.some((building) => building.id === selected.targetId && building.progress < 100)
+    : false
+  if (!unfinishedBuild) return { state, unit: selected }
+
+  // A click elsewhere must not silently cancel a construction assignment.
+  // Keep the builder at work and give the new command to the other companion.
+  const otherCompanion = state.units.find((unit) =>
+    (unit.id === 'aru' || unit.id === 'ara') &&
+    unit.id !== selected.id &&
+    unit.order !== 'build' &&
+    (unit.ageDays ?? 420) >= 48
+  )
+  if (!otherCompanion) return null
+  return { state: { ...state, selectedUnit: otherCompanion.id }, unit: otherCompanion }
+}
+
 export function orderMove(state: GameState, unitId: UnitId, point: Point): GameState {
-  const movingUnit = state.units.find((unit) => unit.id === unitId)
-  if (movingUnit && (movingUnit.ageDays ?? 420) < 48) return addLog(state, `${movingUnit.name}은(는) 아직 어려서 혼자 이동할 수 없습니다.`)
-  const units = state.units.map((unit) => unit.id !== unitId ? unit : ({ ...unit, path: findPath(unit, point, state), targetId: null, order: 'move' as const, progress: 0, manualGather: false, gatheringStarted: false, companionTask: null, companionTaskTarget: undefined }))
-  return addLog({ ...state, units }, `${state.units.find((unit) => unit.id === unitId)?.name ?? '주민'}에게 이동을 지시했습니다.`)
+  const command = resolveCommandUnit(state, unitId)
+  if (!command) return addLog(state, '건설은 계속 진행하고 있어요. 다른 친구가 없어서 이동 명령은 잠시 기다려 주세요.')
+  const commandState = command.state
+  const movingUnit = command.unit
+  if ((movingUnit.ageDays ?? 420) < 48) return addLog(commandState, `${movingUnit.name}은(는) 아직 어려서 혼자 이동할 수 없습니다.`)
+  const units = commandState.units.map((unit) => unit.id !== movingUnit.id ? unit : ({ ...unit, path: findPath(movingUnit, point, commandState), targetId: null, order: 'move' as const, progress: 0, manualGather: false, gatheringStarted: false, companionTask: null, companionTaskTarget: undefined }))
+  return addLog({ ...commandState, units }, `${movingUnit.name}에게 이동을 지시했습니다.`)
 }
 
 /**
@@ -1570,16 +1593,19 @@ export function orderMove(state: GameState, unitId: UnitId, point: Point): GameS
  * Unlike orderMove, it does not write an activity log entry for each route update.
  */
 export function steerUnit(state: GameState, unitId: UnitId, point: Point): GameState {
-  const movingUnit = state.units.find((unit) => unit.id === unitId)
-  if (!movingUnit || (movingUnit.ageDays ?? 420) < 48) return state
+  const command = resolveCommandUnit(state, unitId)
+  if (!command) return state
+  const commandState = command.state
+  const movingUnit = command.unit
+  if ((movingUnit.ageDays ?? 420) < 48) return state
   const target = { x: Math.max(1, Math.min(MAP_W - 2, Math.round(point.x))), y: Math.max(1, Math.min(MAP_H - 2, Math.round(point.y))) }
-  if (movingUnit.x === target.x && movingUnit.y === target.y) return state
-  if (movingUnit.path[0]?.x === target.x && movingUnit.path[0]?.y === target.y) return state
-  const path = findPath(movingUnit, target, state)
-  if (!path.length) return state
+  if (movingUnit.x === target.x && movingUnit.y === target.y) return commandState
+  if (movingUnit.path[0]?.x === target.x && movingUnit.path[0]?.y === target.y) return commandState
+  const path = findPath(movingUnit, target, commandState)
+  if (!path.length) return commandState
   return {
-    ...state,
-    units: state.units.map((unit) => unit.id !== unitId ? unit : ({
+    ...commandState,
+    units: commandState.units.map((unit) => unit.id !== movingUnit.id ? unit : ({
       ...unit,
       path,
       targetId: null,
@@ -1877,14 +1903,16 @@ function requiresStoneAxe(kind: ResourceKind): boolean {
 
 export function orderGather(state: GameState, unitId: UnitId, nodeId: string): GameState {
   const target = state.nodes.find((item) => item.id === nodeId && item.amount > 0)
-  const unit = state.units.find((item) => item.id === unitId)
-  if (!target || !unit) return state
-  if ((unit.ageDays ?? 420) < 48) return addLog(state, `${unit.name}은(는) 아직 어려서 작업할 수 없습니다.`)
-  const path = routeAdjacent(unit, target, state)
-  if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')
+  const command = resolveCommandUnit(state, unitId)
+  if (!target || !command) return state
+  const commandState = command.state
+  const unit = command.unit
+  if ((unit.ageDays ?? 420) < 48) return addLog(commandState, `${unit.name}은(는) 아직 어려서 작업할 수 없습니다.`)
+  const path = routeAdjacent(unit, target, commandState)
+  if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(commandState, '그곳으로 가는 길을 찾지 못했습니다.')
   const order: Unit['order'] = target.kind === 'deer' ? 'hunt' : 'gather'
-  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: order === 'gather' && (item.id === 'aru' || item.id === 'ara'), gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
-  return addLog({ ...state, units }, `${unit.name}: ${resourceLabel(target.kind)}을(를) 시작합니다.`)
+  const units = commandState.units.map((item) => item.id === unit.id ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: order === 'gather' && (item.id === 'aru' || item.id === 'ara'), gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
+  return addLog({ ...commandState, units }, `${unit.name}: ${resourceLabel(target.kind)}을(를) 시작합니다.`)
 }
 
 /** Starts one deliberate gathering action after a companion has reached the resource. */

@@ -23,7 +23,12 @@ function worldPerspective(y: number) {
 }
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
+const terrainColorCache = new Map<string, string>()
+
 function tileColorAt(terrain: ReturnType<typeof terrainAt>, x: number, y: number, seed: number, season: GameState['season']): string {
+  const cacheKey = `${seed}:${season}:${x}:${y}`
+  const cached = terrainColorCache.get(cacheKey)
+  if (cached) return cached
   // Blend neighboring terrain palettes before painting each tile, rather than
   // laying rectangular gradient strips over hard terrain boundaries.
   const own = tileColor(terrain, .75, season)
@@ -44,7 +49,10 @@ function tileColorAt(terrain: ReturnType<typeof terrainAt>, x: number, y: number
   }
   const ownValue = Number.parseInt(own.slice(1), 16)
   const rgb = shifts.map((shift, index) => Math.round((totals[index] / totalWeight) * .58 + ((ownValue >> shift) & 255) * .42))
-  return '#' + rgb.map((value) => value.toString(16).padStart(2, '0')).join('')
+  const result = '#' + rgb.map((value) => value.toString(16).padStart(2, '0')).join('')
+  if (terrainColorCache.size > 240000) terrainColorCache.clear()
+  terrainColorCache.set(cacheKey, result)
+  return result
 }
 
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {

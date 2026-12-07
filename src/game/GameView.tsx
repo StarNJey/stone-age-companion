@@ -1069,6 +1069,130 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   ctx.restore()
 }
 
+function drawLivingGarden(
+  ctx: CanvasRenderingContext2D,
+  garden: GameState['gardens'][number],
+  seed: number,
+  time: number,
+  season: GameState['season'],
+  phase: string,
+) {
+  const p = iso(garden.x, garden.y)
+  const growth = Math.max(0, Math.min(1, garden.growth / 100))
+  const care = Math.max(0, Math.min(1, (garden.care ?? 45) / 100))
+  const healthy = .48 + care * .52
+  const seasonalBloom = season === '봄' ? 1 : season === '여름' ? .92 : season === '가을' ? .38 : .035
+  const bloom = Math.max(0, Math.min(1, (growth - .1) / .72)) * seasonalBloom * healthy
+  const wind = Math.sin(time / 1750 + garden.x * .7 + garden.y * .4)
+  const morningDew = (phase === '새벽' || phase === '아침') && season !== '겨울'
+
+  ctx.save()
+  ctx.translate(p.x, p.y)
+  const perspective = worldPerspective(garden.y)
+  ctx.scale(perspective, perspective)
+  ctx.fillStyle = 'rgba(32,42,28,.24)'
+  ctx.beginPath(); ctx.ellipse(0, 5, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill()
+
+  if (garden.kind === 'waterlily') {
+    ctx.fillStyle = 'rgba(104,157,151,.58)'
+    ctx.beginPath(); ctx.ellipse(0, 1, 15, 6, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = 'rgba(205,230,213,.38)'; ctx.lineWidth = .65
+    for (let ripple = 0; ripple < 2; ripple += 1) {
+      const rippleSize = 5 + ((time / 950 + ripple * 3) % 8)
+      ctx.beginPath(); ctx.ellipse(0, 1, rippleSize, rippleSize * .34, 0, 0, Math.PI * 2); ctx.stroke()
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const x = -8 + i * 8
+      ctx.save(); ctx.translate(x, -1); ctx.rotate(wind * .025 + i * .08)
+      ctx.fillStyle = i % 2 ? '#719d78' : '#82ab7e'
+      ctx.beginPath(); ctx.ellipse(0, 0, 4.8, 2.5, -.3, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = 'rgba(226,237,197,.38)'; ctx.lineWidth = .6
+      ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.stroke()
+      if (season !== '겨울' && bloom > .2 && i === 1) {
+        for (let petal = 0; petal < 6; petal += 1) {
+          const angle = petal / 6 * Math.PI * 2
+          ctx.fillStyle = petal % 2 ? '#e7b8c9' : '#f4d8db'
+          ctx.beginPath(); ctx.ellipse(Math.cos(angle) * 3.1, -4 + Math.sin(angle) * 3, 2.5, 1.4, angle, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.fillStyle = '#e8c46f'; ctx.beginPath(); ctx.arc(0, -4, 1.5, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.restore()
+    }
+  } else {
+    const stemCount = garden.kind === 'wildflower' ? 6 : 5
+    const stemColor = garden.kind === 'berry' ? '#688953' : garden.kind === 'herb' ? '#759766' : '#73945e'
+    for (let i = 0; i < stemCount; i += 1) {
+      const x = -12 + i * (24 / (stemCount - 1))
+      const height = (4 + growth * 10 + seeded(seed, garden.x + i, garden.y, 601) * 3) * healthy
+      const sway = wind * (1.15 + (i % 3) * .22)
+      const tipX = x + (i % 2 ? 2 : -2) + sway
+      const tipY = -height
+      ctx.strokeStyle = stemColor
+      ctx.lineWidth = garden.kind === 'berry' ? 1.45 : 1.15
+      ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(x, 4); ctx.quadraticCurveTo(x - 1 + sway * .35, -height * .45, tipX, tipY); ctx.stroke()
+
+      ctx.fillStyle = garden.kind === 'herb' ? '#91aa72' : '#7d9f62'
+      ctx.beginPath(); ctx.ellipse(x - 2.6 + sway * .25, -height * .4, 3.3, 1.7, -.35 + wind * .035, 0, Math.PI * 2); ctx.fill()
+      ctx.beginPath(); ctx.ellipse(x + 2.5 + sway * .25, -height * .62, 3, 1.5, .35 + wind * .035, 0, Math.PI * 2); ctx.fill()
+
+      if (garden.kind === 'wildflower' && bloom > .06) {
+        const colors = ['#f1d69a', '#e9b8c1', '#d9c4ed', '#f2e7d1', '#eebf8e']
+        const petals = season === '가을' ? 4 : 5
+        for (let petal = 0; petal < petals; petal += 1) {
+          const angle = petal / petals * Math.PI * 2
+          ctx.fillStyle = colors[(i + petal) % colors.length]
+          ctx.beginPath()
+          ctx.ellipse(tipX + Math.cos(angle) * 2.2, tipY + Math.sin(angle) * 2.2, 2.05 * bloom, 1.25 * bloom, angle, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = '#e6bd69'; ctx.beginPath(); ctx.arc(tipX, tipY, .8 * bloom, 0, Math.PI * 2); ctx.fill()
+      } else if (garden.kind === 'berry' && growth > .62 && (season === '여름' || season === '가을')) {
+        ctx.fillStyle = i % 2 ? '#a75569' : '#bd7958'
+        ctx.beginPath(); ctx.arc(tipX + 1, tipY + 1, 1.65 * healthy, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(255,230,205,.62)'; ctx.beginPath(); ctx.arc(tipX + 1.5, tipY + .4, .5, 0, Math.PI * 2); ctx.fill()
+      } else if (garden.kind === 'herb' && season === '가을' && growth > .65) {
+        ctx.strokeStyle = '#b3a46b'; ctx.lineWidth = .7
+        ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(tipX - 1.2, tipY - 4); ctx.moveTo(tipX, tipY - 1); ctx.lineTo(tipX + 1.5, tipY - 3.5); ctx.stroke()
+      }
+      if (morningDew && growth > .25 && i % 2 === 0) {
+        const glint = .42 + (Math.sin(time / 460 + i) + 1) * .22
+        ctx.globalAlpha = glint
+        ctx.fillStyle = '#f3f3db'; ctx.beginPath(); ctx.arc(tipX - .8, tipY + 2.2, .85, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = 1
+      }
+    }
+
+    if (garden.kind === 'wildflower' && season === '겨울') {
+      ctx.strokeStyle = 'rgba(183,190,160,.65)'; ctx.lineWidth = .8
+      for (let i = 0; i < 3; i += 1) {
+        const x = -6 + i * 6
+        ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x + wind * .5, -5 - (i % 2) * 2); ctx.stroke()
+      }
+    }
+  }
+
+  // A small pollinator visits a mature garden only in the warm, bright part of the year.
+  const pollinatorSeason = season === '봄' || season === '여름'
+  const pollinatorTime = phase === '아침' || phase === '낮'
+  const pollinatorChance = seeded(seed, garden.x, garden.y, 6204)
+  if (garden.kind !== 'waterlily' && growth > .38 && pollinatorSeason && pollinatorTime && pollinatorChance > .35) {
+    const visitorPhase = time / 2450 + pollinatorChance * Math.PI * 2
+    ctx.save()
+    ctx.globalAlpha = .78
+    ctx.translate(Math.cos(visitorPhase) * 11, -15 + Math.sin(visitorPhase * 1.35) * 3.5)
+    if (garden.kind === 'wildflower') {
+      drawButterflyRig(ctx, time + visitorPhase * 80, 'butterfly', .36)
+    } else {
+      ctx.fillStyle = '#e4bf55'; ctx.beginPath(); ctx.ellipse(0, 0, 2.8, 1.7, .12, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#443c2d'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(-1, -1); ctx.lineTo(-1, 1); ctx.moveTo(1, -1); ctx.lineTo(1, 1); ctx.stroke()
+      ctx.fillStyle = 'rgba(238,244,231,.76)'; ctx.beginPath(); ctx.ellipse(-1, -2, 2, 1.5, -.3, 0, Math.PI * 2); ctx.ellipse(2, -2, 2, 1.5, .3, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
 function findNatureAnchor(seed: number, preferred: Point, terrains: ReturnType<typeof terrainAt>[], radius: number, salt: number): Point | null {
   let best: { point: Point; score: number } | null = null
   for (let y = Math.max(2, Math.floor(preferred.y - radius)); y <= Math.min(MAP_H - 3, Math.ceil(preferred.y + radius)); y += 1) {
@@ -2999,9 +3123,12 @@ export default function GameView() {
       const nearestCompanion = sceneUnits
         .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
         .sort((a, b) => Math.hypot(a.x - position.x, a.y - position.y) - Math.hypot(b.x - position.x, b.y - position.y))[0]
-      const reactionRadius = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species) ? 3.8
-        : ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species) ? 5.2
-        : ['whiteStag','riverOtter','silverFox','mountainCat'].includes(marker.species) ? 5.5 : 0
+      const markerBonded = (current.natureBonds ?? []).includes(marker.species)
+      const isBondableBirdOrMammal = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl','whiteStag','riverOtter','silverFox','mountainCat'].includes(marker.species)
+      const reactionRadius = markerBonded && isBondableBirdOrMammal ? 8
+        : ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species) ? 3.8
+          : ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species) ? 5.2
+            : ['whiteStag','riverOtter','silverFox','mountainCat'].includes(marker.species) ? 5.5 : 0
       const nearbyCompanion = nearestCompanion && reactionRadius > 0 && Math.hypot(nearestCompanion.x - position.x, nearestCompanion.y - position.y) < reactionRadius
         ? { x: nearestCompanion.x, y: nearestCompanion.y }
         : undefined
@@ -3017,40 +3144,11 @@ export default function GameView() {
 
     for (const garden of (current.gardens ?? [])) {
       if (garden.x < renderMinX || garden.x > renderMaxX || garden.y < renderMinY || garden.y > renderMaxY) continue
-      depthItems.push({ depth: garden.y, order: 1, draw: () => {
-        const p = iso(garden.x, garden.y)
-        const bloom = .45 + garden.growth / 180
-        ctx.save(); ctx.translate(p.x, p.y)
-        const gardenPerspective = worldPerspective(garden.y)
-        ctx.scale(gardenPerspective, gardenPerspective)
-        ctx.fillStyle = 'rgba(32,42,28,.24)'; ctx.beginPath(); ctx.ellipse(0, 5, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill()
-        if (garden.kind === 'waterlily') {
-          ctx.fillStyle = 'rgba(104,157,151,.52)'; ctx.beginPath(); ctx.ellipse(0, 1, 13, 5, 0, 0, Math.PI * 2); ctx.fill()
-          for (let i = 0; i < 3; i += 1) { const x = -7 + i * 7; ctx.fillStyle = '#7caa81'; ctx.beginPath(); ctx.ellipse(x, -1, 4, 2.2, -.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = garden.growth > 55 ? '#f1c8d9' : '#c8d6a5'; ctx.beginPath(); ctx.arc(x + 1, -3, 2.2 * bloom, 0, Math.PI * 2); ctx.fill() }
-        } else {
-          const stemColor = garden.kind === 'herb' ? '#759766' : garden.kind === 'berry' ? '#688953' : '#73945e'
-          for (let i = 0; i < 5; i += 1) {
-            const x = -10 + i * 5
-            const height = (4 + seeded(current.seed, garden.x + i, garden.y, 601) * 4) * bloom
-            ctx.strokeStyle = stemColor; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, 4); ctx.quadraticCurveTo(x - 1, 0, x + (i % 2 ? 2 : -2), -height); ctx.stroke()
-            ctx.fillStyle = garden.kind === 'herb' ? '#8ba66d' : '#7d9f62'; ctx.beginPath(); ctx.ellipse(x + (i % 2 ? 3 : -3), 1 - height * .45, 3, 1.5, i % 2 ? .4 : -.4, 0, Math.PI * 2); ctx.fill()
-            if (garden.kind === 'wildflower' && garden.growth > 20) {
-              const colors = ['#f1d69a', '#e9b8c1', '#d9c4ed', '#f2e7d1']
-              ctx.fillStyle = colors[i % colors.length]; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, 2.3 * bloom, 0, Math.PI * 2); ctx.fill()
-              ctx.fillStyle = '#e6bd69'; ctx.beginPath(); ctx.arc(x + (i % 2 ? 2 : -2), -height, .75, 0, Math.PI * 2); ctx.fill()
-            } else if (garden.kind === 'berry' && garden.growth > 65 && i % 2 === 0) {
-              ctx.fillStyle = '#a75569'; ctx.beginPath(); ctx.arc(x + 1, -height + 1, 1.7, 0, Math.PI * 2); ctx.fill()
-            }
-          }
-        }
-        const flowerArt = garden.kind === 'wildflower' ? worldArtRef.current.flower : undefined
-        if (flowerArt?.complete && flowerArt.naturalWidth > 0) {
-          const h = 34 * bloom
-          const w = h * flowerArt.naturalWidth / flowerArt.naturalHeight
-          ctx.drawImage(flowerArt, -w / 2, -h + 3, w, h)
-        }
-        ctx.restore()
-      } })
+      depthItems.push({
+        depth: garden.y,
+        order: 1,
+        draw: () => drawLivingGarden(ctx, garden, current.seed, animationTimeRef.current, current.season, getDayPhase(current.tick)),
+      })
     }
 
     for (const animal of ambientAnimals) {

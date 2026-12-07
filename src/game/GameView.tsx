@@ -948,7 +948,7 @@ function createScenicPropPoints(
   ) => {
     const anchor = findNatureAnchor(seed, preferred, allowed, maxDistance, salt)
     if (!anchor) return
-    offsets.forEach((offset, index) => {
+    offsets.forEach((offset) => {
       const x = anchor.x + offset.x
       const y = anchor.y + offset.y
       const key = `${x},${y}`

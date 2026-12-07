@@ -4,6 +4,13 @@ export type BuildingKind = 'campfire' | 'hut' | 'storage' | 'farm' | 'kiln' | 'b
 export type UnitId = string
 export type WorkerRole = 'general' | 'forager' | 'hunter' | 'builder' | 'farmer' | 'craftsman' | 'guard'
 export type Point = { x: number; y: number }
+
+/** Converts analog/keyboard input into one of the four cardinal directions. */
+export function cardinalDirection(x: number, y: number, deadZone = .18): Point {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < deadZone) return { x: 0, y: 0 }
+  if (Math.abs(x) >= Math.abs(y)) return { x: Math.sign(x), y: 0 }
+  return { x: 0, y: Math.sign(y) }
+}
 export type GardenKind = 'wildflower' | 'herb' | 'berry' | 'waterlily'
 export type GardenPlot = Point & { id: string; kind: GardenKind; plantedDay: number; growth: number; care?: number; lastTendedDay?: number }
 export type NatureSpecies = 'deer' | 'bird' | 'butterfly' | 'firefly' | 'wildflower' | 'herb' | 'fish' | 'rabbit' | 'squirrel' | 'sparrow' | 'magpie' | 'duck' | 'kingfisher' | 'grasshopper' | 'ladybug' | 'stagBeetle' | 'honeybee' | 'rhinocerosBeetle' | 'sunflower' | 'dandelion' | 'forsythia' | 'rose' | 'venusFlytrap' | 'sundew' | 'cactus' | 'scorpion' | 'desertFox' | 'oasis' | 'frog' | 'lotus' | 'trout' | 'carp' | 'catfish' | 'eel' | 'minnow' | 'loach' | 'salmon' | 'heron' | 'egret' | 'crane' | 'owl' | 'woodpecker' | 'pheasant' | 'swallow' | 'dragonfly' | 'prayingMantis' | 'cicada' | 'tigerBeetle' | 'cricket' | 'swallowtail' | 'monarch' | 'blueMorpho' | 'redAdmiral' | 'peacockButterfly' | 'whiteButterfly' | 'whiteStag' | 'riverOtter' | 'goldenCarp' | 'blackSwan' | 'moonMoth' | 'jewelBeetle' | 'giantDragonfly' | 'crimsonPheasant' | 'silverFox' | 'goldenTurtle' | 'mountainCat' | 'snowyOwl' | 'pearlButterfly' | 'rainbowTrout' | 'giantSalamander'

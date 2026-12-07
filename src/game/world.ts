@@ -304,13 +304,13 @@ function createNodes(seed: number): ResourceNode[] {
   for (let y = 1; y < MAP_H - 1; y += 1) {
     for (let x = 1; x < MAP_W - 1; x += 1) {
       const terrain = terrainAt(x, y, seed)
-      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
-      if ((terrain === 'hill' || terrain === 'shore') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
+      if ((terrain === 'meadow' || terrain === 'grass' || terrain === 'forest' || terrain === 'flowerHill') && random01(seed, x, y, 203) > 0.987 && Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) > 3) nodes.push(node(`n${index++}`, 'berry', x, y, 5 + Math.floor(random01(seed, x, y, 204) * 5)))
+      if ((terrain === 'hill' || terrain === 'shore' || terrain === 'rockMountain') && random01(seed, x, y, 206) > 0.978) nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 207) * 7)))
       if (terrain === 'shallowWater' && random01(seed, x, y, 208) > 0.84) nodes.push(node(`n${index++}`, 'fish', x, y, 4 + Math.floor(random01(seed, x, y, 209) * 5)))
       if (terrain === 'shore' && random01(seed, x, y, 213) > 0.93) nodes.push(node(`n${index++}`, 'clay', x, y, 5 + Math.floor(random01(seed, x, y, 214) * 4)))
-      if (terrain === 'hill' && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
-      if (terrain === 'hill' && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
-      if (terrain === 'hill' && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 210) > 0.986) nodes.push(node(`n${index++}`, 'copper', x, y, 4))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 211) > 0.991) nodes.push(node(`n${index++}`, 'tin', x, y, 3))
+      if ((terrain === 'hill' || terrain === 'rockMountain') && random01(seed, x, y, 212) > 0.994) nodes.push(node(`n${index++}`, 'iron', x, y, 5))
     }
   }
   // The landscape is arranged in readable groves, meadows and riverside patches.
@@ -382,15 +382,16 @@ function createNodes(seed: number): ResourceNode[] {
     { x: MAP_HOME_OFFSET_X + 39, y: MAP_HOME_OFFSET_Y + 30 },
     { x: MAP_W * .12, y: MAP_H * .46 }, { x: MAP_W * .82, y: MAP_H * .18 },
     { x: MAP_W * .78, y: MAP_H * .82 }, { x: MAP_W * .36, y: MAP_H * .87 },
+    { x: MAP_W * .84, y: MAP_H * .78 },
   ]
   const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
   stonePreferences.forEach((preferred, patchIndex) => {
-    const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore'], 32, 3350 + patchIndex)
+    const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore', 'rockMountain'], 32, 3350 + patchIndex)
     if (!anchor) return
     for (const offset of stoneOffsets) {
       const x = anchor.x + offset.x, y = anchor.y + offset.y
       const key = `${x},${y}`
-      if (occupied.has(key) || x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || !['hill', 'shore'].includes(terrainAt(x, y, seed))) continue
+      if (occupied.has(key) || x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || !['hill', 'shore', 'rockMountain'].includes(terrainAt(x, y, seed))) continue
       nodes.push(node(`n${index++}`, 'stone', x, y, 6 + Math.floor(random01(seed, x, y, 3351) * 5)))
       occupied.add(key)
     }
@@ -830,10 +831,10 @@ export const NATURE_GUIDE: Array<{ species: NatureSpecies; label: string; icon: 
   { species: 'jewelBeetle', label: '보석풍뎅이', icon: '🪲', description: '청록색 등껍질이 보석처럼 빛나는 희귀 딱정벌레' },
   { species: 'giantDragonfly', label: '왕잠자리', icon: '🪰', description: '커다란 투명 날개로 물가를 순찰하는 희귀한 잠자리' },
   { species: 'crimsonPheasant', label: '붉은 꿩', icon: '🪶', description: '붉은 깃털과 길게 늘어진 꼬리를 가진 희귀한 새' },
-  { species: 'silverFox', label: '은빛 여우', icon: '🦊', description: '회은색 털이 숲 그늘에서 잠깐 반짝이는 희귀한 여우' },
+  { species: 'silverFox', label: '은빛 여우', icon: '🦊', description: '눈밭과 바위 그늘을 조용히 오가는 희귀한 은빛 여우' },
   { species: 'goldenTurtle', label: '황금 거북', icon: '🐢', description: '등딱지가 금빛으로 빛나는 아주 드문 강가의 거북' },
   { species: 'mountainCat', label: '산고양이', icon: '🐈', description: '바위와 숲 사이를 소리 없이 지나는 야생 고양이' },
-  { species: 'snowyOwl', label: '눈부엉이', icon: '🦉', description: '흰 깃털과 노란 눈을 가진 희귀한 밤의 새' },
+  { species: 'snowyOwl', label: '눈부엉이', icon: '🦉', description: '설산 능선의 눈 덮인 바위틈에서 밤을 지키는 흰 깃털의 새' },
   { species: 'pearlButterfly', label: '진주나비', icon: '🦋', description: '진주처럼 은은하게 빛나는 희귀한 나비' },
   { species: 'rainbowTrout', label: '무지개 송어', icon: '🐟', description: '옆구리에 여러 빛깔이 번지는 희귀한 물고기' },
   { species: 'giantSalamander', label: '도롱뇽', icon: '🦎', description: '물속 바위 밑에서 조용히 쉬는 커다란 양서류' },

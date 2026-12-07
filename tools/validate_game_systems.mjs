@@ -97,21 +97,21 @@ assert(sandboxBuilt.stock.wood === 0 && sandboxBuilt.stock.fiber === 0, '자유 
 // A new click must not cancel a companion's active construction assignment.
 const constructionSite = world.recommendBuildingSite(sandbox, 'hut')
 let construction = constructionSite ? world.placeBuilding({ ...sandbox, selectedUnit: 'aru', calmScene: false }, 'hut', constructionSite) : sandbox
-const unfinishedHut = construction.buildings.find((item) => item.kind === 'hut' && item.progress < 100)
-assert(Boolean(unfinishedHut), '건설 지속성 테스트용 미완성 움집 배치')
+const constructionTestHut = construction.buildings.find((item) => item.kind === 'hut' && item.progress < 100)
+assert(Boolean(constructionTestHut), '건설 지속성 테스트용 미완성 움집 배치')
 construction = {
   ...construction,
   calmScene: false,
-  units: construction.units.map((unit) => unit.id === 'aru' && unfinishedHut
-    ? { ...unit, x: unfinishedHut.x - 1, y: unfinishedHut.y, path: [], targetId: unfinishedHut.id, order: 'build', progress: 0 }
+  units: construction.units.map((unit) => unit.id === 'aru' && constructionTestHut
+    ? { ...unit, x: constructionTestHut.x - 1, y: constructionTestHut.y, path: [], targetId: constructionTestHut.id, order: 'build', progress: 0 }
     : unit),
 }
 const constructionBuilder = construction.units.find((unit) => unit.id === 'aru')
 const constructionCommand = world.orderMove(construction, 'aru', { x: construction.units.find((unit) => unit.id === 'ara').x + 3, y: construction.units.find((unit) => unit.id === 'ara').y + 2 })
-assert(constructionCommand.units.find((unit) => unit.id === 'aru')?.order === 'build' && constructionCommand.units.find((unit) => unit.id === 'aru')?.targetId === unfinishedHut.id, '다른 장소를 클릭해도 건설 담당자의 작업 명령과 건물 대상은 유지')
+assert(constructionCommand.units.find((unit) => unit.id === 'aru')?.order === 'build' && constructionCommand.units.find((unit) => unit.id === 'aru')?.targetId === constructionTestHut.id, '다른 장소를 클릭해도 건설 담당자의 작업 명령과 건물 대상은 유지')
 assert(constructionCommand.units.find((unit) => unit.id === 'ara')?.order === 'move' && constructionCommand.selectedUnit === 'ara', '건설 중 다른 장소 이동 명령은 다른 동료에게 전달')
 const constructionProgress = world.tickGame(construction, 12)
-assert((constructionProgress.buildings.find((item) => item.id === unfinishedHut.id)?.progress ?? 0) > 0, '다른 명령과 무관하게 배정된 건설 작업은 계속 진척')
+assert((constructionProgress.buildings.find((item) => item.id === constructionTestHut.id)?.progress ?? 0) > 0, '다른 명령과 무관하게 배정된 건설 작업은 계속 진척')
 const constructionFiber = construction.nodes.find((node) => node.kind === 'fiber' && node.amount > 0)
 const constructionGather = constructionFiber ? world.orderGather(construction, 'aru', constructionFiber.id) : construction
 assert(constructionGather.units.find((unit) => unit.id === 'aru')?.order === 'build' && constructionGather.units.find((unit) => unit.id === 'ara')?.order === 'gather', '건설 중 자원 클릭도 건설을 보존하고 다른 동료에게 채집을 지시')

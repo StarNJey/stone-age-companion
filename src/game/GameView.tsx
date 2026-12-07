@@ -954,8 +954,7 @@ function createScenicPropPoints(
       const key = `${x},${y}`
       if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key)) return
       if (!allowed.includes(terrainAt(x, y, seed))) return
-      // A few gaps are placed deliberately to preserve walking corridors.
-      if (seeded(seed, salt, index, 9917) < .08) return
+      // The fixed offset pattern leaves planned walking gaps between clusters.
       props.push({ x, y, kind })
       occupied.add(key)
     })
@@ -1124,6 +1123,7 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: MAP_W * .18, y: MAP_H * .22 }, { x: MAP_W * .75, y: MAP_H * .23 },
     { x: MAP_W * .22, y: MAP_H * .76 }, { x: MAP_W * .78, y: MAP_H * .76 },
     { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
+    { x: MAP_W * .36, y: MAP_H * .45 }, { x: MAP_W * .64, y: MAP_H * .57 },
   ]
   // Broken staggered rows make each grove read as a planted stand, not scattered dots.
   const offsets: Point[] = [
@@ -1140,7 +1140,6 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
       const y = anchor.y + offset.y
       const key = `${x},${y}`
       if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2 || occupied.has(key) || terrainAt(x, y, seed) !== 'forest') continue
-      if (seeded(seed, x, y, 9880) < .11) continue
       points.push({ x, y })
       occupied.add(key)
     }

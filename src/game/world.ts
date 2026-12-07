@@ -204,6 +204,14 @@ function smoothNoise(seed: number, x: number, y: number, salt: number, scale: nu
   return top + (bottom - top) * blendY
 }
 
+/** Three shallow fords connect both banks of the winding central river. */
+const RIVER_FORD_CENTERS = [MAP_HOME_OFFSET_Y - 47, Math.round(MAP_HOME_CENTER.y), MAP_HOME_OFFSET_Y + 65]
+
+export function isRiverFordTile(x: number, y: number): boolean {
+  const riverX = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
+  return RIVER_FORD_CENTERS.some((centerY) => Math.abs(y - centerY) <= 2)
+    && Math.abs(x - riverX) < 3.8
+}
 function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const clearing = Math.hypot(x - MAP_HOME_CENTER.x, y - MAP_HOME_CENTER.y) < 4.8
   const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)
@@ -214,7 +222,8 @@ function calculateTerrainAt(x: number, y: number, seed: number): Terrain {
   const river = Math.round(MAP_W * 0.577 + Math.sin(y * 0.038) * 22 + Math.sin(y * 0.017) * 13)
   const distance = Math.abs(x - river)
   // A broad sea basin in the south-west joins the existing winding river system.
-  if (distance < 3.8) return 'water'
+  // The river remains deep except at three broad, walkable shallow-water fords.
+  if (distance < 3.8) return isRiverFordTile(x, y) ? 'shallowWater' : 'water'
   if (distance < 7.2) return 'shallowWater'
   if (distance < 15.5) return 'shore'
   const flowerDistance = Math.pow((x - MAP_W * .18) / 25, 2) + Math.pow((y - MAP_H * .17) / 22, 2)

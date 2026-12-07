@@ -1214,7 +1214,7 @@ function drawDailyMomentScene(
     for (let i = 0; i < 4; i += 1) {
       const x = (i - 1.5) * 8
       const y = (i % 2) * 4
-      ctx.fillStyle = sceneId === 'fox-tracks' ? 'rgba(229,235,225,.72)' : 'rgba(92,91,64,.48)'
+      ctx.fillStyle = sceneId === 'fox-tracks' || season === '겨울' ? 'rgba(229,235,225,.72)' : 'rgba(92,91,64,.48)'
       ctx.beginPath(); ctx.ellipse(x, y, 2.1, 3.2, -.2, 0, Math.PI * 2); ctx.fill()
       for (let toe = -1; toe <= 1; toe += 1) {
         ctx.beginPath(); ctx.arc(x + toe * 1.5, y - 2.7, .8, 0, Math.PI * 2); ctx.fill()

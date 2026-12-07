@@ -2461,9 +2461,9 @@ export default function GameView() {
   function drawUnit(ctx: CanvasRenderingContext2D, unit: Unit, selected: boolean) {
     const visual = visualUnitsRef.current[unit.id] ?? unit
     const moving = Math.abs(unit.x - visual.x) + Math.abs(unit.y - visual.y) > .035 || unit.path.length > 0
-    // When the siblings are resting, a subtle lateral spacing keeps their large sprites
-    // from merging into one silhouette; it disappears while they walk together.
-    const pairOffset = !moving ? (unit.id === 'aru' ? -.22 : unit.id === 'ara' ? .22 : 0) : 0
+    // Keep the siblings visually distinct in every pose. The small screen-space
+    // offset prevents their tall sprites from merging without changing walk paths.
+    const pairOffset = unit.id === 'aru' ? -.72 : unit.id === 'ara' ? .72 : 0
     const p = iso(visual.x + pairOffset, visual.y)
     const bob = moving ? Math.sin(animationTimeRef.current / 520 + (unit.id === 'ara' ? 1 : 0)) * .34 : Math.sin(animationTimeRef.current / 2500 + unit.x) * .42
     const idleSway = !moving && (unit.id === 'aru' || unit.id === 'ara')
@@ -2795,16 +2795,21 @@ export default function GameView() {
     setKidPanelOpen(false)
     if (mapOverview) setMapOverview(false)
     const clickableUnits = current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
-    const clickedUnit = [...clickableUnits].reverse().find((unit) => {
-      const visual = visualUnitsRef.current[unit.id] ?? unit
-      const p = iso(visual.x, visual.y)
-      if (unit.id === 'aru' || unit.id === 'ara') {
-        // Full-body Aru has a taller touch target than the existing Ara portrait.
-        const topReach = 164
-        return Math.abs(p.x - wx) <= 42 && wy >= p.y - topReach && wy <= p.y + 18
-      }
-      return Math.hypot(p.x - wx, p.y - wy) < 22
-    })
+    const clickedUnit = clickableUnits
+      .map((unit) => {
+        const visual = visualUnitsRef.current[unit.id] ?? unit
+        // Match the small lateral offset used by drawUnit so the visible sprite
+        // and its touch target stay aligned, even while a companion is walking.
+        const pairOffset = unit.id === 'aru' ? -.72 : .72
+        const p = iso(visual.x + pairOffset, visual.y)
+        const dx = (wx - p.x) / 58
+        const dy = (wy - (p.y - 58)) / 66
+        return { unit, score: dx * dx + dy * dy }
+      })
+      // Overlapping touch areas should select the companion nearest the finger,
+      // not whichever sprite happened to be drawn last.
+      .filter(({ score }) => score <= 1.2)
+      .sort((a, b) => a.score - b.score)[0]?.unit
     if (clickedUnit) {
       pendingAnimalObservationRef.current = null
       setMapOverview(false)

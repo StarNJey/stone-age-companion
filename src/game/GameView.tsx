@@ -629,7 +629,7 @@ type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean; rare?: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
-function deerVisualMotion(node: ResourceNode, time: number) {
+function deerVisualMotion(node: GameState['nodes'][number], time: number) {
   const phase = time / 5200 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
   const xWave = Math.sin(phase)
   const yWave = Math.sin(phase * .72 + .8)

@@ -794,6 +794,9 @@ assert((world.newGame(77421).units.find((unit) => unit.id === 'aru')).companionN
 assert(viewSource.includes("unit.companionTask === 'wildlife_watch'") && viewSource.includes("unit.companionTask === 'flower_pause'") && viewSource.includes("unit.companionTask === 'playful_chat'"), '동물 관찰·들꽃 살펴보기·서로 장난치기 전용 행동과 표현이 렌더링됨')
 assert(source.includes('function nearbyCalmNatureSpot') && source.includes('routeAdjacent(unit, deer, state)'), '주변 들꽃 지점과 사슴에 실제 이동 경로를 지정')
 assert(source.includes('companionNextIdleTick: state.tick + 36') && source.includes('const chattedToday = state.companionActivities.some'), '짧은 행동 사이에 충분한 휴식과 하루 한 번의 짝 대화 간격을 둠')
+assert(viewSource.includes('const retreating = (animal.species === \'rabbit\' && companionDistance < 4.8)') && viewSource.includes('const observing = animal.species === \'squirrel\' && companionDistance < 5.8'), '토끼는 캐릭터와 가까워지면 거리를 두고 다람쥐는 가까이서 잠시 관찰') 
+assert(viewSource.includes('const wildlifeLookDirection = nearestWildlife') && viewSource.includes('wildlifeLookDirection < 0 ? \'look-left\' : \'look-right\''), '아루와 아라는 가까운 야생동물 쪽으로 시선을 돌림')
+assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
 
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

@@ -2136,7 +2136,24 @@ export function placeBuilding(state: GameState, kind: BuildingKind, point: Point
   if (!state.creativeMode) Object.entries(definition.cost).forEach(([key, value]) => { stock[key as keyof Stock] -= value ?? 0 })
   const building: Building = { id: `b${Date.now()}${Math.floor(Math.random() * 100)}`, kind, x: point.x, y: point.y, progress: 0 }
   const path = routeAdjacent(builder, point, { ...state, stock, buildings: [...state.buildings, building] })
-  const units = state.units.map((unit) => unit.id === builder.id ? { ...unit, path, targetId: building.id, order: 'build' as const, progress: 0 } : unit)
+  // Do not create an unreachable structure: an empty path is valid only when
+  // the builder is already standing on one of the building's adjacent tiles.
+  if (!path.length && distance(builder, point) > 1) return addLog(state, '건설할 자리까지 갈 수 있는 길이 없어요. 조금 더 가까운 곳을 선택해 주세요.')
+  const units = state.units.map((unit) => unit.id === builder.id ? {
+    ...unit,
+    path,
+    targetId: building.id,
+    order: 'build' as const,
+    progress: 0,
+    manualGather: false,
+    gatheringStarted: false,
+    // A direct construction order always replaces an earlier calm-scene activity.
+    companionTask: null,
+    companionTaskTarget: undefined,
+    companionTaskUntilTick: undefined,
+    ambientText: undefined,
+    ambientUntilTick: undefined,
+  } : unit)
   return addLog({ ...state, stock, units, buildings: [...state.buildings, building] }, `${definition.name} 공사를 시작했습니다. ${builder.name}에게 건설을 맡겼습니다.`)
 }
 
@@ -2479,7 +2496,8 @@ function addCompanionActivity(state: GameState, characterId: string, kind: Compa
 function processCompanionTasks(source: GameState): GameState {
   let next = source
   for (const original of [...next.units]) {
-    if (!original.companionTask || original.path.length > 0) continue
+    // A construction order has priority over any stale ambient task in an old save.
+    if (!original.companionTask || original.path.length > 0 || original.order === 'build') continue
     const unit = next.units.find((item) => item.id === original.id)
     if (!unit) continue
     const progress = (unit.progress ?? 0) + 1
@@ -2809,7 +2827,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
     next.units = next.units.map((unit) => {
       if (next.calmScene && unit.id === 'player') return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined }
       if (next.calmScene && unit.id !== 'aru' && unit.id !== 'ara' && unit.id !== 'player' && unit.companionTask) return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
-      if (next.calmScene && unit.companionTask && !['hearth_chat', 'daily_moment', 'wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask)) return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
+      if (next.calmScene && unit.order !== 'build' && unit.companionTask && !['hearth_chat', 'daily_moment', 'wildlife_watch', 'flower_pause', 'playful_chat'].includes(unit.companionTask)) return { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, companionTaskUntilTick: undefined }
       // Companion movement is advanced on its own short clock in the canvas view.
       if (next.calmScene && (unit.id === 'aru' || unit.id === 'ara')) return unit
       if (unit.path.length) {
@@ -2826,6 +2844,13 @@ export function tickGame(state: GameState, speed = 1): GameState {
       if (unit.order === 'gather' && unit.manualGather && !unit.gatheringStarted) continue
       if (unit.order === 'build') {
         const building = next.buildings.find((item) => item.id === unit.targetId)
+        // Recover older saves or interrupted route updates where the assigned
+        // builder has an unfinished structure but no remaining path.
+        if (building && building.progress < 100 && distance(unit, building) > 1 && unit.path.length === 0) {
+          const recoveryPath = routeAdjacent(unit, building, next)
+          if (recoveryPath.length) unit.path = recoveryPath
+          continue
+        }
         if (building && building.progress < 100 && distance(unit, building) <= 1) {
           unit.progress += 1
           const workInterval = unit.role === 'builder' ? 1 : 2

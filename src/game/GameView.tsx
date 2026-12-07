@@ -40,8 +40,8 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'shore') return variation > .5 ? '#d1b883' : '#c3a875'
   if (terrain === 'forest') return variation > .5 ? '#71945b' : '#64864f'
   if (terrain === 'hill') return variation > .5 ? '#98a476' : '#899563'
-  if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
-  return variation > .5 ? '#a3c47d' : '#94b66f'
+  if (terrain === 'meadow') return variation > .5 ? '#aeb77e' : '#a1aa73'
+  return variation > .5 ? '#9bab75' : '#909f6c'
 }
 /**
  * Several cut-out environment props touch the left/right image borders.
@@ -71,19 +71,25 @@ function drawImageWithHorizontalBleed(
 ) {
   const sourceWidth = image.naturalWidth
   const cropHeight = Math.max(1, Math.min(image.naturalHeight, sourceHeight))
-  const sourceBleed = sourceWidth * bleedRatio
-  const destinationBleed = width * bleedRatio
-  ctx.drawImage(image, 0, 0, sourceWidth, cropHeight, x, y, width, height)
+  const edgeWidth = Math.min(width * bleedRatio, width * .18)
+  const sourceEdgeWidth = Math.max(1, sourceWidth * bleedRatio)
+  const centerWidth = width - edgeWidth * 2
+
+  // The full width is the intended, centered silhouette. The middle is drawn
+  // once at its correct aspect, while each outer strip continues its own edge.
+  ctx.drawImage(image, 0, 0, sourceWidth, cropHeight, x + edgeWidth, y, centerWidth, height)
+
   ctx.save()
-  ctx.translate(x, y)
+  ctx.translate(x + edgeWidth, y)
   ctx.scale(-1, 1)
-  ctx.drawImage(image, 0, 0, sourceBleed, cropHeight, 0, 0, destinationBleed, height)
+  ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
   ctx.restore()
-  ctx.save()
-  ctx.translate(x + width + destinationBleed, y)
-  ctx.scale(-1, 1)
-  ctx.drawImage(image, sourceWidth - sourceBleed, 0, sourceBleed, cropHeight, 0, 0, destinationBleed, height)
-  ctx.restore()
+
+  ctx.drawImage(
+    image,
+    sourceWidth - sourceEdgeWidth, 0, sourceEdgeWidth, cropHeight,
+    x + width - edgeWidth, y, edgeWidth, height,
+  )
 }
 
 type AmbientAnimal = {
@@ -200,14 +206,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 5.5 : 7.2
+  const segmentDuration = animal.species === 'rabbit' ? .52 : .58
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .58 : .52))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .72 : .62))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -281,15 +287,15 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 5.5 : 7.2
+  const segmentDuration = animal.species === 'rabbit' ? .52 : .58
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .58 : .52)
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .72 : .62)
   const hop = animal.species === 'rabbit'
-    ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08)
-    : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
+    ? (moving ? Math.max(0, Math.sin(t * 12)) * .9 : Math.sin(t * 1.8) * .08)
+    : Math.sin(t * (moving ? 9.5 : .8)) * (moving ? .7 : .16)
   ctx.save()
   // Every animal is anchored to a walkable ground tile with a visible contact shadow.
   ctx.translate(p.x, p.y + hop)
@@ -1243,20 +1249,20 @@ export default function GameView() {
           // Soft, irregular ground-cover patches break up the large green planes
           // without introducing a visible tile grid.
           if (detail > .20) {
-            ctx.fillStyle = terrain === 'meadow' ? 'rgba(227,216,157,.10)' : 'rgba(48,83,43,.075)'
+            ctx.fillStyle = terrain === 'meadow' ? 'rgba(190,184,126,.13)' : 'rgba(53,82,48,.115)'
             ctx.beginPath()
-            ctx.ellipse(detailX, detailY + 2, 7 + detail * 7, 2.1 + detail * 1.2, (detail - .5) * .7, 0, Math.PI * 2)
+            ctx.ellipse(detailX, detailY + 2, 10 + detail * 10, 2.8 + detail * 1.6, (detail - .5) * .7, 0, Math.PI * 2)
             ctx.fill()
           }
-          if (detail > .43) {
-            const bladeCount = 3 + Math.floor(detail * 3)
+          if (detail > .27) {
+            const bladeCount = 4 + Math.floor(detail * 4)
             const colors = terrain === 'meadow'
               ? ['rgba(89,125,62,.42)', 'rgba(159,177,101,.48)', 'rgba(210,196,122,.38)', 'rgba(103,145,76,.48)']
               : ['rgba(48,91,49,.42)', 'rgba(120,157,83,.45)', 'rgba(169,185,111,.38)', 'rgba(77,126,61,.48)']
             ctx.lineCap = 'round'
             for (let blade = 0; blade < bladeCount; blade += 1) {
               const bx = detailX - 7 + blade * 2.8
-              const height = 3.5 + seeded(current.seed, x + blade, y, 5504) * 6.5
+              const height = 4.5 + seeded(current.seed, x + blade, y, 5504) * 7.5
               const lean = (seeded(current.seed, x, y + blade, 5505) - .5) * 5
               ctx.strokeStyle = colors[blade % colors.length]
               ctx.lineWidth = blade % 3 === 0 ? 1.15 : .8
@@ -1267,7 +1273,7 @@ export default function GameView() {
             }
           }
           // Low clover-like leaves and occasional tiny flowers add a natural scale cue.
-          if (detail > .79) {
+          if (detail > .68) {
             const leafX = detailX + 5
             const leafY = detailY - 2
             ctx.fillStyle = 'rgba(67,111,57,.48)'

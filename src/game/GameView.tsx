@@ -1301,6 +1301,17 @@ function drawDailyMomentScene(
     for(let ray=0;ray<8;ray++){const a=ray/8*Math.PI*2;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(Math.cos(a)*15,-12+Math.sin(a)*12);ctx.stroke()}
     for(let ring=1;ring<4;ring++){ctx.beginPath();ctx.ellipse(0,-12,ring*3.7,ring*2.8,.1,0,Math.PI*2);ctx.stroke()}
     ctx.fillStyle='rgba(250,242,213,.9)';ctx.beginPath();ctx.arc(4,-14,1.4,0,Math.PI*2);ctx.fill()
+  } else if (sceneId === 'leaf-shade') {
+    ctx.fillStyle='rgba(44,65,43,.18)'
+    ctx.beginPath();ctx.ellipse(-2,-7,18,6,-.12,0,Math.PI*2);ctx.fill()
+    ctx.strokeStyle='#74593e';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-14,2);ctx.quadraticCurveTo(0,-9,13,-19);ctx.stroke()
+    for(let i=0;i<7;i++){
+      const x=-9+i*3.2, y=-4-i*2.2
+      ctx.fillStyle=i%2?'#81a56c':'#9bb77a'
+      ctx.beginPath();ctx.ellipse(x,y,5,2.4,(i-3)*.14,0,Math.PI*2);ctx.fill()
+    }
+    ctx.strokeStyle='rgba(241,219,159,.52)';ctx.lineWidth=1
+    for(let i=0;i<3;i++){const x=-8+i*8;ctx.beginPath();ctx.moveTo(x,-22);ctx.lineTo(x+3,-7);ctx.stroke()}
   } else if (sceneId === 'cicada-song') {
     ctx.strokeStyle='#72563b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-2,4);ctx.quadraticCurveTo(0,-8,4,-18);ctx.stroke()
     ctx.fillStyle='#78935d';ctx.beginPath();ctx.ellipse(2,-13,3.8,2.4,-.4,0,Math.PI*2);ctx.fill()
@@ -2779,7 +2790,7 @@ export default function GameView() {
         miniCtx.strokeRect(7 + left * 130, 7 + top * 94, Math.max(3, viewW * 130), Math.max(3, viewH * 94))
       }
     }
-  }, [ambientAnimals, cameraZoom, cameraPanVersion, mapOverview, natureMarkers, scenicTreeMarkers, villageRoads])
+  }, [ambientAnimals, cameraZoom, cameraPanVersion, dailyMoment.id, dailyMomentPoint, mapOverview, natureMarkers, scenicTreeMarkers, villageRoads])
 
   useEffect(() => {
     drawWorld()

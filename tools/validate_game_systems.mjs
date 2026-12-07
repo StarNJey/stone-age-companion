@@ -34,7 +34,7 @@ assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).in
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
 assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
 assert(viewSource.includes('squirrelOffsets') && !viewSource.includes('perchedOnTreeId') && !viewSource.includes('perchedTreeIds'), '다람쥐는 나무 꼭대기 오프셋이 아니라 지면 타일에 배치')
-assert(!viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeWidth * treeArt.naturalWidth / treeArt.naturalHeight * 1.12'), '나무는 원본 수관만 사용하고 인공적인 오른쪽 둥근 잎을 덧붙이지 않음')
+assert(!viewSource.includes('drawTreeEdgeFoliage') && viewSource.includes('treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12'), '나무는 원본 수관만 사용하고 인공적인 오른쪽 둥근 잎을 덧붙이지 않음')
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
 assert(viewSource.includes("gameWeather === 'sunny'") && viewSource.includes("gameWeather === 'cloudy'") && viewSource.includes('<Moon'), '상단 상태 아이콘은 밤·맑음·흐림·비에 맞춰 구분')

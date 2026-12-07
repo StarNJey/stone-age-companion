@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
 import { Music2, Volume2, VolumeX, Waves } from 'lucide-react'
-import { startStarRouteBgm, startNatureAmbience, type BgmController, type NatureAmbienceController, type NatureSoundScene } from './bgm'
+import { BGM_TRACKS, startImpressionistBgm, startNatureAmbience, type BgmController, type BgmTrackId, type NatureAmbienceController, type NatureSoundScene } from './bgm'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, isRiverFordTile, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, startDailyMomentVisit, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
@@ -2412,6 +2412,7 @@ export default function GameView() {
   const [bgmStarting, setBgmStarting] = useState(false)
   const [bgmPanelOpen, setBgmPanelOpen] = useState(false)
   const [bgmVolume, setBgmVolume] = useState(.24)
+  const [selectedBgmTrack, setSelectedBgmTrack] = useState<BgmTrackId>('moonlit-garden')
   const [ambienceEnabled, setAmbienceEnabled] = useState(false)
   const [ambienceStarting, setAmbienceStarting] = useState(false)
   const [ambienceVolume, setAmbienceVolume] = useState(.34)
@@ -4059,6 +4060,31 @@ export default function GameView() {
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) } catch { /* Optional capture. */ }
   }
 
+  async function playBgmTrack(trackId: BgmTrackId) {
+    if (bgmStarting) return
+    setSelectedBgmTrack(trackId)
+    setBgmStarting(true)
+    const previous = bgmControllerRef.current
+    bgmControllerRef.current = null
+    previous?.stop()
+    try {
+      const controller = await startImpressionistBgm(trackId, bgmVolume)
+      bgmControllerRef.current = controller
+      setBgmEnabled(true)
+    } catch {
+      setBgmEnabled(false)
+      setToast('이 브라우저에서는 배경 음악을 재생할 수 없어요.')
+    } finally {
+      setBgmStarting(false)
+    }
+  }
+
+  function selectBgmTrack(trackId: BgmTrackId) {
+    setSelectedBgmTrack(trackId)
+    // When music is already playing, selection immediately crossfades to the new piece.
+    if (bgmEnabled) void playBgmTrack(trackId)
+  }
+
   async function toggleGameBgm() {
     if (bgmStarting) return
     if (bgmEnabled) {
@@ -4067,16 +4093,7 @@ export default function GameView() {
       setBgmEnabled(false)
       return
     }
-    setBgmStarting(true)
-    try {
-      const controller = await startStarRouteBgm(bgmVolume)
-      bgmControllerRef.current = controller
-      setBgmEnabled(true)
-    } catch {
-      setToast('이 브라우저에서는 배경 음악을 재생할 수 없어요.')
-    } finally {
-      setBgmStarting(false)
-    }
+    await playBgmTrack(selectedBgmTrack)
   }
 
   async function toggleNatureAmbience() {
@@ -4440,11 +4457,28 @@ export default function GameView() {
               {(bgmVolume === 0 && ambienceVolume === 0) ? <VolumeX size={16}/> : <Volume2 size={16}/>}
             </button>
             {bgmPanelOpen && <div className="bgm-volume-panel">
-              <label htmlFor="game-bgm-volume"><strong>별빛 항로 음악</strong><b>{Math.round(bgmVolume * 100)}%</b></label>
+              <div className="bgm-track-panel-heading">
+                <strong>달빛 아래의 음악</strong>
+                <small>세 곡 모두 이 게임을 위해 만든 오리지널 음악이에요</small>
+              </div>
+              <div className="bgm-track-list">
+                {BGM_TRACKS.map((track, index) => <div className={`bgm-track-option ${selectedBgmTrack === track.id ? 'selected' : ''}`} key={track.id}>
+                  <button type="button" className="bgm-track-select" onClick={() => selectBgmTrack(track.id)} aria-pressed={selectedBgmTrack === track.id} disabled={bgmStarting}>
+                    <span className="bgm-track-number">0{index + 1}</span>
+                    <span className="bgm-track-copy"><strong>{track.name}</strong><small>{track.description}</small></span>
+                    <span className="bgm-track-state">{bgmEnabled && selectedBgmTrack === track.id ? '재생 중' : selectedBgmTrack === track.id ? '선택됨' : ''}</span>
+                  </button>
+                  <button type="button" className="bgm-track-listen" onClick={() => { void playBgmTrack(track.id) }} disabled={bgmStarting}>
+                    {bgmEnabled && selectedBgmTrack === track.id ? '다시 재생' : '듣기'}
+                  </button>
+                </div>)}
+              </div>
+              <div className="bgm-panel-divider"/>
+              <label htmlFor="game-bgm-volume"><strong>배경 음악 음량</strong><b>{Math.round(bgmVolume * 100)}%</b></label>
               <input id="game-bgm-volume" type="range" min="0" max=".6" step=".01" value={bgmVolume} onChange={(event) => setBgmVolume(Number(event.target.value))}/>
               <label htmlFor="game-ambience-volume"><strong>자연 소리</strong><b>{Math.round(ambienceVolume * 100)}%</b></label>
               <input id="game-ambience-volume" type="range" min="0" max=".6" step=".01" value={ambienceVolume} onChange={(event) => setAmbienceVolume(Number(event.target.value))}/>
-              <small>현재 위치·날씨·시간대에 따라 소리가 달라져요</small>
+              <small>곡을 선택하면 재생 중인 음악도 바로 바뀌어요. 자연 소리는 별도로 조절할 수 있어요.</small>
             </div>}
           </div><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button></div>
       </div>

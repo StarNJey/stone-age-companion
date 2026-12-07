@@ -3088,7 +3088,11 @@ export default function GameView() {
         ? (Math.floor(animationTimeRef.current / 180) % 2 === 0 ? 'walk-a' : 'walk-b')
         : unit.companionTask === 'daily_moment'
           ? dailyMomentPose
-          : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
+          : unit.companionTask === 'playful_chat'
+            ? (Math.floor(animationTimeRef.current / 1900 + (unit.id === 'ara' ? 1 : 0)) % 2 === 0 ? 'wave' : 'confident')
+            : unit.companionTask === 'wildlife_watch' || unit.companionTask === 'flower_pause'
+              ? (Math.floor(animationTimeRef.current / 3200 + (unit.id === 'ara' ? 1 : 0)) % 2 === 0 ? 'inspect' : 'look-left')
+              : unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick
             ? 'wave'
             : unit.order === 'sleep' || unit.companionTask === 'hearth_chat'
               ? 'sit'
@@ -3152,7 +3156,9 @@ export default function GameView() {
     // speech bubbles never collide above the nearby characters.
     const dailyMomentSpeaker = Math.floor(animationTimeRef.current / 3000) % 2 === 0 ? 'aru' : 'ara'
     const speechIsCurrent = Boolean(unit.ambientText && (unit.ambientUntilTick ?? -1) >= stateRef.current.tick)
-    const showSpeechBubble = speechIsCurrent && (unit.companionTask === 'daily_moment' ? unit.id === dailyMomentSpeaker : selected)
+    const isSharedConversation = unit.companionTask === 'daily_moment' || unit.companionTask === 'playful_chat'
+    const isNaturePause = unit.companionTask === 'wildlife_watch' || unit.companionTask === 'flower_pause'
+    const showSpeechBubble = speechIsCurrent && (isSharedConversation ? unit.id === dailyMomentSpeaker : isNaturePause ? true : selected)
     if (showSpeechBubble && unit.ambientText) {
       // The character sprite itself is mirrored to face left. Cancel that transform
       // for Korean text so the name or speech never appears backwards.

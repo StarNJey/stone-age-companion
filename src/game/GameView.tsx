@@ -4,7 +4,7 @@ import { Music2, Volume2, VolumeX } from 'lucide-react'
 import { startStarRouteBgm, type BgmController } from './bgm'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
-  type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY
+  type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
 } from './world'
 import './game.css'
 
@@ -24,12 +24,27 @@ function worldPerspective(y: number) {
 function iso(x: number, y: number) { return { x: (x + .5) * TILE_W, y: (y + .5) * DEPTH_STEP } }
 function seeded(seed: number, x: number, y: number, salt = 0) { let v = Math.sin(seed * .00013 + x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v) }
 function tileColorAt(terrain: ReturnType<typeof terrainAt>, x: number, y: number, seed: number, season: GameState['season']): string {
-  // Tiny seeded color shifts avoid a single flat lime plane without making
-  // individual diamond tiles read as a checkerboard.
-  const variation = terrain === 'grass' || terrain === 'meadow'
-    ? .49 + seeded(seed, x, y, 5506) * .02
-    : .75
-  return tileColor(terrain, variation, season)
+  // Blend neighboring terrain palettes before painting each tile, rather than
+  // laying rectangular gradient strips over hard terrain boundaries.
+  const own = tileColor(terrain, .75, season)
+  const shifts = [16, 8, 0]
+  const totals = [0, 0, 0]
+  let totalWeight = 0
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const nx = x + dx, ny = y + dy
+      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue
+      const neighborTerrain = dx === 0 && dy === 0 ? terrain : terrainAt(nx, ny, seed)
+      const color = tileColor(neighborTerrain, .75, season)
+      const value = Number.parseInt(color.slice(1), 16)
+      const weight = dx === 0 && dy === 0 ? 3.4 : Math.exp(-(dx * dx + dy * dy) * .72)
+      shifts.forEach((shift, index) => { totals[index] += ((value >> shift) & 255) * weight })
+      totalWeight += weight
+    }
+  }
+  const ownValue = Number.parseInt(own.slice(1), 16)
+  const rgb = shifts.map((shift, index) => Math.round((totals[index] / totalWeight) * .58 + ((ownValue >> shift) & 255) * .42))
+  return '#' + rgb.map((value) => value.toString(16).padStart(2, '0')).join('')
 }
 
 function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, season: GameState['season']): string {
@@ -414,7 +429,7 @@ function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   const radiusY = butterfly ? .82 : bird ? .48 : fish ? .32 : .30
   return { x: marker.x + Math.sin(phase) * radiusX, y: marker.y + Math.cos(phase * .82) * radiusY }
 }
-type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean }
+type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean; feedback?: string }
 type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 'aru' | 'ara'; alreadyVisited: boolean }
 type PendingBuildingVisit = { buildingId: string; characterId: 'aru' | 'ara'; expiresAt: number }
 type WorldRenderIndex = {
@@ -1493,51 +1508,7 @@ export default function GameView() {
     ctx.fillStyle = groundLighting
     ctx.fillRect(renderMinX * TILE_W - TILE_W, renderMinY * DEPTH_STEP - DEPTH_STEP * 2, (renderMaxX - renderMinX + 3) * TILE_W, (renderMaxY - renderMinY + 5) * DEPTH_STEP)
 
-    // Blend unlike ground materials across a broad transition zone, not a sharp edge.
-    const blendWidth = 38
-    for (let y = renderMinY; y <= renderMaxY; y += 1) {
-      for (let x = renderMinX; x <= renderMaxX; x += 1) {
-        const terrain = terrainAt(x, y, current.seed)
-        const point = iso(x, y)
-        const baseColor = tileColorAt(terrain, x, y, current.seed, current.season)
-        const left = point.x - TILE_W / 2
-        const right = point.x + TILE_W / 2
-        const top = point.y - DEPTH_STEP / 2
-        const bottom = point.y + DEPTH_STEP / 2
-
-        if (x + 1 < MAP_W) {
-          const nextTerrain = terrainAt(x + 1, y, current.seed)
-          if (nextTerrain !== terrain) {
-            const nextColor = tileColorAt(nextTerrain, x + 1, y, current.seed, current.season)
-            const seamShift = (seeded(current.seed, x, y, 7721) - .5) * 18
-            const gradient = ctx.createLinearGradient(right - blendWidth + seamShift, 0, right + blendWidth + seamShift, 0)
-            gradient.addColorStop(0, baseColor)
-            gradient.addColorStop(.22, mixHexColors(baseColor, nextColor, .18))
-            gradient.addColorStop(.5, mixHexColors(baseColor, nextColor, .5))
-            gradient.addColorStop(.78, mixHexColors(baseColor, nextColor, .82))
-            gradient.addColorStop(1, nextColor)
-            ctx.fillStyle = gradient
-            ctx.fillRect(right - blendWidth, top - 1.6, blendWidth * 2, DEPTH_STEP + 3.2)
-          }
-        }
-
-        if (y + 1 < MAP_H) {
-          const nextTerrain = terrainAt(x, y + 1, current.seed)
-          if (nextTerrain !== terrain) {
-            const nextColor = tileColorAt(nextTerrain, x, y + 1, current.seed, current.season)
-            const seamShift = (seeded(current.seed, x, y, 7722) - .5) * 18
-            const gradient = ctx.createLinearGradient(0, bottom - blendWidth + seamShift, 0, bottom + blendWidth + seamShift)
-            gradient.addColorStop(0, baseColor)
-            gradient.addColorStop(.22, mixHexColors(baseColor, nextColor, .18))
-            gradient.addColorStop(.5, mixHexColors(baseColor, nextColor, .5))
-            gradient.addColorStop(.78, mixHexColors(baseColor, nextColor, .82))
-            gradient.addColorStop(1, nextColor)
-            ctx.fillStyle = gradient
-            ctx.fillRect(left - 1.6, bottom - blendWidth, TILE_W + 3.2, blendWidth * 2)
-          }
-        }
-      }
-    }
+    // Neighbor-aware tile colors now create continuous terrain transitions.
 
     // Fill the clearing and forest edges with the existing approved environment art.
     // These details are deterministic for a world seed and remain purely visual.
@@ -2678,12 +2649,13 @@ export default function GameView() {
     setGame((prev) => ({
       ...prev,
       selectedUnit: id,
-      calmScene: true,
+      // The selected character is player-controlled; the sibling keeps its own schedule.
+      calmScene: false,
       autoWork: false,
-      companionAutonomy: false,
-      units: prev.units.map((unit) => (unit.id === 'aru' || unit.id === 'ara')
+      companionAutonomy: true,
+      units: prev.units.map((unit) => unit.id === id
         ? { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }
-        : unit.id === 'player' ? { ...unit, path: [], targetId: null, order: 'idle' as const, companionTask: undefined, companionTaskTarget: undefined } : unit),
+        : unit),
     }))
   }
 
@@ -3013,8 +2985,15 @@ export default function GameView() {
                 <p>{natureGreeting(natureEncounter.species, natureEncounter.characterId)}</p>
               </blockquote>
               <small>{natureEncounter.alreadyKnown ? '전에 만났던 친구예요. 또 만나서 반가워요.' : natureEncounter.rare && natureEncounter.recorded ? '이 맵에서 단 한 번 만날 수 있는 희귀한 친구를 도감에 기록했어요!' : natureEncounter.recorded ? '처음 만난 친구를 자연 도감에 기록했어요.' : '계절과 시간에 따라 도감 기록은 다음에 할 수 있어요.'}</small>
+              <div className="nature-friendship-meter"><span>친밀도</span><div><i style={{ width: `${Math.min(100, (game.natureAffinity?.[natureEncounter.species] ?? 0) * 10)}%` }}/></div><b>{game.natureAffinity?.[natureEncounter.species] ?? 0}/10</b></div>
+              {natureEncounter.feedback && <p className="nature-interaction-feedback">{natureEncounter.feedback}</p>}
             </div>
-            <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>반가웠어!</button>
+            <div className="nature-interaction-actions">
+              <button type="button" onClick={() => { setGame((state) => interactWithNature(state, natureEncounter.species, 'observe')); setNatureEncounter((current) => current ? { ...current, feedback: '조용히 기다리자, 조금씩 경계심을 풀고 있어요.' } : current) }}>조용히 관찰하기</button>
+              <button type="button" onClick={() => { if (game.stock.food < 1) { setNatureEncounter((current) => current ? { ...current, feedback: '먹이를 나누려면 식량 1개가 필요해요.' } : current); return } setGame((state) => interactWithNature(state, natureEncounter.species, 'feed')); setNatureEncounter((current) => current ? { ...current, feedback: '먹이를 놓고 한 걸음 물러났어요. 친구가 다가오는지 지켜봐요.' } : current) }}>먹이 놓기 · 식량 1</button>
+              <button type="button" onClick={() => { const affinity = game.natureAffinity?.[natureEncounter.species] ?? 0; if (affinity < 2) { setNatureEncounter((current) => current ? { ...current, feedback: '먼저 관찰하거나 먹이를 놓아 친해져 보세요.' } : current); return } setGame((state) => interactWithNature(state, natureEncounter.species, 'play')); setNatureEncounter((current) => current ? { ...current, feedback: '와! 이제 도망가지 않고 함께 놀아 줘요. 친밀도가 크게 올랐어요!' } : current) }}>함께 놀기</button>
+            </div>
+            <button type="button" className="nature-encounter-done" onClick={() => setNatureEncounter(null)}>헤어지기</button>
           </article>
         </div>
       })()}

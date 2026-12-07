@@ -448,6 +448,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
         const key=`${x},${y}`
         if (!['forest','meadow','grass','flowerHill','rockMountain'].includes(terrain) || occupied.has(key) || reserved.has(key)) continue
         if (Math.abs(x-chosen.x)+Math.abs(y-chosen.y)<3) continue
+        // Do not let a straight animation segment cut across the river or sea.
+        let crossesWater=false
+        for(let sample=1;sample<8;sample+=1){
+          const sx=Math.round(chosen.x+(x-chosen.x)*sample/8)
+          const sy=Math.round(chosen.y+(y-chosen.y)*sample/8)
+          if(terrainAt(sx,sy,seed)==='water'){crossesWater=true;break}
+        }
+        if(crossesWater)continue
         if (waypoints.some((point)=>Math.hypot(point.x-x,point.y-y)<2)) continue
         waypoints.push({x,y})
       }

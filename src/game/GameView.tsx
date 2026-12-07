@@ -633,10 +633,10 @@ function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
   const butterfly = ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species)
   const bird = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species)
-  const fish = ['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout'].includes(marker.species)
+  const fish = ['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout','whale'].includes(marker.species)
   const phase = time / (butterfly ? 760 : bird ? 1450 : fish ? 2200 : marker.species === 'desertFox' ? 2400 : 3000) + marker.x * .31 + marker.y * .19
-  const radiusX = butterfly ? 1.6 : bird ? 1.35 : fish ? .78 : marker.species === 'desertFox' ? .75 : marker.species === 'scorpion' ? .38 : .58
-  const radiusY = butterfly ? .95 : bird ? .62 : fish ? .42 : .40
+  const radiusX = butterfly ? 1.6 : bird ? 1.35 : marker.species === 'whale' ? 2.3 : fish ? .78 : marker.species === 'desertFox' ? .75 : marker.species === 'scorpion' ? .38 : .58
+  const radiusY = butterfly ? .95 : bird ? .62 : marker.species === 'whale' ? .34 : fish ? .42 : .40
   return { x: marker.x + Math.sin(phase) * radiusX, y: marker.y + Math.cos(phase * .82) * radiusY }
 }
 type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean; feedback?: string }
@@ -801,6 +801,7 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   const snowRidge = findNatureAnchor(seed, { x: MAP_W * .82, y: MAP_H * .15 }, ['snowMountain'], 24, 9837)
   const rockRidge = findNatureAnchor(seed, { x: MAP_W * .84, y: MAP_H * .78 }, ['rockMountain'], 26, 9838)
   const seaShelf = findNatureAnchor(seed, { x: MAP_W * .13, y: MAP_H * .86 }, ['shallowWater'], 34, 9839)
+  const deepSea = findNatureAnchor(seed, { x: MAP_W * .13, y: MAP_H * .86 }, ['water'], 28, 9840)
   const spiral: Point[] = [
     { x: 0, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -2, y: -2 }, { x: -1, y: -2 }, { x: 0, y: -2 }, { x: 1, y: -2 }, { x: 2, y: -2 }, { x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 1, y: 2 }, { x: 0, y: 2 }, { x: -1, y: 2 }, { x: -2, y: 2 }, { x: -2, y: 1 }, { x: -2, y: 0 }, { x: -2, y: -1 }, { x: -3, y: -3 }, { x: -2, y: -3 }, { x: -1, y: -3 }, { x: 0, y: -3 }, { x: 1, y: -3 }, { x: 2, y: -3 }, { x: 3, y: -3 }, { x: 3, y: -2 }, { x: 3, y: -1 }, { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 2, y: 3 }, { x: 1, y: 3 }, { x: 0, y: 3 }, { x: -1, y: 3 }, { x: -2, y: 3 }, { x: -3, y: 3 }, { x: -3, y: 2 }, { x: -3, y: 1 }, { x: -3, y: 0 }, { x: -3, y: -1 }, { x: -3, y: -2 }, { x: -4, y: -4 }, { x: -3, y: -4 }, { x: -2, y: -4 }, { x: -1, y: -4 }, { x: 0, y: -4 }, { x: 1, y: -4 }, { x: 2, y: -4 }, { x: 3, y: -4 }, { x: 4, y: -4 }, { x: 4, y: -3 }, { x: 4, y: -2 }, { x: 4, y: -1 }, { x: 4, y: 0 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 4, y: 3 }, { x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }, { x: 0, y: 4 }, { x: -1, y: 4 }, { x: -2, y: 4 }, { x: -3, y: 4 }, { x: -4, y: 4 }, { x: -4, y: 3 }, { x: -4, y: 2 }, { x: -4, y: 1 }, { x: -4, y: 0 }, { x: -4, y: -1 }, { x: -4, y: -2 }, { x: -4, y: -3 }, { x: -5, y: -5 }, { x: -4, y: -5 }, { x: -3, y: -5 }, { x: -2, y: -5 }, { x: -1, y: -5 }, { x: 0, y: -5 }, { x: 1, y: -5 }, { x: 2, y: -5 }, { x: 3, y: -5 }, { x: 4, y: -5 }, { x: 5, y: -5 }, { x: 5, y: -4 }, { x: 5, y: -3 }, { x: 5, y: -2 }, { x: 5, y: -1 }, { x: 5, y: 0 }, { x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }, { x: 2, y: 5 }, { x: 1, y: 5 }, { x: 0, y: 5 }, { x: -1, y: 5 }, { x: -2, y: 5 }, { x: -3, y: 5 }, { x: -4, y: 5 }, { x: -5, y: 5 }, { x: -5, y: 4 }, { x: -5, y: 3 }, { x: -5, y: 2 }, { x: -5, y: 1 }, { x: -5, y: 0 }, { x: -5, y: -1 }, { x: -5, y: -2 }, { x: -5, y: -3 }, { x: -5, y: -4 }, { x: -6, y: -6 }, { x: -5, y: -6 }, { x: -4, y: -6 }, { x: -3, y: -6 }, { x: -2, y: -6 }, { x: -1, y: -6 }, { x: 0, y: -6 }, { x: 1, y: -6 }, { x: 2, y: -6 }, { x: 3, y: -6 }, { x: 4, y: -6 }, { x: 5, y: -6 }, { x: 6, y: -6 }, { x: 6, y: -5 }, { x: 6, y: -4 }, { x: 6, y: -3 }, { x: 6, y: -2 }, { x: 6, y: -1 }, { x: 6, y: 0 }, { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 }, { x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }, { x: 1, y: 6 }, { x: 0, y: 6 }, { x: -1, y: 6 }, { x: -2, y: 6 }, { x: -3, y: 6 }, { x: -4, y: 6 }, { x: -5, y: 6 }, { x: -6, y: 6 }, { x: -6, y: 5 }, { x: -6, y: 4 }, { x: -6, y: 3 }, { x: -6, y: 2 }, { x: -6, y: 1 }, { x: -6, y: 0 }, { x: -6, y: -1 }, { x: -6, y: -2 }, { x: -6, y: -3 }, { x: -6, y: -4 }, { x: -6, y: -5 }
   ]
@@ -914,6 +915,7 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('rose', flowerRidge, 3, ['flowerHill'], 9943)
   addPatch('honeybee', flowerRidge, 3, ['flowerHill'], 9944)
   addPatch('swallowtail', flowerRidge, 2, ['flowerHill'], 9945)
+  addPatch('whale', deepSea, 1, ['water'], 9956, true)
   return markers
 }
 
@@ -958,7 +960,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
   const birdSpecies: NatureSpecies[] = ['bird', 'sparrow', 'magpie', 'kingfisher', 'heron', 'egret', 'crane', 'owl', 'woodpecker', 'pheasant', 'swallow', 'blackSwan', 'crimsonPheasant', 'snowyOwl']
-  const fishSpecies: NatureSpecies[] = ['fish', 'trout', 'carp', 'catfish', 'eel', 'minnow', 'loach', 'salmon', 'goldenCarp', 'rainbowTrout']
+  const fishSpecies: NatureSpecies[] = ['fish', 'trout', 'carp', 'catfish', 'eel', 'minnow', 'loach', 'salmon', 'goldenCarp', 'rainbowTrout', 'whale']
   const butterflySpecies: NatureSpecies[] = ['butterfly', 'swallowtail', 'monarch', 'blueMorpho', 'redAdmiral', 'peacockButterfly', 'whiteButterfly', 'moonMoth', 'pearlButterfly']
   const insectSpecies: NatureSpecies[] = ['grasshopper', 'ladybug', 'stagBeetle', 'honeybee', 'rhinocerosBeetle', 'dragonfly', 'prayingMantis', 'cicada', 'tigerBeetle', 'cricket', 'jewelBeetle', 'giantDragonfly']
   const mammalSpecies: NatureSpecies[] = ['whiteStag', 'riverOtter', 'silverFox', 'mountainCat']
@@ -971,7 +973,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     : isFlyingBird ? Math.sin(time / 300 + marker.y) * 2.4 : 0
   ctx.translate(p.x, p.y - 6 - flightBob)
   const perspective = worldPerspective(marker.y)
-  const markerScale = isFlyingButterfly ? .78 : 1
+  const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
   const sway = Math.sin(time / (isFlyingButterfly ? 260 : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? .25 : .7)
   if (marker.bonded) {
@@ -1070,26 +1072,43 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   } else if (fishSpecies.includes(species) || species === 'frog' || species === 'scorpion' || species === 'desertFox') {
     const walk=Math.sin(time/(species==='desertFox'?560:780)+marker.x)*1.3
     if(fishSpecies.includes(species)){
-      const fishPalette: Record<string,[string,string,string]> = {
-        fish:['#b9e2d7','#4e9fa8','#286d7b'], trout:['#d9c8a4','#688b78','#3d5e57'], carp:['#f3d29a','#c17d52','#784f48'],
-        catfish:['#b5b6a9','#77877d','#485c5a'], eel:['#c7c7a0','#6e816b','#394d47'], minnow:['#d6e1cf','#91b3a3','#557b79'],
-        loach:['#d4bc8e','#9a805d','#685743'], salmon:['#eec7ae','#df8b75','#8b5c60'], goldenCarp:['#fff0aa','#e7a83d','#a45b29'], rainbowTrout:['#d8e5d8','#7ba7a3','#426f80'],
+      if (species === 'whale') {
+        // A large breaching whale is unmistakable at the open coast.
+        const rise = Math.max(0, Math.sin(time / 1450 + marker.x * .13)) * 7
+        const body = ctx.createLinearGradient(-42, -34, 36, -5)
+        body.addColorStop(0, '#8bb5bd'); body.addColorStop(.42, '#416f80'); body.addColorStop(1, '#244957')
+        ctx.fillStyle = 'rgba(18,64,77,.24)'; ctx.beginPath(); ctx.ellipse(0, 4, 45, 7, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(1 + walk * 2, -19 - rise, 39, 15, -.04, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#d9e3d9'; ctx.beginPath(); ctx.ellipse(6 + walk * 2, -10 - rise, 25, 5.5, .04, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#355f70'; ctx.beginPath(); ctx.moveTo(-32, -20 - rise); ctx.quadraticCurveTo(-47, -34 - rise, -50, -28 - rise); ctx.quadraticCurveTo(-46, -18 - rise, -35, -14 - rise); ctx.closePath(); ctx.fill()
+        ctx.beginPath(); ctx.moveTo(-34, -20 - rise); ctx.quadraticCurveTo(-52, -14 - rise, -54, -6 - rise); ctx.quadraticCurveTo(-41, -8 - rise, -31, -15 - rise); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = '#2f5969'; ctx.beginPath(); ctx.moveTo(-2, -31 - rise); ctx.quadraticCurveTo(5, -45 - rise, 14, -30 - rise); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = '#172f39'; ctx.beginPath(); ctx.arc(29 + walk * 2, -22 - rise, 1.7, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = 'rgba(238,250,246,.92)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(15, -32 - rise); ctx.quadraticCurveTo(18, -42 - rise, 14, -50 - rise); ctx.quadraticCurveTo(23, -45 - rise, 23, -36 - rise); ctx.stroke()
+        ctx.fillStyle = 'rgba(223,247,242,.72)'; ctx.beginPath(); ctx.ellipse(-34, -2, 15, 4, -.18, 0, Math.PI * 2); ctx.ellipse(40, -3, 14, 3.5, .12, 0, Math.PI * 2); ctx.fill()
+      } else {
+        const fishPalette: Record<string,[string,string,string]> = {
+          fish:['#b9e2d7','#4e9fa8','#286d7b'], trout:['#d9c8a4','#688b78','#3d5e57'], carp:['#f3d29a','#c17d52','#784f48'],
+          catfish:['#b5b6a9','#77877d','#485c5a'], eel:['#c7c7a0','#6e816b','#394d47'], minnow:['#d6e1cf','#91b3a3','#557b79'],
+          loach:['#d4bc8e','#9a805d','#685743'], salmon:['#eec7ae','#df8b75','#8b5c60'], goldenCarp:['#fff0aa','#e7a83d','#a45b29'], rainbowTrout:['#d8e5d8','#7ba7a3','#426f80'],
+        }
+        const [light,mid,dark]=fishPalette[species]??fishPalette.fish
+        const swim=walk*(species==='eel'?1.5:.55)
+        const long=species==='eel'||species==='loach'?12:species==='minnow'?6:9
+        ctx.fillStyle='rgba(20,71,79,.18)';ctx.beginPath();ctx.ellipse(0,2,long+2,3,0,0,Math.PI*2);ctx.fill()
+        const body=ctx.createLinearGradient(-long,-17,long,-7);body.addColorStop(0,light);body.addColorStop(.56,mid);body.addColorStop(1,dark)
+        ctx.fillStyle=body;ctx.beginPath()
+        if(species==='eel'||species==='loach'){ctx.moveTo(-long,-12);ctx.quadraticCurveTo(-4,-20+swim,4,-12);ctx.quadraticCurveTo(long,-5,long+2,-12);ctx.quadraticCurveTo(5,-17,-long,-12);ctx.closePath()}
+        else ctx.ellipse(swim*.45,-12,long,4.2,0,0,Math.PI*2)
+        ctx.fill()
+        ctx.fillStyle=mid;ctx.beginPath();ctx.moveTo(-long+2-swim*.3,-12);ctx.lineTo(-long-5-swim*.3,-18);ctx.lineTo(-long-5-swim*.3,-6);ctx.closePath();ctx.fill()
+        ctx.beginPath();ctx.moveTo(-2,-15);ctx.lineTo(1,-20);ctx.lineTo(4,-15);ctx.closePath();ctx.fill()
+        ctx.fillStyle=light;ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d3c';ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,.7,0,Math.PI*2);ctx.fill()
+        if(['carp','goldenCarp','rainbowTrout','trout','salmon'].includes(species)){ctx.fillStyle=species==='rainbowTrout'?'#e88c83':species==='goldenCarp'?'#f8e19b':'rgba(255,228,185,.8)';for(let scale=0;scale<5;scale++){ctx.beginPath();ctx.arc(-4+scale*2.2,-13+(scale%2),.65,0,Math.PI*2);ctx.fill()}}
+        if(species==='catfish'){ctx.strokeStyle='#8c9885';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(long*.6,-11);ctx.quadraticCurveTo(long+5,-8,long+6,-4);ctx.moveTo(long*.6,-13);ctx.quadraticCurveTo(long+5,-15,long+7,-17);ctx.stroke()}
+        if(species==='goldenCarp'){ctx.shadowColor='#ffd36a';ctx.shadowBlur=8;ctx.strokeStyle='rgba(255,231,156,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-12,long+1,5,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0}
       }
-      const [light,mid,dark]=fishPalette[species]??fishPalette.fish
-      const swim=walk*(species==='eel'?1.5:.55)
-      const long=species==='eel'||species==='loach'?12:species==='minnow'?6:9
-      ctx.fillStyle='rgba(20,71,79,.18)';ctx.beginPath();ctx.ellipse(0,2,long+2,3,0,0,Math.PI*2);ctx.fill()
-      const body=ctx.createLinearGradient(-long,-17,long,-7);body.addColorStop(0,light);body.addColorStop(.56,mid);body.addColorStop(1,dark)
-      ctx.fillStyle=body;ctx.beginPath()
-      if(species==='eel'||species==='loach'){ctx.moveTo(-long,-12);ctx.quadraticCurveTo(-4,-20+swim,4,-12);ctx.quadraticCurveTo(long,-5,long+2,-12);ctx.quadraticCurveTo(5,-17,-long,-12);ctx.closePath()}
-      else ctx.ellipse(swim*.45,-12,long,4.2,0,0,Math.PI*2)
-      ctx.fill()
-      ctx.fillStyle=mid;ctx.beginPath();ctx.moveTo(-long+2-swim*.3,-12);ctx.lineTo(-long-5-swim*.3,-18);ctx.lineTo(-long-5-swim*.3,-6);ctx.closePath();ctx.fill()
-      ctx.beginPath();ctx.moveTo(-2,-15);ctx.lineTo(1,-20);ctx.lineTo(4,-15);ctx.closePath();ctx.fill()
-      ctx.fillStyle=light;ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,1.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d3c';ctx.beginPath();ctx.arc(long*.58+swim*.45,-13,.7,0,Math.PI*2);ctx.fill()
-      if(['carp','goldenCarp','rainbowTrout','trout','salmon'].includes(species)){ctx.fillStyle=species==='rainbowTrout'?'#e88c83':species==='goldenCarp'?'#f8e19b':'rgba(255,228,185,.8)';for(let scale=0;scale<5;scale++){ctx.beginPath();ctx.arc(-4+scale*2.2,-13+(scale%2),.65,0,Math.PI*2);ctx.fill()}}
-      if(species==='catfish'){ctx.strokeStyle='#8c9885';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(long*.6,-11);ctx.quadraticCurveTo(long+5,-8,long+6,-4);ctx.moveTo(long*.6,-13);ctx.quadraticCurveTo(long+5,-15,long+7,-17);ctx.stroke()}
-      if(species==='goldenCarp'){ctx.shadowColor='#ffd36a';ctx.shadowBlur=8;ctx.strokeStyle='rgba(255,231,156,.8)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-12,long+1,5,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0}
     } else if(species==='frog'){
       const hop=Math.max(0,Math.sin(time/1500+marker.x))*2.4
       ctx.fillStyle='#4f8d58';ctx.beginPath();ctx.ellipse(0,-10-hop,8,5.6,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(-5,-15-hop,3,0,Math.PI*2);ctx.arc(5,-15-hop,3,0,Math.PI*2);ctx.fill()

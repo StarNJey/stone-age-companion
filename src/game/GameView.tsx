@@ -1670,6 +1670,8 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     }
     ctx.restore()
   } else if (species === 'goldenTurtle' || species === 'giantSalamander') {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     if (species === 'goldenTurtle') {
       const shell=ctx.createRadialGradient(-3,-19,1,0,-12,14);shell.addColorStop(0,'#f8df8b');shell.addColorStop(.6,'#c39a43');shell.addColorStop(1,'#685032')
       ctx.fillStyle='#75945b';ctx.beginPath();ctx.ellipse(0,-7,12,5,0,0,Math.PI*2);ctx.arc(10,-11,4,0,Math.PI*2);ctx.fill()
@@ -1680,12 +1682,15 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.strokeStyle='#b3bd8d';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-10);ctx.lineTo(-14,-7);ctx.moveTo(-4,-7);ctx.lineTo(-7,-3);ctx.moveTo(4,-7);ctx.lineTo(7,-3);ctx.moveTo(9,-10);ctx.lineTo(14,-7);ctx.stroke()
       for(let dot=0;dot<5;dot++){ctx.fillStyle='#d0d6a0';ctx.beginPath();ctx.arc(-8+dot*4,-11+(dot%2),.9,0,Math.PI*2);ctx.fill()}
     }
+    ctx.restore()
   } else if (species === 'oasis') {
     ctx.fillStyle='rgba(38,133,139,.78)';ctx.beginPath();ctx.ellipse(0,0,19,7,-.08,0,Math.PI*2);ctx.fill()
     ctx.strokeStyle='rgba(199,229,207,.72)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,-1,13,3.8,-.08,0,Math.PI*2);ctx.stroke()
     ctx.fillStyle='#7f9a58';ctx.beginPath();ctx.ellipse(-11,-4,5,2.2,-.4,0,Math.PI*2);ctx.ellipse(9,2,4,2,.3,0,Math.PI*2);ctx.fill()
     for(const [x,y] of [[-13,-6],[12,-5]] as number[][]){ctx.strokeStyle='#70563b';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x+1,y-13);ctx.stroke();ctx.strokeStyle='#668d4e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x-9,y-15,x-8,y-20);ctx.moveTo(x+1,y-8);ctx.quadraticCurveTo(x+8,y-17,x+11,y-19);ctx.stroke()}
   } else if (fishSpecies.includes(species) || species === 'frog' || species === 'scorpion' || species === 'desertFox') {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     const walk=Math.sin(time/(species==='desertFox'?560:780)+marker.x)*1.3
     if(fishSpecies.includes(species)){
       if (species === 'whale') {
@@ -1742,7 +1747,10 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       ctx.fillStyle='#2d2924';ctx.beginPath();ctx.arc(10,-16,1,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#80563b';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(-7+walk,-1);ctx.moveTo(3,-6);ctx.lineTo(5-walk,-1);ctx.stroke()
       ctx.fillStyle='#e8d3b3';ctx.beginPath();ctx.ellipse(-11,-10,4,2,-.2,0,Math.PI*2);ctx.fill()
     }
+    ctx.restore()
   } else if (species === 'duck') {
+    ctx.save()
+    applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     const body = ctx.createRadialGradient(-5, -16, 1, 0, -10, 19)
     body.addColorStop(0, '#f0e3bb'); body.addColorStop(.62, '#c5b17f'); body.addColorStop(1, '#806c4c')
     ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, -10, 13, 8, -.1, 0, Math.PI * 2); ctx.fill()
@@ -1751,6 +1759,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
     ctx.fillStyle = '#231f1a'; ctx.beginPath(); ctx.arc(10, -22, 1, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-5, -14, 5, 2.1, -.3, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#986c39'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(-4, 2); ctx.moveTo(5, -3); ctx.lineTo(6, 2); ctx.stroke()
+    ctx.restore()
   } else if (butterflySpecies.includes(species)) {
     ctx.save()
     applyCreatureHeading(ctx, movementVector.x, movementVector.y)

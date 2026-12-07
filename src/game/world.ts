@@ -103,6 +103,8 @@ export type GameState = {
   peninsula: PeninsulaNetwork
   gardens: GardenPlot[]
   natureDiscoveries: NatureDiscovery[]
+  /** Persistent familiarity earned through gentle wildlife interactions. */
+  natureAffinity?: Partial<Record<NatureSpecies, number>>
   /** Building ids visited by the companions; optional for older saves. */
   visitedBuildings?: string[]
   /** 12×12 map chunks seen by the selected companion; optional for older saves. */
@@ -484,6 +486,7 @@ export function newGame(seed = Math.floor(Math.random() * 2_000_000_000)): GameS
     peninsula: initialPeninsula(),
     gardens: [],
     natureDiscoveries: [],
+    natureAffinity: {},
     visitedBuildings: [],
     exploredChunks: revealExploration([], MAP_HOME_CENTER, 1),
     stoneAxeDurability: 0,
@@ -881,6 +884,27 @@ export function observeNature(state: GameState, species: NatureSpecies): GameSta
   const units = state.units.map((unit) => ({ ...unit, mood: Math.min(100, (unit.mood ?? 70) + 3) }))
   const next = { ...state, units, natureDiscoveries: [...state.natureDiscoveries, discovery], knowledge: state.knowledge + 1, culture: { ...state.culture, prestige: state.culture.prestige + 1 } }
   return addLog(next, `자연 도감에 ${entry.icon} ${entry.label}을(를) 기록했습니다. 아루와 아라, 주민들이 새로운 자연 친구를 알게 되었습니다.`)
+}
+
+export type NatureInteraction = 'observe' | 'feed' | 'play'
+
+/** Gentle, repeatable creature interactions with persistent familiarity. */
+export function interactWithNature(state: GameState, species: NatureSpecies, action: NatureInteraction): GameState {
+  const entry = NATURE_GUIDE.find((item) => item.species === species)
+  if (!entry) return state
+  const affinity = state.natureAffinity?.[species] ?? 0
+  if (action === 'feed' && state.stock.food < 1) return addLog(state, '먹이를 나누려면 식량 1개가 필요해요.')
+  if (action === 'play' && affinity < 2) return addLog(state, '아직 조금 경계하고 있어요. 먼저 조용히 관찰하거나 먹이를 놓아 주세요.')
+  const nextAffinity = Math.min(10, affinity + (action === 'observe' ? 1 : action === 'feed' ? 2 : 3))
+  const units = state.units.map((unit) => ({ ...unit, mood: Math.min(100, (unit.mood ?? 70) + (action === 'play' ? 4 : 2)) }))
+  const stock = action === 'feed' ? { ...state.stock, food: state.stock.food - 1 } : state.stock
+  const next = { ...state, units, stock, natureAffinity: { ...(state.natureAffinity ?? {}), [species]: nextAffinity } }
+  const message = action === 'observe'
+    ? entry.label + '이(가) 안심하고 움직이는 모습을 지켜봤어요. 서로 조금 친해졌습니다.'
+    : action === 'feed'
+      ? entry.label + '에게 먹이를 조심스럽게 놓아 주었어요. 경계심이 조금 누그러졌습니다.'
+      : entry.label + '이(가) 한결 가까이 다가왔어요! 아루와 아라가 함께 즐거운 시간을 보냈습니다.'
+  return addLog(next, message)
 }
 
 export function canHoldSeasonalFestival(state: GameState): boolean {
@@ -1463,14 +1487,6 @@ export function advanceCompanionMovement(state: GameState): GameState {
   if (!moved) return state
   const explorer = units.find((unit) => unit.id === state.selectedUnit) ?? units.find((unit) => unit.id === 'aru')
   let next: GameState = { ...state, units, exploredChunks: explorer ? revealExploration(state.exploredChunks, explorer, 1) : state.exploredChunks }
-  if (selectedPreviousPoint && (state.selectedUnit === 'aru' || state.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
-    const buddyId = state.selectedUnit === 'aru' ? 'ara' : 'aru'
-    const buddy = next.units.find((unit) => unit.id === buddyId)
-    if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
-      const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
-      if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
-    }
-  }
   return next
 }
 
@@ -2276,7 +2292,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
   // Resource nodes are immutable during almost every simulation tick. Keep the
   // large array shared until a harvest actually changes one node.
   let nodesCloned = false
-  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
+  let next: GameState = { ...state, seasonStartDay: state.seasonStartDay ?? state.day, tick: state.tick, relationships: (state.relationships ?? []).map((bond) => ({ ...bond })), households: (state.households ?? []).map((household) => ({ ...household, memberIds: [...household.memberIds], childIds: [...household.childIds], production: { grain: 0, food: 0, pottery: 0, bronze: 0, ironTools: 0, ...(household.production ?? {}) } })), neighbors: (state.neighbors ?? neighborFallbacksForTick()).map((neighbor) => ({ ...neighbor })), caravans: (state.caravans ?? []).map((caravan) => ({ ...caravan })), jointProjects: (state.jointProjects ?? []).map((project) => ({ ...project })), military: { ...(state.military ?? emptyMilitary()), threat: state.military?.threat ? { ...state.military.threat } : null, battleHistory: [...(state.military?.battleHistory ?? [])] }, culture: { ...(state.culture ?? emptyCulture()), milestones: [...(state.culture?.milestones ?? [])] }, gardens: (state.gardens ?? []).map((garden) => ({ ...garden })), natureDiscoveries: [...(state.natureDiscoveries ?? [])], natureAffinity: { ...(state.natureAffinity ?? {}) }, festivals: [...(state.festivals ?? [])], companionActivities: [...(state.companionActivities ?? [])], peninsula: { ...(state.peninsula ?? initialPeninsula()), regions: (state.peninsula?.regions ?? initialRegionForTick().regions).map((region) => ({ ...region })), expeditions: (state.peninsula?.expeditions ?? []).map((expedition) => ({ ...expedition })) }, units: state.units.map((unit) => ({ ...unit, path: [...unit.path] })), nodes: state.nodes, buildings: state.buildings.map((item) => ({ ...item })), stock: { ...state.stock } }
   const steps = Math.max(1, speed)
   for (let s = 0; s < steps; s += 1) {
     next.tick += 1
@@ -2297,16 +2313,7 @@ export function tickGame(state: GameState, speed = 1): GameState {
       }
       return unit
     })
-    // When the selected sibling is exploring, the other one gently follows into
-    // the tile just left behind. Explicit tasks always take priority.
-    if (!next.calmScene && selectedPreviousPoint && (next.selectedUnit === 'aru' || next.selectedUnit === 'ara') && selectedBeforeStep?.path.length) {
-      const buddyId = next.selectedUnit === 'aru' ? 'ara' : 'aru'
-      const buddy = next.units.find((unit) => unit.id === buddyId)
-      if (buddy && buddy.order === 'idle' && buddy.path.length === 0 && !buddy.companionTask) {
-        const gap = Math.abs(buddy.x - selectedPreviousPoint.x) + Math.abs(buddy.y - selectedPreviousPoint.y)
-        if (gap > 1) next = steerUnit(next, buddyId, selectedPreviousPoint)
-      }
-    }
+    // Aru and Ara keep independent destinations; selecting one never drags the other along.
     next = processCompanionTasks(next)
     for (const unit of next.units) {
       if (!unit.targetId || !['gather', 'hunt', 'build'].includes(unit.order)) continue

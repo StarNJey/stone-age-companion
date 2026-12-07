@@ -1492,7 +1492,7 @@ export function orderGather(state: GameState, unitId: UnitId, nodeId: string): G
   const path = routeAdjacent(unit, target, state)
   if (!path.length && Math.abs(unit.x - target.x) + Math.abs(unit.y - target.y) > 1) return addLog(state, '그곳으로 가는 길을 찾지 못했습니다.')
   const order: Unit['order'] = target.kind === 'deer' ? 'hunt' : 'gather'
-  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: item.id === 'aru' || item.id === 'ara', gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
+  const units = state.units.map((item) => item.id === unitId ? { ...item, path, targetId: nodeId, order, progress: 0, manualGather: order === 'gather' && (item.id === 'aru' || item.id === 'ara'), gatheringStarted: false, companionTask: null, companionTaskTarget: undefined } : item)
   return addLog({ ...state, units }, `${unit.name}: ${resourceLabel(target.kind)}을(를) 시작합니다.`)
 }
 

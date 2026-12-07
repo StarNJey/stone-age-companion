@@ -3,7 +3,7 @@ import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flo
 import { Music2, Volume2, VolumeX, Waves } from 'lucide-react'
 import { startStarRouteBgm, startNatureAmbience, type BgmController, type NatureAmbienceController, type NatureSoundScene } from './bgm'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, startDailyMomentVisit, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, isRiverFordTile, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, startDailyMomentVisit, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
 } from './world'
 import './game.css'
@@ -2767,6 +2767,15 @@ export default function GameView() {
             const ripple = Math.sin(animationTimeRef.current / 2800 + x * .7 + y * .4) * .8
             ctx.strokeStyle = 'rgba(188,220,206,.22)'; ctx.lineWidth = .8
             ctx.beginPath(); ctx.moveTo(p.x - 7 + ripple, p.y - 2); ctx.quadraticCurveTo(p.x, p.y - 3.8, p.x + 7 + ripple, p.y - 2); ctx.stroke()
+          }
+          // Pebbles visible through the clear, shallow river mark the safe crossing lanes.
+          if (terrain === 'shallowWater' && isRiverFordTile(x, y) && seeded(current.seed, x, y, 11403) > .57) {
+            const pebbleX = p.x + (seeded(current.seed, x, y, 11404) - .5) * 11
+            const pebbleY = p.y + 1 + (seeded(current.seed, x, y, 11405) - .5) * 4
+            ctx.fillStyle = 'rgba(112,126,116,.52)'
+            ctx.beginPath(); ctx.ellipse(pebbleX, pebbleY, 4.3, 2.1, -.08, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = 'rgba(223,229,204,.42)'
+            ctx.beginPath(); ctx.ellipse(pebbleX - .7, pebbleY - .7, 2.1, .65, -.08, 0, Math.PI * 2); ctx.fill()
           }
           // The south-west sea has longer, layered wave crests and shallow-water glints.
           const seaDistance = Math.pow((x - MAP_W * .13) / 27, 2) + Math.pow((y - MAP_H * .86) / 20, 2)

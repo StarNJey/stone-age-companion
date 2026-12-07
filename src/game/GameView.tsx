@@ -17,6 +17,11 @@ const emptyLayout: Layout = { scale: 1, offsetX: 0, offsetY: 0, width: 0, height
 // the scene a cozy 2.5D life-sim feel while keeping movement and pathfinding 2D.
 const DEPTH_STEP = TILE_W * .78
 const MIN_CAMERA_ZOOM = .02
+// A slower clock and restrained visual tempo keep the village calm on every device.
+const WORLD_TICK_INTERVAL_MS = 4500
+const COMPANION_STEP_INTERVAL_MS = 820
+const KEYBOARD_STEP_INTERVAL_MS = 420
+const VISUAL_TIME_SCALE = .52
 function worldPerspective(y: number) {
   const depth = Math.max(0, Math.min(1, y / Math.max(1, MAP_H - 1)))
   return .86 + depth * .28
@@ -647,14 +652,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 5.2
+  const segmentDuration = animal.species === 'rabbit' ? 3.6 : 12.5
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .68))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .58 : .52))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -667,7 +672,7 @@ type PendingNatureObservation = { species: NatureSpecies; target: Point; expires
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
 function deerVisualMotion(node: GameState['nodes'][number], time: number) {
-  const phase = time / 8200 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
+  const phase = time / 12000 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
   const xWave = Math.sin(phase)
   const yWave = Math.sin(phase * .72 + .8)
   const x = node.x + xWave * 1.05
@@ -935,7 +940,7 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
 function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean, hop: number) {
   const fur = ctx.createLinearGradient(-9,-20,9,5)
   fur.addColorStop(0, animal.fur); fur.addColorStop(.7, animal.accent); fur.addColorStop(1, '#79624d')
-  const stride = moving ? Math.sin(time / 82 + animal.phase) : 0
+  const stride = moving ? Math.sin(time / 145 + animal.phase) : 0
   ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-1,-5,8.6,5.2,-.12,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = '#f0e6d2'; ctx.beginPath(); ctx.arc(-9,-5,2.3,0,Math.PI*2); ctx.fill()
   // Rear and front legs are separate joints; the hind pair folds during each hop.
@@ -945,7 +950,7 @@ function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   ctx.moveTo(3,-2); ctx.quadraticCurveTo(6 - stride * 2,1,7 - stride * 2,5)
   ctx.stroke()
   ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(5,-10,4.3,4.1,.12,0,Math.PI*2); ctx.fill()
-  const earLift = moving ? Math.sin(time / 95 + animal.phase) * .11 : Math.sin(time / 850) * .035
+  const earLift = moving ? Math.sin(time / 170 + animal.phase) * .11 : Math.sin(time / 850) * .035
   ctx.save(); ctx.translate(3,-13); ctx.rotate(-.28 + earLift)
   ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(0,-5,1.8,6.1,-.22,0,Math.PI*2); ctx.ellipse(3,-4.4,1.65,5.6,.18,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = '#c68e91'; ctx.beginPath(); ctx.ellipse(0,-5, .7,4.2,-.22,0,Math.PI*2); ctx.ellipse(3,-4.4,.65,3.8,.18,0,Math.PI*2); ctx.fill()
@@ -960,7 +965,7 @@ function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
 function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean) {
   const fur = ctx.createLinearGradient(-12,-24,10,4)
   fur.addColorStop(0, '#d3a16b'); fur.addColorStop(.58, animal.fur); fur.addColorStop(1, '#704b31')
-  const run = moving ? Math.sin(time / 360 + animal.phase) * .28 : Math.sin(time / 1100 + animal.phase) * .06
+  const run = moving ? Math.sin(time / 620 + animal.phase) * .18 : Math.sin(time / 1100 + animal.phase) * .06
   // A soft, rounded plume tail keeps the squirrel's familiar friendly silhouette.
   ctx.save()
   ctx.translate(-8,-13 + run * .35)
@@ -985,7 +990,7 @@ function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnima
 function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, _sprite?: HTMLImageElement, nearbyCompanion?: Point) {
   const basePos = ambientAnimalPosition(animal, time)
   const companionDistance = nearbyCompanion ? Math.hypot(basePos.x - nearbyCompanion.x, basePos.y - nearbyCompanion.y) : Infinity
-  const retreating = (animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 2.2)
+  const retreating = (animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 1.6)
   const observing = animal.species === 'squirrel' && companionDistance < 5.8 && !retreating
   const separation = Math.max(.001, companionDistance)
   const awayX = nearbyCompanion ? (basePos.x - nearbyCompanion.x) / separation : Math.cos(animal.phase)
@@ -993,17 +998,17 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const retreatDistance = retreating
     ? animal.species === 'rabbit'
       ? Math.min(3, (4.8 - companionDistance) * .82 + .5)
-      : Math.min(1.8, (2.2 - companionDistance) * .55 + .6)
+      : Math.min(.72, (1.6 - companionDistance) * .3 + .12)
     : 0
   const pos = { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
-  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 5.2
+  const segmentDuration = animal.species === 'rabbit' ? 3.6 : 12.5
   const cycle = (time / 1000 + animal.phase) / segmentDuration
-  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .68)
+  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .58 : .52)
   const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
-    ? (moving ? Math.max(0, Math.sin(t * (retreating ? 27 : 20))) * (retreating ? 1.45 : .9) : Math.sin(t * 1.8) * .08)
+    ? (moving ? Math.max(0, Math.sin(t * (retreating ? 9 : 7.5))) * (retreating ? .62 : .42) : Math.sin(t * 1.8) * .08)
      : Math.sin(t * (moving ? (retreating ? 8 : 5.5) : .8)) * (moving ? (retreating ? .42 : .22) : .08)
   ctx.save()
   ctx.translate(p.x, p.y - (animal.species === 'rabbit' ? hop : Math.max(0, hop * .4)))
@@ -2326,7 +2331,7 @@ export default function GameView() {
     const timer = window.setInterval(() => {
       // The play view uses one calm simulation speed; parents no longer need a speed control.
       if (document.visibilityState === 'visible') setGame((current) => tickGame(current, 1))
-    }, 1750)
+    }, WORLD_TICK_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [paused, kidPanelOpen, mapOverview])
 
@@ -2334,7 +2339,7 @@ export default function GameView() {
     if (!game.calmScene || paused || kidPanelOpen || mapOverview) return
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setGame((current) => advanceCompanionMovement(current))
-    }, 360)
+    }, COMPANION_STEP_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [game.calmScene, paused, kidPanelOpen, mapOverview])
 
@@ -3306,7 +3311,7 @@ export default function GameView() {
           moveX = stickDirection.x
           moveY = stickDirection.y
         }
-        if ((Math.abs(moveX) > .25 || Math.abs(moveY) > .25) && now - lastKeyboardStepRef.current > 155) {
+        if ((Math.abs(moveX) > .25 || Math.abs(moveY) > .25) && now - lastKeyboardStepRef.current > KEYBOARD_STEP_INTERVAL_MS) {
           const active = latest.units.find((unit) => unit.id === latest.selectedUnit)
           if (active && (active.order === 'idle' || active.order === 'move')) {
             const target = { x: active.x + Math.sign(moveX), y: active.y + Math.sign(moveY) }
@@ -3317,9 +3322,11 @@ export default function GameView() {
           }
         }
         const previousFrame = lastActiveFrameRef.current
-        if (previousFrame !== null) activePlayTimeRef.current += Math.min(120, Math.max(0, now - previousFrame))
+        const frameDelta = previousFrame === null ? 0 : Math.min(120, Math.max(0, now - previousFrame))
+        if (previousFrame !== null) activePlayTimeRef.current += frameDelta
         lastActiveFrameRef.current = now
-        animationTimeRef.current = now
+        // Simulation visuals deliberately advance at about half real time.
+        animationTimeRef.current += frameDelta * VISUAL_TIME_SCALE
         let skyStateChanged = false
         while (activePlayTimeRef.current >= nextMeteorAtRef.current) {
           meteorPendingRef.current = true
@@ -3348,8 +3355,8 @@ export default function GameView() {
         const dx = unit.x - visual.x
         const dy = unit.y - visual.y
         if ((unit.id === 'aru' || unit.id === 'ara') && Math.abs(dx) > .01) facingRef.current[unit.id] = dx < 0 ? -1 : 1
-        visual.x += dx * .24
-        visual.y += dy * .24
+        visual.x += dx * .12
+        visual.y += dy * .12
         if (Math.abs(dx) < .02) visual.x = unit.x
         if (Math.abs(dy) < .02) visual.y = unit.y
       }

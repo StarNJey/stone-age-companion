@@ -1160,6 +1160,20 @@
   line-height: 1.4;
 }
 
+
+.nature-bond-unlocked {
+  display: grid;
+  gap: 3px;
+  margin: 9px 0 7px;
+  padding: 9px 10px;
+  border: 1px solid rgba(184,145,65,.42);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255,238,184,.82), rgba(242,224,174,.54));
+  color: #66512e;
+}
+.nature-bond-unlocked strong { color:#80602b; font-size:12px; }
+.nature-bond-unlocked span { font-size:10px; font-weight:850; }
+.nature-bond-unlocked small { color:#86734d; font-size:9px; line-height:1.35; }
 .nature-friendship-meter {
   display: grid; grid-template-columns: auto minmax(50px, 1fr) auto;
   align-items: center; gap: 7px; margin-top: 9px;

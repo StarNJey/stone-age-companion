@@ -1380,7 +1380,7 @@ export default function GameView() {
             const perspective = worldPerspective(y)
             ctx.scale(perspective, perspective)
             ctx.globalAlpha = .84
-            drawImageWithHorizontalBleed(ctx, rockArtForScenery, -w / 2, -size * .62, w * .84, size * .62, .12)
+            drawImageWithHorizontalBleed(ctx, rockArtForScenery, -w / 2, -size * .62, w, size * .62, .12)
             ctx.restore()
           }
         }
@@ -1399,7 +1399,7 @@ export default function GameView() {
         ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
         const treeHeight = 111
         const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.12
-        drawImageWithHorizontalBleed(ctx, treeArtForScenery, -treeWidth / 2, -106, treeWidth * .86, treeHeight, .08)
+        drawImageWithHorizontalBleed(ctx, treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight, .08)
         ctx.restore()
       }
     }
@@ -1493,7 +1493,7 @@ export default function GameView() {
           ctx.translate(sway, 0)
           const treeHeight = 132
           const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
-          drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth * .86, treeHeight, .08)
+          drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth, treeHeight, .08)
         } else {
           // Rounded trunk with a lit left edge and darker right edge.
           const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
@@ -1552,7 +1552,7 @@ export default function GameView() {
         ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
         const rockArt = worldArtRef.current.rock
         if (rockArt?.complete && rockArt.naturalWidth > 0) {
-          drawImageWithHorizontalBleed(ctx, rockArt, -22, -25, 37, 33, .12)
+          drawImageWithHorizontalBleed(ctx, rockArt, -22, -25, 44, 33, .12)
         }
         else {
           ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
@@ -1733,7 +1733,7 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth * .86, crownHeight, .08, crownSourceHeight)
+            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth, crownHeight, .08, crownSourceHeight)
             ctx.restore()
           }
         }
@@ -1757,7 +1757,7 @@ export default function GameView() {
             const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
-            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -106, treeWidth * .86, crownHeight, .08, crownSourceHeight)
+            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -106, treeWidth, crownHeight, .08, crownSourceHeight)
             ctx.restore()
           }
         }

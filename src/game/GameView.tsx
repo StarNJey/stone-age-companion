@@ -629,6 +629,24 @@ type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean; rare?: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
+function deerVisualMotion(node: ResourceNode, time: number) {
+  const phase = time / 5200 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
+  const xWave = Math.sin(phase)
+  const yWave = Math.sin(phase * .72 + .8)
+  const x = node.x + xWave * 2.35
+  const y = node.y + yWave * 1.05
+  const velocityX = Math.cos(phase) * 2.35
+  const velocityY = Math.cos(phase * .72 + .8) * .72 * 1.05
+  const moving = Math.abs(velocityX) + Math.abs(velocityY) > .52
+  return {
+    x, y,
+    direction: (velocityX >= 0 ? 1 : -1) as -1 | 1,
+    moving,
+    stride: Math.sin(phase * 2.4 + node.x) * (moving ? 1 : .16),
+    bob: moving ? Math.abs(Math.sin(phase * 2.4 + node.x)) * 1.25 : Math.sin(time / 1500 + node.x) * .18,
+  }
+}
+
 function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
   const butterfly = ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species)
@@ -989,6 +1007,10 @@ function createScenicPropPoints(
     { x: MAP_W * .12, y: MAP_H * .43 }, { x: MAP_W * .88, y: MAP_H * .36 },
     { x: MAP_W * .13, y: MAP_H * .65 }, { x: MAP_W * .88, y: MAP_H * .77 },
     { x: MAP_W * .56, y: MAP_H * .49 }, { x: MAP_W * .34, y: MAP_H * .90 },
+    { x: MAP_W * .08, y: MAP_H * .29 }, { x: MAP_W * .91, y: MAP_H * .22 },
+    { x: MAP_W * .08, y: MAP_H * .78 }, { x: MAP_W * .91, y: MAP_H * .67 },
+    { x: MAP_W * .43, y: MAP_H * .08 }, { x: MAP_W * .62, y: MAP_H * .91 },
+    { x: MAP_W * .28, y: MAP_H * .52 }, { x: MAP_W * .72, y: MAP_H * .46 },
   ]
   forestCenters.forEach((center, index) => {
     addCluster('fern', center, ['forest'], [{x:-7,y:-1},{x:-6,y:3},{x:6,y:-3},{x:7,y:2}], 10001 + index)
@@ -1036,19 +1058,19 @@ function createScenicPropPoints(
   addCluster('shell', coast, ['shore'], [{x:-15,y:-5},{x:-12,y:1},{x:-10,y:7},{x:-5,y:11},{x:0,y:9},{x:4,y:12},{x:9,y:7},{x:14,y:3},{x:12,y:-5},{x:5,y:-9}], 11151, 30)
   addCluster('boulder', coast, ['shore'], [{x:-16,y:2},{x:15,y:-3},{x:0,y:13}], 11201, 30)
 
-  // Fill the long gaps between the large planned clusters with low ground cover.
-  // One jittered sample per 4×4 cell creates a denser but still irregular habitat carpet
-  // without returning to noisy independent per-tile decoration rolls.
+  // Two jittered samples per habitat cell create connected patches of ground cover.
+  // Low plants may sit near one another; only occupied tiles and the camp clearing are protected.
   const coverCell = 4
   const homeCenter = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
   let coverRow = 0
   for (let cellY = 2; cellY < MAP_H - 2; cellY += coverCell, coverRow += 1) {
     const rowStagger = coverRow % 2 === 0 ? 0 : 2
     for (let cellX = 2; cellX < MAP_W - 2; cellX += coverCell) {
-      const x = Math.min(MAP_W - 3, cellX + ((rowStagger + Math.floor(seeded(seed, cellX, cellY, 11401) * coverCell)) % coverCell))
-      const y = Math.min(MAP_H - 3, cellY + Math.floor(seeded(seed, cellY, cellX, 11402) * coverCell))
+      for (let sample = 0; sample < 2; sample += 1) {
+      const x = Math.min(MAP_W - 3, cellX + ((rowStagger + Math.floor(seeded(seed, cellX + sample * 13, cellY, 11401) * coverCell)) % coverCell))
+      const y = Math.min(MAP_H - 3, cellY + Math.floor(seeded(seed, cellY + sample * 17, cellX, 11402) * coverCell))
       const terrain = terrainAt(x, y, seed)
-      const densityRoll = seeded(seed, cellX, cellY, 11403)
+      const densityRoll = seeded(seed, cellX + sample * 19, cellY, 11403)
       const variant = seeded(seed, x, y, 11404)
       let density = 0
       let kind: ScenicPropKind = 'grass-tuft'
@@ -1084,16 +1106,9 @@ function createScenicPropPoints(
       if (!density || densityRoll > density || occupied.has(`${x},${y}`)) continue
       // Preserve a calm, uncluttered breathing space around the starting camp.
       if (Math.hypot(x - homeCenter.x, y - homeCenter.y) < 8.5) continue
-
-      let crowded = false
-      for (let dy = -1; dy <= 1 && !crowded; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (occupied.has(`${x + dx},${y + dy}`)) { crowded = true; break }
-        }
-      }
-      if (crowded) continue
       props.push({ x, y, kind })
       occupied.add(`${x},${y}`)
+      }
     }
   }
 
@@ -1282,6 +1297,8 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: -3, y: 7 }, { x: 2, y: 7 },
     { x: -9, y: -3 }, { x: 8, y: -3 }, { x: -9, y: 2 }, { x: 9, y: 2 },
     { x: -5, y: 9 }, { x: 5, y: 9 },
+    { x: -11, y: -6 }, { x: -8, y: -7 }, { x: -1, y: -8 }, { x: 7, y: -7 }, { x: 11, y: -5 },
+    { x: -11, y: 5 }, { x: 11, y: 5 }, { x: -7, y: 10 }, { x: 0, y: 11 }, { x: 8, y: 10 },
   ]
   centers.forEach((preferred, groveIndex) => {
     const anchor = findNatureAnchor(seed, preferred, ['forest'], 28, 9870 + groveIndex)
@@ -1501,7 +1518,7 @@ function drawDailyMomentScene(
   ctx.restore()
 }
 
-function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point) {
+function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, art: Partial<Record<WorldArtName, HTMLImageElement>>, time: number, season: GameState['season'], nearbyCompanion?: Point, movementDirection: -1 | 1 = 1) {
   const basePoint = iso(marker.x, marker.y)
   const species = marker.species
   const plantSpecies: NatureSpecies[] = ['wildflower', 'herb', 'sunflower', 'dandelion', 'forsythia', 'rose', 'venusFlytrap', 'sundew', 'cactus', 'lotus']
@@ -1518,6 +1535,11 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const startledBird = isFlyingBird && companionDistance < 3.8
   const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2
   const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5
+  const creatureFacing: -1 | 1 = alertMammal && nearbyCompanion
+    ? (nearbyCompanion.x >= marker.x ? 1 : -1)
+    : startledBird && nearbyCompanion
+      ? (marker.x >= nearbyCompanion.x ? 1 : -1)
+      : movementDirection
   // Butterflies ease into a loose orbit around a visitor instead of snapping to a new point.
   const orbitProximity = flutteringButterfly ? Math.max(0, Math.min(1, (5.2 - companionDistance) / 2.8)) : 0
   const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)
@@ -1543,6 +1565,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
   ctx.scale(perspective * markerScale, perspective * markerScale)
+  if (isFlyingBird || mammalSpecies.includes(species)) ctx.scale(creatureFacing, 1)
   const sway = Math.sin(time / (isFlyingButterfly ? (flutteringButterfly ? 90 : 260) : 780) + marker.x * .8 + marker.y) * (isFlyingButterfly ? (flutteringButterfly ? .9 : .25) : .7)
   if (marker.bonded) {
     const bondGlow = ctx.createRadialGradient(0, -15, 2, 0, -15, 33)
@@ -2533,9 +2556,12 @@ export default function GameView() {
       if (node.amount <= 0) continue
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') continue
       if (node.kind === 'iron' && current.era !== '초기 철기') continue
-      const p = iso(node.x, node.y)
+      const deerMotion = node.kind === 'deer' ? deerVisualMotion(node, animationTimeRef.current) : null
+      const renderX = deerMotion?.x ?? node.x
+      const renderY = deerMotion?.y ?? node.y
+      const p = iso(renderX, renderY)
       ctx.save(); ctx.translate(p.x, p.y - 3)
-      const nodePerspective = worldPerspective(node.y)
+      const nodePerspective = worldPerspective(renderY)
       ctx.scale(nodePerspective, nodePerspective)
       if (node.kind === 'tree') {
         const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
@@ -2546,8 +2572,12 @@ export default function GameView() {
       } else if (node.kind === 'deer') {
         const deerTime = animationTimeRef.current / 1000 + node.x * .71 + node.y
         const grazing = Math.sin(deerTime * .42) > .48
-        const step = Math.sin(deerTime * 3.2) * (grazing ? .25 : 1.05)
+        const step = (deerMotion?.stride ?? Math.sin(deerTime * 3.2)) * (grazing ? .28 : 1.25)
         const headDip = grazing ? 4 + Math.max(0, Math.sin(deerTime * 2.1)) * 1.7 : Math.sin(deerTime * .8) * .45
+        ctx.save()
+        if (deerMotion?.direction === -1) ctx.scale(-1, 1)
+        ctx.translate(0, -(deerMotion?.bob ?? 0))
+        ctx.rotate(deerMotion?.moving ? Math.sin(deerTime * 2.4) * .035 : 0)
         ctx.fillStyle = 'rgba(25,35,26,.3)'; ctx.beginPath(); ctx.ellipse(0, 8, 15, 5.2, 0, 0, Math.PI * 2); ctx.fill()
         const deerArt = worldArtRef.current.deer
         if (deerArt?.complete && deerArt.naturalWidth > 0) {
@@ -2565,6 +2595,7 @@ export default function GameView() {
           ctx.fillStyle = '#d7b77a'; ctx.beginPath(); ctx.arc(-8, -1, 2, 0, Math.PI * 2); ctx.fill()
           ctx.strokeStyle = '#d0b98e'; ctx.beginPath(); ctx.moveTo(8,-5 + headDip); ctx.lineTo(6,-10 + headDip); ctx.lineTo(4,-11 + headDip); ctx.moveTo(8,-5 + headDip); ctx.lineTo(10,-10 + headDip); ctx.lineTo(12,-11 + headDip); ctx.stroke()
         }
+        ctx.restore()
       } else if (node.kind === 'stone' || node.kind === 'clay' || node.kind === 'copper' || node.kind === 'tin' || node.kind === 'iron') {
         drawProceduralRock(ctx, node.kind)
       } else if (node.kind === 'fiber') {
@@ -2618,6 +2649,9 @@ export default function GameView() {
       const position=natureMarkerPosition(marker,animationTimeRef.current)
       if(position.x<renderMinX||position.x>renderMaxX||position.y<renderMinY||position.y>renderMaxY)continue
       const movingMarker={...marker,...position,bonded:(current.natureBonds??[]).includes(marker.species)}
+      const markerBefore = natureMarkerPosition(marker, animationTimeRef.current - 110)
+      const markerAfter = natureMarkerPosition(marker, animationTimeRef.current + 110)
+      const movementDirection: -1 | 1 = markerAfter.x >= markerBefore.x ? 1 : -1
       const nearestCompanion = sceneUnits
         .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
         .sort((a, b) => Math.hypot(a.x - position.x, a.y - position.y) - Math.hypot(b.x - position.x, b.y - position.y))[0]
@@ -2627,7 +2661,7 @@ export default function GameView() {
       const nearbyCompanion = nearestCompanion && reactionRadius > 0 && Math.hypot(nearestCompanion.x - position.x, nearestCompanion.y - position.y) < reactionRadius
         ? { x: nearestCompanion.x, y: nearestCompanion.y }
         : undefined
-      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season,nearbyCompanion)})
+      depthItems.push({depth:movingMarker.y,order:1.7,draw:()=>drawNatureMarker(ctx,movingMarker,worldArtRef.current,animationTimeRef.current,current.season,nearbyCompanion,movementDirection)})
     }
 
     for (const building of current.buildings) {

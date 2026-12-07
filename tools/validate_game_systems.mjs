@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const source = fs.readFileSync(path.join(root, 'src/game/world.ts'), 'utf8')
 const viewSource = fs.readFileSync(path.join(root, 'src/game/GameView.tsx'), 'utf8')
+const bgmSource = fs.readFileSync(path.join(root, 'src/game/bgm.ts'), 'utf8')
 const cssSource = fs.readFileSync(path.join(root, 'src/game/game.css'), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -27,6 +28,8 @@ assert(!viewSource.includes('className="move-stick"') && !viewSource.includes('h
 assert(viewSource.includes('advanceCompanionMovement(current)') && viewSource.includes('const COMPANION_STEP_INTERVAL_MS = 560') && viewSource.includes('}, COMPANION_STEP_INTERVAL_MS)'), '아루·아라 이동은 560ms 간격으로 한 걸음씩 진행해 반응성을 높임')
 assert(viewSource.includes('const WORLD_TICK_INTERVAL_MS = 4500') && viewSource.includes('}, WORLD_TICK_INTERVAL_MS)'), '게임의 하루 흐름은 기존보다 약 2.6배 느린 4.5초 간격으로 진행')
 assert(viewSource.includes('const KEYBOARD_STEP_INTERVAL_MS = 310') && viewSource.includes('const VISUAL_TIME_SCALE = .52') && viewSource.includes('animationTimeRef.current += frameDelta * VISUAL_TIME_SCALE'), '키보드 이동도 310ms 간격으로 조정하되 배경·동물의 느린 시각적 시간은 유지')
+assert(bgmSource.includes('export async function startNatureAmbience') && bgmSource.includes('setScene: (scene: NatureSoundScene)') && bgmSource.includes('function createSoftNoise'), '강물·바람·비·벌레·모닥불 소리를 만드는 독립 자연 음향 엔진')
+assert(viewSource.includes('function natureSoundSceneFor') && viewSource.includes('nearWater') && viewSource.includes('nearHearth') && viewSource.includes('toggleNatureAmbience') && viewSource.includes('game-ambience-volume'), '현재 지형·시간·날씨에 맞춰 자연 소리를 선택하고 별도 음량을 조절')
 assert(viewSource.includes("const pairOffset = unit.id === 'aru' ? -.72 : unit.id === 'ara' ? .72 : 0"), '아루와 아라는 이동 중에도 서로 다른 화면 위치를 유지')
 assert(viewSource.includes('const dx = (wx - p.x) / 58') && viewSource.includes('.sort((a, b) => a.score - b.score)[0]?.unit'), '겹치는 캐릭터 터치 영역은 손가락과 가까운 친구를 선택')
 assert(viewSource.includes('visual.x += dx * .18') && viewSource.includes('visual.y += dy * .18') && viewSource.includes('animationTimeRef.current / 180'), '캐릭터 위치는 조금 더 민첩한 0.18 보간으로 목적지를 따라감')
@@ -653,7 +656,7 @@ assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('
 // Original wildlife art is used at a larger size and with depth/shadows.
 assert(viewSource.includes('function drawAmbientRabbit') && viewSource.includes('function drawAmbientSquirrel') && viewSource.includes('drawAmbientRabbit(ctx, animal, time, moving, hop)'), '토끼·다람쥐는 단일 비트맵 대신 몸통·머리·귀·다리·꼬리가 따로 움직이는 관절형 드로잉')
 assert(viewSource.includes('function drawDeerRig') && viewSource.includes('drawDeerRig(ctx, animationTimeRef.current + node.x * 120') && !viewSource.includes('const deerH = 55'), '사슴은 목·머리·뿔·네 다리를 분리한 절차적 애니메이션으로 렌더링')
-assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number)") && viewSource.includes('const x = node.x + xWave * 1.05') && viewSource.includes('const y = node.y + yWave * .42'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
+assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number, nearbyCompanion?: Point)") && viewSource.includes('const wanderX = node.x + xWave * 1.05') && viewSource.includes('const wanderY = node.y + yWave * .42') && viewSource.includes('const bondBlend') && viewSource.includes('const bondedClose'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
 assert(viewSource.includes('deerMotion?.screenDx') && viewSource.includes('deerMotion?.screenDy') && viewSource.includes('applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴 그림 전체를 실제 화면 이동 벡터에 맞춰 회전시키고 걸음·몸 흔들림을 동기화')
 assert(viewSource.includes('function drawBirdRig') && viewSource.includes('function drawButterflyRig') && viewSource.includes('drawBirdRig(ctx, animationTimeRef.current + bird.phase * 28') && viewSource.includes('drawButterflyRig(ctx, animationTimeRef.current + phase * 17'), '새의 양쪽 날개와 나비의 네 날개가 각각 독립적으로 움직이는 애니메이션')
 
@@ -828,14 +831,15 @@ assert(source.includes('function nearbyCalmNatureSpot') && source.includes('rout
 assert(source.includes('companionNextIdleTick: state.tick + 36') && source.includes('const chattedToday = state.companionActivities.some'), '짧은 행동 사이에 충분한 휴식과 하루 한 번의 짝 대화 간격을 둠')
 assert(viewSource.includes('const retreating = (animal.species === \'rabbit\' && companionDistance < 4.8)') && viewSource.includes("animal.species === 'squirrel' && companionDistance < 1.6") && viewSource.includes('const observing = animal.species === \'squirrel\' && companionDistance < 5.8') && viewSource.includes('Math.min(.72, (1.6 - companionDistance) * .3 + .12'), '토끼는 거리를 두고 다람쥐는 조금만 물러나 다시 관찰') 
 assert(viewSource.includes('const wildlifeLookDirection = nearestWildlife') && viewSource.includes('wildlifeLookDirection < 0 ? \'look-left\' : \'look-right\''), '아루와 아라는 가까운 야생동물 쪽으로 시선을 돌림')
-assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
+assert(viewSource.includes("current.units.filter((unit) => unit.id !== 'player'") && viewSource.includes("unit.id !== 'aru' && unit.id !== 'ara' && unit.id !== 'player'"), '플레이어를 제외한 마을 주민도 화면에 나타나고 평온한 일상에 참여')
+assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion, bonded)') && viewSource.includes('const bondedNear = bonded && Boolean(nearbyCompanion)') && viewSource.includes('drawAmbientSquirrel(ctx, animal, time, moving, bondedNear)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
 assert(viewSource.includes('const startledBird = isFlyingBird && companionDistance < 3.8') && viewSource.includes('time / (startledBird ? 105 : 300)'), '새는 캐릭터가 가까이 오면 날갯짓이 빨라지며 놀라는 반응')
 assert(viewSource.includes('const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2') && viewSource.includes('flutteringButterfly ? 7.2 : 4.2'), '나비는 캐릭터 주변에서 더 빠르고 크게 날갯짓')
 assert(viewSource.includes('const markerBefore = iso(...Object.values(natureMarkerPosition(marker, animationTimeRef.current - 150)) as [number, number])') && viewSource.includes('const markerAfter = iso(...Object.values(natureMarkerPosition(marker, animationTimeRef.current + 150)) as [number, number])') && viewSource.includes('const movementVector = { x: markerAfter.x - markerBefore.x, y: markerAfter.y - markerBefore.y }'), '야생동물의 실제 궤적을 화면 좌표로 투영해 진행 방향 벡터를 계산')
 assert(viewSource.includes('function applyCreatureHeading(ctx: CanvasRenderingContext2D, screenDx: number, screenDy: number)') && viewSource.includes('ctx.rotate(facingLeft ? -pitch : pitch)') && viewSource.includes('applyCreatureHeading(ctx, movementVector.x, movementVector.y)'), '새·나비·포유류의 그림 전체가 가로·세로 이동 방향에 맞춰 회전하고 좌우 반전')
 assert(viewSource.includes("species === 'goldenTurtle' || species === 'giantSalamander'") && viewSource.includes('applyCreatureHeading(ctx, movementVector.x, movementVector.y)'), '거북·도롱뇽·물고기·개구리·전갈·여우·오리도 이동 방향에 맞춰 회전')
 assert(viewSource.includes('for (let sample = 0; sample < 2; sample += 1)') && viewSource.includes('Two jittered samples per habitat cell') && viewSource.includes('const coverCell = 3') && viewSource.includes('const floor = seeded(current.seed, x, y, 5611)'), '낮은 식생은 촘촘한 군락으로 보강하고 숲 바닥에도 타일 단위 하층 식생 추가')
-assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
+assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < (marker.bonded ? 8 : 5.5)') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
 assert(viewSource.includes('const birdBefore = ambientBirdPosition(current.seed, i, animationTimeRef.current - 140).screen') && viewSource.includes('applyCreatureHeading(ctx, birdAfter.x - birdBefore.x, birdAfter.y - birdBefore.y)'), '마을 하늘을 지나는 새도 실제 비행 방향에 맞춰 몸을 회전')
 assert(viewSource.includes('const headingX = retreating ? awayX') && viewSource.includes('applyCreatureHeading(ctx, headingX * TILE_W, headingY * DEPTH_STEP)'), '토끼·다람쥐도 이동하거나 방문객에게 다가설 때 방향을 함께 전환')
 assert(viewSource.includes('} else if (terrain === \'forest\') {') && viewSource.includes('const fronds = floor > .72 ? 7 : 5') && viewSource.includes('if (detail > .10)'), '숲 바닥과 초원 타일 자체에 불규칙한 풀·잎 디테일을 채워 넓은 공터를 줄임')
@@ -844,6 +848,44 @@ assert(viewSource.includes('...natureMarkers') && viewSource.includes('const nea
 assert(viewSource.includes('const flockPulse = startledBird && nearbyCompanion') && viewSource.includes('birdDriftX') && viewSource.includes('birdLift'), '가까운 새들은 방문객에게 함께 반응하는 동조된 비행 움직임')
 assert(viewSource.includes('const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)') && viewSource.includes('const orbitTarget = nearbyCompanion'), '나비는 캐릭터 근처에서 부드럽게 원을 그리며 이동')
 assert(viewSource.includes('const alertTilt = alertMammal') && viewSource.includes('ctx.rotate(alertTilt)'), '사슴·수달·여우·산고양이는 가까운 방문객을 향해 고개를 듦')
+
+// Other residents take calm strolls without entering resource work or breaking the player's pause.
+let quietResidentVillage = world.newGame(88248)
+const quietResidentTemplate = quietResidentVillage.units.find((unit) => unit.id === 'aru')
+quietResidentVillage = {
+  ...quietResidentVillage,
+  tick: 12,
+  units: [
+    ...quietResidentVillage.units.map((unit) => unit.id === 'aru' || unit.id === 'ara'
+      ? { ...unit, companionNextIdleTick: 100 }
+      : unit),
+    {
+      ...quietResidentTemplate,
+      id: 'villager-calm-walk',
+      name: '마을 친구',
+      x: world.MAP_HOME_OFFSET_X + 13,
+      y: world.MAP_HOME_OFFSET_Y + 11,
+      path: [],
+      targetId: null,
+      order: 'idle',
+      progress: 0,
+      ageDays: 200,
+      lifeStage: 'adult',
+      role: 'general',
+      autonomous: false,
+      companionTask: undefined,
+      companionTaskTarget: undefined,
+      companionNextIdleTick: 0,
+      ambientText: undefined,
+      ambientUntilTick: undefined,
+    },
+  ],
+}
+const residentScheduledVillage = world.advanceCompanionMovement(quietResidentVillage)
+const residentOnWalk = residentScheduledVillage.units.find((unit) => unit.id === 'villager-calm-walk')
+assert(Boolean(residentOnWalk?.path.length) && residentOnWalk?.order === 'move' && Boolean(residentOnWalk?.ambientText), '평온 모드에서도 다른 성인 주민이 숲·정원·모닥불로 짧은 산책을 시작')
+const residentAfterStep = world.tickGame(residentScheduledVillage, 1).units.find((unit) => unit.id === 'villager-calm-walk')
+assert(Boolean(residentAfterStep) && (residentAfterStep.x !== residentOnWalk.x || residentAfterStep.y !== residentOnWalk.y), '다른 주민의 산책 경로는 매일 시뮬레이션 틱에 실제로 한 걸음씩 이동')
 
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

@@ -1760,3 +1760,33 @@
 @media (max-width: 760px) {
   .kid-daily-moment > .kid-daily-moment-find { min-height: 24px; font-size: 8px; }
 }
+
+/* Three original moonlit piano pieces with direct in-play selection. */
+.bgm-volume-panel {
+  width: min(310px, calc(100vw - 24px));
+  max-height: min(68vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.bgm-track-panel-heading { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+.bgm-track-panel-heading > strong { color: #f0d8b4; font-size: 12px; letter-spacing: .02em; }
+.bgm-track-panel-heading > small { margin: 0; color: rgba(244,233,211,.62); font-size: 9px; line-height: 1.45; }
+.bgm-track-list { display: flex; flex-direction: column; gap: 5px; }
+.bgm-track-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 5px; padding: 4px; border: 1px solid rgba(237,220,186,.12); border-radius: 10px; background: rgba(255,255,255,.025); }
+.bgm-track-option.selected { border-color: rgba(226,198,146,.52); background: rgba(214,184,128,.09); }
+.bgm-track-select { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 5px; border: 0; border-radius: 7px; color: #f3ead8; background: transparent; text-align: left; cursor: pointer; }
+.bgm-track-select:disabled, .bgm-track-listen:disabled { opacity: .55; cursor: progress; }
+.bgm-track-number { flex: 0 0 25px; color: rgba(231,203,155,.62); font-family: Georgia,serif; font-size: 11px; text-align: center; }
+.bgm-track-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bgm-track-copy strong { color: #f2e1c3; font-size: 11px; font-weight: 750; }
+.bgm-track-copy small { margin: 0; color: rgba(245,235,216,.62); font-size: 8px; line-height: 1.4; white-space: normal; }
+.bgm-track-state { flex: 0 0 auto; align-self: center; color: #ddc18d; font-size: 8px; white-space: nowrap; }
+.bgm-track-listen { align-self: center; min-width: 54px; min-height: 31px; padding: 0 8px; border: 1px solid rgba(231,205,160,.28); border-radius: 8px; color: #f0d7ae; background: rgba(174,139,91,.13); font-size: 9px; font-weight: 700; cursor: pointer; }
+.bgm-track-listen:active { transform: translateY(1px); }
+.bgm-panel-divider { height: 1px; margin: 10px 0 9px; background: rgba(244,228,198,.12); }
+.bgm-volume-panel > small { margin-top: 5px; }
+@media (max-width: 760px) {
+  .bgm-volume-panel { width: min(310px, calc(100vw - 20px)); max-height: 64vh; padding: 10px; }
+  .bgm-track-option { gap: 3px; }
+  .bgm-track-copy small { font-size: 8px; }
+}

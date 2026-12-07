@@ -71,18 +71,6 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
  * Several cut-out environment props touch the left/right image borders.
  * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
  */
-function mixHexColors(from: string, to: string, amount: number): string {
-  const a = Number.parseInt(from.slice(1), 16)
-  const b = Number.parseInt(to.slice(1), 16)
-  const t = Math.max(0, Math.min(1, amount))
-  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t)
-  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`
-}
-
-/**
- * Some cut-out environment props touch the left/right image borders.
- * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
- */
 function drawProceduralTreeCanopy(
   ctx: CanvasRenderingContext2D,
   season: GameState['season'],

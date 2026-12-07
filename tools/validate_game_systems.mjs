@@ -37,7 +37,7 @@ assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).in
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('cloudy'), '날씨 주기에 흐린 날 포함')
 assert([1, 2, 3, 4, 5, 6, 7].map((day) => world.getWeatherForDay(12345, day)).includes('rainy'), '날씨 주기에 비 오는 날 포함')
 assert(viewSource.includes('const MIN_CAMERA_ZOOM = .02'), '카메라는 전체 맵이 보일 만큼 축소 가능')
-assert(viewSource.includes('squirrelOffsets') && viewSource.includes('Wildlife explores a broad home range') && viewSource.includes('const radius = spec.species === \'squirrel\' ? 7 +') && !viewSource.includes('perchedOnTreeId') && !viewSource.includes('perchedTreeIds'), '다람쥐는 나무 꼭대기가 아니라 넓은 서식지 경로를 지면에서 이동')
+assert(viewSource.includes('squirrelOffsets') && viewSource.includes('Wildlife explores a broad home range') && viewSource.includes('const radius = spec.species === \'squirrel\' ? 3.2 +') && !viewSource.includes('perchedOnTreeId') && !viewSource.includes('perchedTreeIds'), '다람쥐는 나무 꼭대기가 아니라 넓은 서식지 경로를 지면에서 이동')
 
 assert(source.includes("'flowerHill'") && source.includes("'rockMountain'") && source.includes("'snowMountain'"), '꽃산·바위산·설산이 서로 다른 지형으로 생성')
 assert(source.includes('seaDistance') && source.includes('MAP_H * .86'), '남서쪽에 넓은 바다와 해안 지형을 생성')
@@ -46,7 +46,7 @@ assert(source.includes("'rockMountain') && random01(seed, x, y, 206)") && source
 assert(viewSource.includes('flowerRidge') && viewSource.includes('snowRidge') && viewSource.includes('rockRidge') && viewSource.includes('seaShelf'), '네 지역마다 독립된 서식지 기준점이 생성')
 assert(viewSource.includes("addPatch('snowyOwl', snowRidge") && viewSource.includes("addPatch('mountainCat', rockRidge") && viewSource.includes("addPatch('pearlButterfly', flowerRidge") && viewSource.includes("addPatch('blackSwan', seaShelf"), '희귀 동물은 설산·바위산·꽃산·바닷가에 각각 배치')
 assert((viewSource.match(/const segmentDuration = animal\.species === 'rabbit' \? 1\.05 : 1\.45/g) ?? []).length >= 2, '동물 위치 계산과 다리 애니메이션이 같은 이동 주기를 사용')
-assert(viewSource.includes('const segmentDuration = animal.species === \'rabbit\' ? 1.05 : 1.45'), '야생동물은 넓은 서식지를 천천히 돌아다님')
+assert(viewSource.includes('const segmentDuration = animal.species === \'rabbit\' ? 1.05 : 5.2'), '야생동물은 넓은 서식지를 천천히 돌아다님')
 assert(viewSource.includes('function drawProceduralTreeCanopy') && viewSource.includes('Irregular crown with visible branch gaps') && viewSource.includes('Layered foliage follows the branch structure') && !viewSource.includes('ctx.ellipse(x, y, rx, ry'), '나무는 둥근 풍선형 수관 대신 가지 틈이 보이는 층진 수관을 사용')
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')
 assert(viewSource.includes('className="sky-status"') && viewSource.includes('<CloudRain'), '상단에 낮밤·구름·비 상태 표시')
@@ -611,7 +611,7 @@ assert(viewSource.includes('function natureMarkerPosition') && viewSource.includ
 assert(viewSource.includes("addPatch('butterfly', meadow(0), 1") && viewSource.includes("addPatch('swallowtail', meadow(2), 1") && viewSource.includes("addPatch('monarch', meadow(1), 1"), '나비 표식은 세 서식지에 각각 한 마리씩만 배치')
 assert(viewSource.includes('for (let i = 0; i < 1; i += 1) {\n        const butterfly = ambientButterflyPosition') && viewSource.includes('Array.from({ length: 1 }, (_, index) => ambientButterflyPosition'), '시작 마을의 별도 나비 무리는 한 마리로 제한')
 assert(viewSource.includes('screen: { x: base.x + Math.sin(phase) * 18') && viewSource.includes('base.y - 13 + Math.cos(phase * 1.3) * 7'), '배경 나비는 넓은 비행 궤적과 높낮이로 움직임')
-assert(viewSource.includes("const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45") && viewSource.includes("animal.species === 'rabbit' ? .82 : .78") && viewSource.includes('Math.sin(t * (retreating ? 27 : 20))') && viewSource.includes('const routeMoving ='), '토끼와 다람쥐가 평소에는 넓은 경로를 따라 이동하고 가까운 캐릭터에는 반응')
+assert(viewSource.includes("const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45") && viewSource.includes("animal.species === 'rabbit' ? .82 : .68") && viewSource.includes('Math.sin(t * (retreating ? 27 : 20))') && viewSource.includes('const routeMoving ='), '토끼와 다람쥐가 평소에는 넓은 경로를 따라 이동하고 가까운 캐릭터에는 반응')
 assert(viewSource.includes('butterfly ? 760 : bird ? 1450') && viewSource.includes('time / 11500') && viewSource.includes('time / (flutteringButterfly ? 72 : 170) + marker.x'), '나비와 새의 비행 궤도가 몇 초 내에 눈에 띄게 이동하고 가까운 캐릭터에 반응')
 assert(viewSource.includes('const progress = ((time / 11500 + index * .38) % 1 + 1) % 1'), '새는 더 빠른 비행 주기로 화면을 가로질러 이동')
 assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
@@ -651,7 +651,7 @@ assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('
 // Original wildlife art is used at a larger size and with depth/shadows.
 assert(viewSource.includes('function drawAmbientRabbit') && viewSource.includes('function drawAmbientSquirrel') && viewSource.includes('drawAmbientRabbit(ctx, animal, time, moving, hop)'), '토끼·다람쥐는 단일 비트맵 대신 몸통·머리·귀·다리·꼬리가 따로 움직이는 관절형 드로잉')
 assert(viewSource.includes('function drawDeerRig') && viewSource.includes('drawDeerRig(ctx, animationTimeRef.current + node.x * 120') && !viewSource.includes('const deerH = 55'), '사슴은 목·머리·뿔·네 다리를 분리한 절차적 애니메이션으로 렌더링')
-assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number)") && viewSource.includes('const x = node.x + xWave * 2.35') && viewSource.includes('const y = node.y + yWave * 1.05'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
+assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number)") && viewSource.includes('const x = node.x + xWave * 1.05') && viewSource.includes('const y = node.y + yWave * .42'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
 assert(viewSource.includes('deerMotion?.screenDx') && viewSource.includes('deerMotion?.screenDy') && viewSource.includes('applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴 그림 전체를 실제 화면 이동 벡터에 맞춰 회전시키고 걸음·몸 흔들림을 동기화')
 assert(viewSource.includes('function drawBirdRig') && viewSource.includes('function drawButterflyRig') && viewSource.includes('drawBirdRig(ctx, animationTimeRef.current + bird.phase * 28') && viewSource.includes('drawButterflyRig(ctx, animationTimeRef.current + phase * 17'), '새의 양쪽 날개와 나비의 네 날개가 각각 독립적으로 움직이는 애니메이션')
 

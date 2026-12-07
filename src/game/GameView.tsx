@@ -3894,7 +3894,9 @@ export default function GameView() {
       autoWork: false,
       companionAutonomy: true,
       units: prev.units.map((unit) => unit.id === id
-        ? { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined }
+        ? (unit.order === 'build' && unit.targetId && prev.buildings.some((building) => building.id === unit.targetId && building.progress < 100)
+          ? unit
+          : { ...unit, path: [], targetId: null, order: 'idle' as const, progress: 0, companionTask: undefined, companionTaskTarget: undefined, ambientText: undefined, ambientUntilTick: undefined })
         : unit),
     }))
   }

@@ -1510,6 +1510,7 @@ function natureGreeting(species: NatureSpecies, characterId: 'aru' | 'ara'): str
     frog: { aru: '개구리가 폴짝 뛰었어! 얕은 물가가 집인가 봐!', ara: '개굴개굴, 반가워! 물가에서 즐겁게 지내렴!' },
     lotus: { aru: '연꽃이 물 위에 활짝 피었어. 잎이 둥글둥글하네!', ara: '분홍 꽃잎이 정말 예쁘다. 물 위에 작은 정원이야!' },
     fish: { aru: '물고기 안녕! 물속에서 반짝반짝 헤엄치는구나!', ara: '와, 물고기다! 맑은 물에서 꼬리를 살랑살랑 흔드네!' },
+    whale: { aru: '우와, 고래다! 바닷물이 뿜어져 나왔어. 정말 커다란 바다 친구야!', ara: '저기 고래가 숨을 쉬러 올라왔어! 꼬리도 보여. 천천히 헤엄치는 모습이 멋지다!' },
   }
   const entry = NATURE_GUIDE.find((item) => item.species === species)
   const fallback = { aru: `처음 보는 ${entry?.label ?? '자연 친구'}다! 이렇게 가까이에서 만나다니 신기해.`, ara: `우와, ${entry?.label ?? '자연 친구'}야! 오늘 여기서 만난 일을 기억할게!` }

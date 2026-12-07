@@ -335,7 +335,13 @@ const dailyMomentVisitors = dailyMomentVisit.units.filter((unit) => unit.id === 
 assert(dailyMomentVisitors.length === 2 && dailyMomentVisitors.every((unit) => unit.companionTask === 'daily_moment' && Boolean(unit.companionTaskTarget)), '오늘의 장면을 선택하면 아루와 아라에게 서로 다른 도착 위치가 배정')
 assert(dailyMomentVisitors[0].companionTaskTarget.x !== dailyMomentVisitors[1].companionTaskTarget.x || dailyMomentVisitors[0].companionTaskTarget.y !== dailyMomentVisitors[1].companionTaskTarget.y, '두 친구가 같은 칸에 겹치지 않고 장면 양옆에 도착')
 assert(!world.hasExperiencedDailyMoment(dailyMomentVisit), '두 친구가 출발할 때는 아직 추억을 기록하지 않음')
-for (let step = 0; step < 120 && !world.hasExperiencedDailyMoment(dailyMomentVisit); step += 1) dailyMomentVisit = world.advanceCompanionMovement(dailyMomentVisit)
+const dailyMomentWorldTick = world.tickGame(dailyMomentVisit, 1)
+assert(dailyMomentWorldTick.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => unit.companionTask === 'daily_moment' && (unit.path.length > 0 || (unit.companionTaskTarget && unit.x === unit.companionTaskTarget.x && unit.y === unit.companionTaskTarget.y))), '일반적인 시간 진행이 함께 걷기 경로와 방문 행동을 취소하지 않음')
+dailyMomentVisit = dailyMomentWorldTick
+for (let step = 0; step < 120 && !world.hasExperiencedDailyMoment(dailyMomentVisit); step += 1) {
+  dailyMomentVisit = world.advanceCompanionMovement(dailyMomentVisit)
+  if (step % 4 === 0 && !world.hasExperiencedDailyMoment(dailyMomentVisit)) dailyMomentVisit = world.tickGame(dailyMomentVisit, 1)
+}
 assert(world.hasExperiencedDailyMoment(dailyMomentVisit), '두 친구가 실제 경로를 따라 모두 도착한 뒤에만 오늘의 추억을 기록')
 assert(dailyMomentVisit.units.find((unit) => unit.id === 'aru')?.ambientText === repeatedDailyMoment.aruLine && dailyMomentVisit.units.find((unit) => unit.id === 'ara')?.ambientText === repeatedDailyMoment.araLine, '장면에 도착하면 두 친구의 전용 대사가 말풍선으로 표시')
 assert(dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask), '추억 기록 후 두 친구의 방문 행동이 정상 종료')

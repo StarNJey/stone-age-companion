@@ -46,7 +46,7 @@ assert(source.includes('A* visits tiles near the shortest route') && source.incl
 assert(viewSource.includes('const scenicTreeKeys = new Set') && viewSource.includes('scenicTreeKeys.has(key)'), '전체 맵 장식물 배치는 집합 조회로 최적화')
 assert(viewSource.includes('const paintInterval = visibleTileCount > MAP_W * MAP_H * .65'), '전체 맵 축소 시 프레임 부하를 자동 완화')
 assert(viewSource.includes('readSkyPlayState') && viewSource.includes('writeSkyPlayState'), '유성 간격은 저장된 실제 플레이 시간으로 누적')
-assert(viewSource.includes('p.y + (perched ? -32 : hop)') && viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐는 나무 줄기에서 뻗은 가지 위에 앉음')
+assert(viewSource.includes('ctx.translate(p.x, p.y + hop)') && !viewSource.includes('ctx.moveTo(-15, 4)'), '다람쥐를 공중으로 띄우는 임시 가지 오프셋을 제거')
 assert(!viewSource.slice(viewSource.indexOf('// Foreground canopy occlusion'), viewSource.indexOf('// No raid markers')).includes('drawTreeEdgeFoliage'), '나무가 가까워져도 우측 잎이 이중으로 그려지거나 크기가 달라지지 않음')
 
 // New games are explicitly family-friendly and begin with welcoming neighbors.

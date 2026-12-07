@@ -970,7 +970,7 @@ function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnima
   ctx.fillStyle = '#e7c49a'; ctx.beginPath(); ctx.ellipse(.5,-4,2.2,6.2,-.2,0,Math.PI*2); ctx.fill()
   ctx.restore()
   ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-1,-5,6.7,8.1,-.16,0,Math.PI*2); ctx.fill()
-  ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.arc(5,-13,4.4,0,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.arc(5,-13,4.4,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = '#b77c55'; ctx.beginPath(); ctx.moveTo(2,-16); ctx.quadraticCurveTo(1,-21,5,-19); ctx.quadraticCurveTo(7,-18,6,-16); ctx.closePath(); ctx.fill()
   ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.moveTo(3,-17); ctx.quadraticCurveTo(3,-19,5,-18); ctx.lineTo(5,-16); ctx.closePath(); ctx.fill()
   ctx.fillStyle = '#302820'; ctx.beginPath(); ctx.arc(6.5,-13.8,.72,0,Math.PI*2); ctx.fill()

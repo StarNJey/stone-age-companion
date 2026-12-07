@@ -554,6 +554,9 @@ assert(source.includes('grovePreferences') && source.includes('groveOffsets'), '
 assert(source.includes('fiberPreferences') && source.includes('fiberOffsets'), '풀·섬유 자원은 초지별 작은 무리로 배치')
 assert(source.includes('deerPreferences') && source.includes('herdOffsets'), '사슴은 초지 가장자리의 무리로 배치')
 assert(viewSource.includes('function createNatureMarkers') && viewSource.includes('const meadows =') && viewSource.includes('const groves =') && viewSource.includes('const riverbanks ='), '꽃·곤충·새는 초지·숲·강가 서식지에 맞춰 군집 배치')
+assert(viewSource.includes('function drawRegionalLandmarks') && viewSource.includes('drawRegionalLandmarks(ctx, current.seed, renderMinX, renderMinY, renderMaxX, renderMaxY)'), '지역 대표 랜드마크는 현재 화면에 보일 때만 그라운드 위에 렌더링')
+assert(['꽃바람 고개','흰눈 능선','거인의 바위문','바람곶 해안'].every((label) => viewSource.includes(label)), '꽃산·설산·바위산·해안에 서로 다른 탐험 장소 이름을 표시')
+assert(viewSource.includes('ctx.fill(\'evenodd\')') && viewSource.includes('Snow caps follow the mountain ridgelines') && viewSource.includes('Dark sea stacks and a pale surf line'), '지역 랜드마크는 암문·눈 덮인 봉우리·파도선을 별도 실루엣으로 표현')
 assert(viewSource.includes('function createScenicTreePoints') && viewSource.includes('const scenicTreeMarkers'), '장식용 나무도 정해진 숲 군락을 따라 배치')
 assert(viewSource.includes('function drawNatureMarker') && viewSource.includes('const insectSpecies') && viewSource.includes('const plantSpecies'), '곤충·식물의 형태를 그림자와 음영을 넣은 2.5D 도형으로 렌더링')
 

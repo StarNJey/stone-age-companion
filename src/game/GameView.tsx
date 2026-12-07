@@ -43,15 +43,34 @@ function tileColor(terrain: ReturnType<typeof terrainAt>, variation: number, sea
   if (terrain === 'meadow') return variation > .5 ? '#b8c982' : '#aabd76'
   return variation > .5 ? '#a3c47d' : '#94b66f'
 }
-function drawRockRightEdge(ctx: CanvasRenderingContext2D, seed: number, scale = 1) {
-  // An overlapping grey facet extends the source silhouette without a separate rim.
-  const shade = seeded(seed,4,8,8831)
-  ctx.save();ctx.scale(scale,scale)
-  const stone=ctx.createLinearGradient(11,-14,29,5)
-  stone.addColorStop(0,shade>.5?'#c6c5b8':'#b6b8ae');stone.addColorStop(.48,'#858980');stone.addColorStop(1,'#555e54')
-  ctx.fillStyle=stone;ctx.beginPath();ctx.moveTo(12,-13);ctx.quadraticCurveTo(18,-19,25,-13);ctx.quadraticCurveTo(31,-8,28,-1);ctx.quadraticCurveTo(24,5,15,3);ctx.quadraticCurveTo(10,-2,12,-13);ctx.closePath();ctx.fill()
-  ctx.fillStyle='rgba(241,239,222,.26)';ctx.beginPath();ctx.ellipse(19,-12,4.2,1.8,-.25,0,Math.PI*2);ctx.fill()
-  ctx.strokeStyle='rgba(60,66,59,.22)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(19,-5);ctx.quadraticCurveTo(23,-9,27,-7);ctx.stroke()
+/**
+ * Several cut-out environment props touch the left/right image borders.
+ * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
+ */
+function drawImageWithHorizontalBleed(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  bleedRatio = .08,
+  sourceHeight = image.naturalHeight,
+) {
+  const sourceWidth = image.naturalWidth
+  const cropHeight = Math.max(1, Math.min(image.naturalHeight, sourceHeight))
+  const sourceBleed = sourceWidth * bleedRatio
+  const destinationBleed = width * bleedRatio
+  ctx.drawImage(image, 0, 0, sourceWidth, cropHeight, x, y, width, height)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(-1, 1)
+  ctx.drawImage(image, 0, 0, sourceBleed, cropHeight, 0, 0, destinationBleed, height)
+  ctx.restore()
+  ctx.save()
+  ctx.translate(x + width + destinationBleed, y)
+  ctx.scale(-1, 1)
+  ctx.drawImage(image, sourceWidth - sourceBleed, 0, sourceBleed, cropHeight, 0, 0, destinationBleed, height)
   ctx.restore()
 }
 
@@ -169,14 +188,14 @@ function createAmbientAnimals(seed: number, nodes: GameState['nodes'], buildings
 
 function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 14 : 18
+  const segmentDuration = animal.species === 'rabbit' ? 5.5 : 7.2
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const phase = cycle - segment
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .46 : .40))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .58 : .52))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -190,9 +209,13 @@ type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boole
 
 function natureMarkerPosition(marker: NatureMarker, time: number): Point {
   if (['wildflower','herb','sunflower','dandelion','forsythia','rose','venusFlytrap','sundew','cactus','oasis','lotus'].includes(marker.species)) return { x: marker.x, y: marker.y }
-  const phase = time / (marker.species === 'desertFox' ? 7200 : 9200) + marker.x * .31 + marker.y * .19
-  const radius = marker.species === 'desertFox' ? .48 : marker.species === 'scorpion' ? .28 : marker.species === 'fish' ? .24 : .34
-  return { x: marker.x + Math.sin(phase) * radius, y: marker.y + Math.cos(phase * .82) * radius * .58 }
+  const butterfly = ['butterfly','swallowtail','monarch','blueMorpho','redAdmiral','peacockButterfly','whiteButterfly','moonMoth','pearlButterfly'].includes(marker.species)
+  const bird = ['bird','sparrow','magpie','kingfisher','heron','egret','crane','owl','woodpecker','pheasant','swallow','blackSwan','crimsonPheasant','snowyOwl'].includes(marker.species)
+  const fish = ['fish','trout','carp','catfish','eel','minnow','loach','salmon','goldenCarp','rainbowTrout'].includes(marker.species)
+  const phase = time / (butterfly ? 2450 : bird ? 4300 : fish ? 6100 : marker.species === 'desertFox' ? 7200 : 9200) + marker.x * .31 + marker.y * .19
+  const radiusX = butterfly ? 1.35 : bird ? 1.15 : fish ? .62 : marker.species === 'desertFox' ? .48 : marker.species === 'scorpion' ? .28 : .42
+  const radiusY = butterfly ? .82 : bird ? .48 : fish ? .32 : .30
+  return { x: marker.x + Math.sin(phase) * radiusX, y: marker.y + Math.cos(phase * .82) * radiusY }
 }
 type NatureEncounter = { species: NatureSpecies; characterId: 'aru' | 'ara'; alreadyKnown: boolean; recorded: boolean; rare?: boolean }
 type BuildingEncounter = { buildingId: string; kind: BuildingKind; characterId: 'aru' | 'ara'; alreadyVisited: boolean }
@@ -209,24 +232,22 @@ function ambientButterflyPosition(seed: number, index: number, time: number): Am
   const home = { x: MAP_HOME_OFFSET_X + 8, y: MAP_HOME_OFFSET_Y + 11 }
   const anchor = findNatureAnchor(seed, { x: home.x + 27, y: home.y + 2 }, ['meadow', 'grass'], 32, 9233)
   if (!anchor) return null
-  // Three butterflies drift as one small group above the flower meadow.
-  const formation: Point[] = [{ x: -1, y: 0 }, { x: 1, y: -1 }, { x: 0, y: 2 }]
-  const offset = formation[index % formation.length]
-  const tx = anchor.x + offset.x
-  const ty = anchor.y + offset.y
+  // One butterfly follows a loose loop above the flower meadow.
+  const tx = anchor.x
+  const ty = anchor.y
   const terrain = terrainAt(tx, ty, seed)
   if (terrain !== 'meadow' && terrain !== 'grass') return null
   const base = iso(tx, ty)
-  const phase = time / (5200 + index * 360) + index * 1.2
+  const phase = time / 2350 + index * 1.2
   return {
     tile: { x: tx, y: ty },
-    screen: { x: base.x + Math.sin(phase) * 3.5, y: base.y - 10 + Math.cos(phase * 1.3) * 1.4 },
+    screen: { x: base.x + Math.sin(phase) * 18, y: base.y - 13 + Math.cos(phase * 1.3) * 7 },
     phase,
   }
 }
 
 function ambientBirdPosition(seed: number, index: number, time: number): AmbientBird {
-  const progress = ((time / 92000 + index * .38) % 1 + 1) % 1
+  const progress = ((time / 42000 + index * .38) % 1 + 1) % 1
   const tx = MAP_HOME_OFFSET_X - 14 + progress * 28
   const ty = MAP_HOME_OFFSET_Y - 14 + index * 1.35 + Math.sin(progress * Math.PI * 2 + index) * .45
   const offset = seeded(seed, index * 17 + 5, index * 9 + 2, 931) * .8
@@ -248,12 +269,12 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? 14 : 18
+  const segmentDuration = animal.species === 'rabbit' ? 5.5 : 7.2
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .46 : .40)
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .58 : .52)
   const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * 2.2)) * .55 : Math.sin(t * .32) * .08)
     : Math.sin(t * (moving ? 2.4 : .42)) * (moving ? .45 : .16)
@@ -393,7 +414,7 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('herb', meadow(1), 5, ['meadow', 'grass'], 9856)
   addPatch('venusFlytrap', bank(0), 3, ['shore', 'grass'], 9857)
   addPatch('sundew', bank(1), 4, ['shore', 'grass'], 9858)
-  addPatch('butterfly', meadow(0), 2, ['meadow', 'grass'], 9859)
+  addPatch('butterfly', meadow(0), 1, ['meadow', 'grass'], 9859)
   addPatch('honeybee', meadow(1), 2, ['meadow', 'grass'], 9860)
   addPatch('ladybug', meadow(2), 2, ['meadow', 'grass', 'forest'], 9861)
   addPatch('grasshopper', meadow(0), 2, ['meadow', 'grass'], 9862)
@@ -436,8 +457,8 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
   addPatch('tigerBeetle', desert ?? undefined, 2, ['desert'], 9904)
   addPatch('cricket', meadow(2), 3, ['meadow', 'grass'], 9905)
 
-  addPatch('swallowtail', meadow(0), 3, ['meadow', 'grass'], 9911)
-  addPatch('monarch', meadow(1), 3, ['meadow', 'grass'], 9912)
+  addPatch('swallowtail', meadow(2), 1, ['meadow', 'grass'], 9911)
+  addPatch('monarch', meadow(1), 1, ['meadow', 'grass'], 9912)
   addPatch('blueMorpho', meadow(2), 2, ['meadow', 'grass'], 9913)
   addPatch('redAdmiral', meadow(0), 2, ['meadow', 'grass'], 9914)
   addPatch('peacockButterfly', meadow(1), 2, ['meadow', 'grass'], 9915)
@@ -510,10 +531,16 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
   const mammalSpecies: NatureSpecies[] = ['whiteStag', 'riverOtter', 'silverFox', 'mountainCat']
   ctx.save()
   ctx.globalAlpha = season === '겨울' && plantSpecies.includes(species) ? .72 : 1
-  ctx.translate(p.x, p.y - 6)
+  const isFlyingButterfly = butterflySpecies.includes(species)
+  const isFlyingBird = birdSpecies.includes(species)
+  const flightBob = isFlyingButterfly
+    ? Math.sin(time / 285 + marker.x * .9) * 4.2
+    : isFlyingBird ? Math.sin(time / 510 + marker.y) * 2.4 : 0
+  ctx.translate(p.x, p.y - 6 - flightBob)
   const perspective = worldPerspective(marker.y)
-  ctx.scale(perspective, perspective)
-  const sway = Math.sin(time / 1750 + marker.x * .8 + marker.y) * .7
+  const markerScale = isFlyingButterfly ? .78 : 1
+  ctx.scale(perspective * markerScale, perspective * markerScale)
+  const sway = Math.sin(time / (isFlyingButterfly ? 540 : 1750) + marker.x * .8 + marker.y) * (isFlyingButterfly ? .25 : .7)
   if (marker.rare) {
     const glow = ctx.createRadialGradient(0, -13, 1, 0, -13, 29)
     glow.addColorStop(0, 'rgba(255,231,157,.34)'); glow.addColorStop(.55, 'rgba(255,216,130,.16)'); glow.addColorStop(1, 'rgba(255,216,130,0)')
@@ -529,8 +556,8 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       const h = ['heron','egret','crane','blackSwan'].includes(species) ? 38 : ['magpie','crimsonPheasant','snowyOwl'].includes(species) ? 34 : species === 'kingfisher' ? 31 : 27
       const w = h * bird.naturalWidth / bird.naturalHeight
       ctx.save()
-      ctx.translate(sway, species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2)
-      ctx.rotate(['magpie','crimsonPheasant'].includes(species) ? -.08 : .04)
+      ctx.translate(sway, (species === 'kingfisher' ? -4 : ['heron','egret','crane'].includes(species) ? -1 : -2) + Math.sin(time / 480 + marker.x) * 1.5)
+      ctx.rotate((['magpie','crimsonPheasant'].includes(species) ? -.08 : .04) + Math.sin(time / 880 + marker.y) * .07)
       if (species === 'blackSwan') ctx.filter = 'brightness(.38) saturate(.7)'
       if (species === 'snowyOwl') ctx.filter = 'brightness(1.4) saturate(.35)'
       ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
@@ -654,7 +681,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, a
       whiteButterfly:['#fff4d8','#d7d9ca','#899e91'], moonMoth:['#d8e9a9','#a3bf83','#688a73'], pearlButterfly:['#fff7e0','#e5c9a7','#b38f7b'],
     }
     const [upper,lower,edge]=palettes[species]??palettes.butterfly
-    const flap=.72+Math.abs(Math.sin(time/135+marker.x))*.28
+    const flap=.52+Math.abs(Math.sin(time/92+marker.x))*.48
     for(const side of [-1,1]){
       const wing=ctx.createLinearGradient(0,-25,side*12,-5);wing.addColorStop(0,upper);wing.addColorStop(1,lower)
       ctx.fillStyle=wing;ctx.strokeStyle=edge;ctx.lineWidth=.85
@@ -1354,7 +1381,7 @@ export default function GameView() {
 
     // Small butterflies drift over meadows in spring and summer; they can be approached and observed.
     if (current.season === '봄' || current.season === '여름') {
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 1; i += 1) {
         const butterfly = ambientButterflyPosition(current.seed, i, animationTimeRef.current)
         if (!butterfly) continue
         const { x: bx, y: by } = butterfly.screen
@@ -1363,7 +1390,7 @@ export default function GameView() {
         ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(phase) * .22)
         const butterflyArt = worldArtRef.current.butterfly
         if (butterflyArt?.complete && butterflyArt.naturalWidth > 0) {
-          const h = 27; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
+          const h = 21; const w = h * butterflyArt.naturalWidth / butterflyArt.naturalHeight
           ctx.drawImage(butterflyArt, -w / 2, -h / 2, w, h)
         } else {
           ctx.fillStyle = ['#d8bd8e', '#c99eaa', '#b9b68a', '#b6a7ce'][i % 4]
@@ -2603,7 +2630,7 @@ export default function GameView() {
       return Math.hypot(animalPoint.x - wx, animalPoint.y - wy) < 17
     })
     const clickedButterfly = !clickedAnimal && (current.season === '봄' || current.season === '여름')
-      ? Array.from({ length: 3 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 17)
+      ? Array.from({ length: 1 }, (_, index) => ambientButterflyPosition(current.seed, index, animationTimeRef.current)).filter((item): item is AmbientButterfly => Boolean(item)).find((item) => Math.hypot(item.screen.x - wx, item.screen.y - wy) < 17)
       : undefined
     const currentPhase = getDayPhase(current.tick)
     const clickedBird = !clickedAnimal && !clickedButterfly && (currentPhase === '아침' || currentPhase === '낮')

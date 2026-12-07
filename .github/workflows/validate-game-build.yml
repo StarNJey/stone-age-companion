@@ -3,6 +3,7 @@ name: Validate game build
 on:
   push:
     branches:
+      - main
       - improve/2-5d-camera-and-world-life
   pull_request:
     branches:

@@ -68,45 +68,209 @@ function mixHexColors(from: string, to: string, amount: number): string {
  * Some cut-out environment props touch the left/right image borders.
  * Reflect a narrow edge strip so the silhouette does not end in a flat crop.
  */
-function drawImageWithHorizontalBleed(
+function drawProceduralTreeCanopy(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  bleedRatio = .08,
-  sourceHeight = image.naturalHeight,
+  season: GameState['season'],
+  sway = 0,
+  size = 1,
 ) {
-  const sourceWidth = image.naturalWidth
-  const cropHeight = Math.max(1, Math.min(image.naturalHeight, sourceHeight))
-  const edgeWidth = Math.min(width * bleedRatio, width * .18)
-  // The source art is asymmetrically cropped on its right border. Use the
-  // naturally rounded left silhouette for BOTH outer edges, and discard the
-  // clipped rightmost source strip instead of reflecting the damaged edge.
-  const sourceEdgeRatio = Math.min(.24, Math.max(.16, bleedRatio * 2))
-  const sourceEdgeWidth = Math.max(1, sourceWidth * sourceEdgeRatio)
-  const centerSourceWidth = sourceWidth - sourceEdgeWidth
-  const centerWidth = width - edgeWidth * 2
-
-  // Keep the uncropped body centered and preserve its original aspect ratio.
-  ctx.drawImage(image, 0, 0, centerSourceWidth, cropHeight, x + edgeWidth, y, centerWidth, height)
-
-  // Left edge: mirror the original rounded left silhouette outward.
   ctx.save()
-  ctx.translate(x + edgeWidth, y)
-  ctx.scale(-1, 1)
-  ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
-  ctx.restore()
+  ctx.scale(size, size)
+  ctx.translate(sway, 0)
+  const greens = season === '가을'
+    ? ['#8d7548', '#b08b4d', '#708348', '#c19a57', '#647a43']
+    : season === '겨울'
+      ? ['#60745a', '#718565', '#536d55', '#89966b', '#52684d']
+      : season === '봄'
+        ? ['#78a852', '#91ba65', '#568743', '#a8c96e', '#4b7b3f']
+        : ['#5f9148', '#7da955', '#4d813f', '#91b95f', '#48783c']
 
-  // Right edge: mirror that SAME natural left silhouette, not the cropped
-  // right border. This is the key to making the two sides equally rounded.
-  ctx.save()
-  ctx.translate(x + width, y)
-  ctx.scale(-1, 1)
-  ctx.drawImage(image, 0, 0, sourceEdgeWidth, cropHeight, 0, 0, edgeWidth, height)
+  const silhouette = new Path2D()
+  silhouette.moveTo(-47, -48)
+  silhouette.bezierCurveTo(-59, -57, -56, -75, -46, -83)
+  silhouette.bezierCurveTo(-52, -98, -36, -109, -21, -104)
+  silhouette.bezierCurveTo(-15, -121, 5, -124, 18, -111)
+  silhouette.bezierCurveTo(34, -114, 50, -101, 46, -85)
+  silhouette.bezierCurveTo(61, -74, 57, -56, 42, -49)
+  silhouette.bezierCurveTo(20, -39, -25, -40, -47, -48)
+  silhouette.closePath()
+
+  const body = ctx.createRadialGradient(-19, -104, 5, -2, -78, 77)
+  body.addColorStop(0, '#9fc56b')
+  body.addColorStop(.38, greens[1])
+  body.addColorStop(.78, greens[0])
+  body.addColorStop(1, '#315c35')
+  ctx.fillStyle = body
+  ctx.shadowColor = 'rgba(27,48,27,.22)'
+  ctx.shadowBlur = 5
+  ctx.shadowOffsetY = 4
+  ctx.fill(silhouette)
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.strokeStyle = 'rgba(37,72,39,.54)'
+  ctx.lineWidth = 1.8
+  ctx.stroke(silhouette)
+
+  const clusters: Array<[number, number, number, number, number]> = [
+    [-34,-82,17,17,0],[-18,-97,20,18,2],[5,-101,21,18,1],[28,-89,18,18,3],
+    [42,-70,14,16,0],[-42,-64,14,15,2],[-22,-72,20,18,1],[1,-79,21,19,0],
+    [24,-68,18,17,2],[-9,-53,17,12,3],[14,-52,16,12,1],
+  ]
+  for (const [x, y, rx, ry, tone] of clusters) {
+    const shade = ctx.createRadialGradient(x - rx * .35, y - ry * .42, 1, x, y, Math.max(rx, ry) * 1.12)
+    shade.addColorStop(0, '#b4d77b')
+    shade.addColorStop(.26, greens[(tone + 1) % greens.length])
+    shade.addColorStop(.72, greens[tone])
+    shade.addColorStop(1, '#315d35')
+    ctx.fillStyle = shade
+    ctx.beginPath()
+    ctx.ellipse(x, y, rx, ry, (x / 90) * .12, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(223,239,176,.16)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.arc(x - 1.5, y - 2, Math.min(rx, ry) * .68, 3.55, 5.15)
+    ctx.stroke()
+  }
+
+  const leaves: Array<[number, number, number, number]> = [
+    [-45,-78,5,2.6],[-31,-101,5.8,3],[-10,-112,5.4,2.6],[13,-113,5.8,2.7],
+    [35,-99,5.2,2.8],[49,-77,4.8,2.5],[-48,-60,4.2,2.2],[-27,-59,5.5,2.8],
+    [-4,-88,5.5,2.8],[18,-86,5.2,2.6],[39,-59,4.8,2.5],[-11,-44,5.5,2.4],
+    [12,-43,5,2.5],
+  ]
+  for (let i = 0; i < leaves.length; i += 1) {
+    const [x, y, rx, ry] = leaves[i]
+    ctx.fillStyle = i % 3 === 0 ? '#b4d47a' : i % 3 === 1 ? '#8fb85e' : '#6f9d4e'
+    ctx.beginPath()
+    ctx.ellipse(x, y, rx, ry, -.32 + (i % 4) * .16, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.restore()
 }
+
+function drawProceduralTree(
+  ctx: CanvasRenderingContext2D,
+  season: GameState['season'],
+  sway = 0,
+  size = 1,
+) {
+  ctx.save()
+  ctx.scale(size, size)
+  ctx.fillStyle = 'rgba(17,29,21,.20)'
+  ctx.beginPath()
+  ctx.ellipse(0, 3, 19, 6, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  const bark = ctx.createLinearGradient(-10, 0, 11, 0)
+  bark.addColorStop(0, '#62412e')
+  bark.addColorStop(.22, '#a36d43')
+  bark.addColorStop(.5, '#c28b58')
+  bark.addColorStop(.78, '#8b5b3b')
+  bark.addColorStop(1, '#583c2b')
+
+  ctx.strokeStyle = '#765036'
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 7
+  ctx.beginPath()
+  ctx.moveTo(-1, -35); ctx.quadraticCurveTo(-11, -48, -25, -66)
+  ctx.moveTo(2, -39); ctx.quadraticCurveTo(13, -52, 25, -68)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(213,157,99,.5)'
+  ctx.lineWidth = 2.1
+  ctx.beginPath()
+  ctx.moveTo(-2, -39); ctx.quadraticCurveTo(-12, -51, -22, -64)
+  ctx.moveTo(1, -41); ctx.quadraticCurveTo(12, -54, 22, -66)
+  ctx.stroke()
+
+  ctx.fillStyle = bark
+  ctx.beginPath()
+  ctx.moveTo(-7, -4)
+  ctx.bezierCurveTo(-10, -15, -7, -32, -8, -49)
+  ctx.quadraticCurveTo(-8, -57, -3, -59)
+  ctx.lineTo(4, -58)
+  ctx.quadraticCurveTo(9, -43, 7, -27)
+  ctx.bezierCurveTo(7, -14, 11, -8, 8, -4)
+  ctx.quadraticCurveTo(3, 0, 0, 1)
+  ctx.quadraticCurveTo(-5, 1, -7, -4)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.strokeStyle = '#805638'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(-4, -3); ctx.quadraticCurveTo(-11, 0, -17, 2)
+  ctx.moveTo(3, -3); ctx.quadraticCurveTo(10, 1, 16, 2)
+  ctx.moveTo(0, -2); ctx.quadraticCurveTo(-1, 1, -3, 3)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(235,184,122,.48)'
+  ctx.lineWidth = 1.7
+  ctx.beginPath()
+  ctx.moveTo(-3, -48); ctx.quadraticCurveTo(-5, -27, -2, -8)
+  ctx.moveTo(2, -45); ctx.quadraticCurveTo(4, -29, 3, -13)
+  ctx.stroke()
+
+  ctx.restore()
+  drawProceduralTreeCanopy(ctx, season, sway, size)
+}
+
+function drawProceduralRock(ctx: CanvasRenderingContext2D, kind: string = 'stone', size = 1) {
+  const palettes: Record<string, [string, string, string]> = {
+    stone: ['#c5c1ad', '#928f81', '#5e625c'],
+    clay: ['#d0a080', '#a87958', '#704d3c'],
+    copper: ['#d3a07a', '#a66a46', '#674737'],
+    tin: ['#d4d9cf', '#9da99f', '#59645e'],
+    iron: ['#7d827b', '#555b56', '#353b38'],
+  }
+  const colors = palettes[kind] ?? palettes.stone
+  ctx.save()
+  ctx.scale(size, size)
+  ctx.fillStyle = 'rgba(21,27,25,.27)'
+  ctx.beginPath()
+  ctx.ellipse(0, 3.5, 20, 5.2, -.04, 0, Math.PI * 2)
+  ctx.fill()
+
+  const stone = ctx.createLinearGradient(-14, -20, 15, 5)
+  stone.addColorStop(0, colors[0])
+  stone.addColorStop(.48, colors[1])
+  stone.addColorStop(1, colors[2])
+  ctx.fillStyle = stone
+  ctx.beginPath()
+  ctx.moveTo(-19, 0)
+  ctx.bezierCurveTo(-22, -4, -17, -10, -13, -12)
+  ctx.lineTo(-8, -21)
+  ctx.quadraticCurveTo(-5, -25, 1, -22)
+  ctx.lineTo(12, -18)
+  ctx.quadraticCurveTo(19, -15, 18, -8)
+  ctx.lineTo(21, -2)
+  ctx.quadraticCurveTo(20, 3, 13, 4)
+  ctx.lineTo(-12, 4)
+  ctx.quadraticCurveTo(-18, 4, -19, 0)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(55,57,50,.36)'
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+
+  ctx.fillStyle = 'rgba(255,246,218,.30)'
+  ctx.beginPath()
+  ctx.moveTo(-13, -12); ctx.lineTo(-7, -21); ctx.quadraticCurveTo(-4, -24, 1, -21)
+  ctx.lineTo(5, -16); ctx.lineTo(-3, -11); ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = 'rgba(52,57,51,.18)'
+  ctx.beginPath()
+  ctx.moveTo(5, -16); ctx.lineTo(12, -18); ctx.quadraticCurveTo(19, -15, 18, -8)
+  ctx.lineTo(21, -2); ctx.quadraticCurveTo(13, 2, 4, -4); ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,248,224,.34)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(-13, -12); ctx.lineTo(-7, -19); ctx.lineTo(-1, -21)
+  ctx.stroke()
+  ctx.restore()
+}
+
 type AmbientAnimal = {
   id: string
   species: 'rabbit' | 'squirrel'
@@ -1377,46 +1541,35 @@ export default function GameView() {
 
     // Fill the clearing and forest edges with the existing approved environment art.
     // These details are deterministic for a world seed and remain purely visual.
-    const scenicTreeKeys = new Set(scenicTreePoints.map((tree) => `${tree.x},${tree.y}`))
-    const treeArtForScenery = worldArtRef.current.tree
-    const rockArtForScenery = worldArtRef.current.rock
     for (let y = Math.max(1, renderMinY); y <= Math.min(MAP_H - 2, renderMaxY); y += 1) {
       for (let x = Math.max(1, renderMinX); x <= Math.min(MAP_W - 2, renderMaxX); x += 1) {
         const key = `${x},${y}`
         const terrain = terrainAt(x, y, current.seed)
         if (!occupiedTiles.has(key)) {
           const p = iso(x, y)
-          if (rockArtForScenery?.complete && rockArtForScenery.naturalWidth > 0 &&
-            (terrain === 'shore' || terrain === 'hill' || terrain === 'desert') && seeded(current.seed, x, y, 1224) > .94) {
+          if ((terrain === 'shore' || terrain === 'hill' || terrain === 'desert') && seeded(current.seed, x, y, 1224) > .94) {
             const size = 17 + seeded(current.seed, x, y, 1225) * 7
-            const w = size * rockArtForScenery.naturalWidth / rockArtForScenery.naturalHeight
             ctx.save()
             ctx.translate(p.x + (seeded(current.seed, x, y, 1226) - .5) * 12, p.y + 3)
-            const perspective = worldPerspective(y)
+            const perspective = worldPerspective(y) * (size / 22)
             ctx.scale(perspective, perspective)
             ctx.globalAlpha = .84
-            drawImageWithHorizontalBleed(ctx, rockArtForScenery, -w / 2, -size * .62, w, size * .62, .12)
+            drawProceduralRock(ctx, 'stone')
             ctx.restore()
           }
         }
       }
     }
-    if (treeArtForScenery?.complete && treeArtForScenery.naturalWidth > 0) {
-      for (const tree of scenicTreePoints) {
-        const p = iso(tree.x, tree.y)
-        const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
-        ctx.save()
-        ctx.translate(p.x + sway, p.y - 3)
-        const perspective = worldPerspective(tree.y) * .82
-        ctx.scale(perspective, perspective)
-        ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
-        ctx.fillStyle = 'rgba(17,29,21,.24)'
-        ctx.beginPath(); ctx.ellipse(0, 7, 17, 6, 0, 0, Math.PI * 2); ctx.fill()
-        const treeHeight = 111
-        const treeWidth = treeHeight * treeArtForScenery.naturalWidth / treeArtForScenery.naturalHeight * 1.12
-        drawImageWithHorizontalBleed(ctx, treeArtForScenery, -treeWidth / 2, -106, treeWidth, treeHeight, .08)
-        ctx.restore()
-      }
+    for (const tree of scenicTreePoints) {
+      const p = iso(tree.x, tree.y)
+      const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
+      ctx.save()
+      ctx.translate(p.x + sway, p.y - 3)
+      const perspective = worldPerspective(tree.y) * .82
+      ctx.scale(perspective, perspective)
+      ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
+      drawProceduralTree(ctx, current.season, sway, .84)
+      ctx.restore()
     }
 
     // Small butterflies drift over meadows in spring and summer; they can be approached and observed.
@@ -1501,42 +1654,8 @@ export default function GameView() {
       const nodePerspective = worldPerspective(node.y)
       ctx.scale(nodePerspective, nodePerspective)
       if (node.kind === 'tree') {
-        ctx.fillStyle = 'rgba(17,29,21,.4)'; ctx.beginPath(); ctx.ellipse(0, 8, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill()
-        const treeArt = worldArtRef.current.tree
-        if (treeArt?.complete && treeArt.naturalWidth > 0) {
-          const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
-          ctx.translate(sway, 0)
-          const treeHeight = 132
-          const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
-          drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth, treeHeight, .08)
-        } else {
-          // Rounded trunk with a lit left edge and darker right edge.
-          const trunk = ctx.createLinearGradient(-5, 0, 5, 0)
-          trunk.addColorStop(0, '#785238'); trunk.addColorStop(.34, '#bd8750'); trunk.addColorStop(.72, '#98633d'); trunk.addColorStop(1, '#63452f')
-          ctx.fillStyle = trunk
-          ctx.beginPath(); ctx.moveTo(-5, 1); ctx.quadraticCurveTo(-4, -10, -3, -20); ctx.lineTo(4, -20); ctx.quadraticCurveTo(5, -8, 6, 2); ctx.closePath(); ctx.fill()
-          ctx.fillStyle = 'rgba(232,185,119,.42)'; ctx.fillRect(-3.2, -15, 1.6, 13)
-          const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
-          ctx.translate(sway, 0)
-          ctx.scale(1.32, 1.14)
-          const canopy = current.season === '가을'
-            ? ['#657d43', '#9d8148', '#816b3f', '#ae8e50', '#596f3d', '#947947']
-            : current.season === '겨울' ? ['#52674b', '#71805b', '#607451', '#82906a', '#52674b', '#72815d']
-            : ['#477b3e', '#6f984c', '#588a42', '#7ba451', '#3f7139', '#699348']
-          const lobes: Array<[number,number,number]> = [[0,-25,15],[-12,-18,12],[12,-17,13],[-5,-8,12],[10,-7,11],[-18,-8,8],[18,-8,8]]
-          // A soft canopy shadow gives the foliage volume, even before the final tree art arrives.
-          ctx.fillStyle = 'rgba(29,54,31,.18)'; ctx.beginPath(); ctx.ellipse(1, -8, 25, 15, 0, 0, Math.PI * 2); ctx.fill()
-          lobes.forEach(([ox, oy, radius], index) => {
-            const shade = ctx.createRadialGradient(ox - radius * .32, oy - radius * .38, 1, ox, oy, radius * 1.1)
-            shade.addColorStop(0, index % 2 ? '#a5c875' : '#add17c')
-            shade.addColorStop(.32, canopy[index % canopy.length])
-            shade.addColorStop(1, '#315c35')
-            ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(ox, oy, radius, 0, Math.PI * 2); ctx.fill()
-            ctx.strokeStyle = 'rgba(224,239,178,.13)'; ctx.lineWidth = 1
-            ctx.beginPath(); ctx.arc(ox - 1, oy - 1.5, radius * .72, 3.55, 5.18); ctx.stroke()
-          })
-          ctx.fillStyle = 'rgba(244,235,185,.14)'; ctx.beginPath(); ctx.ellipse(-8, -29, 7, 3.1, -.45, 0, Math.PI * 2); ctx.fill()
-        }
+        const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
+        drawProceduralTree(ctx, current.season, sway)
       } else if (node.kind === 'berry') {
         ctx.fillStyle = '#476a3b'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2); ctx.fill()
         for (const [x, y] of [[-5,-2],[1,-4],[5,0],[-1,2]] as number[][]) { ctx.fillStyle = '#a64d50'; ctx.beginPath(); ctx.arc(x,y,1.8,0,Math.PI*2); ctx.fill() }
@@ -1563,16 +1682,7 @@ export default function GameView() {
           ctx.strokeStyle = '#d0b98e'; ctx.beginPath(); ctx.moveTo(8,-5 + headDip); ctx.lineTo(6,-10 + headDip); ctx.lineTo(4,-11 + headDip); ctx.moveTo(8,-5 + headDip); ctx.lineTo(10,-10 + headDip); ctx.lineTo(12,-11 + headDip); ctx.stroke()
         }
       } else if (node.kind === 'stone' || node.kind === 'clay' || node.kind === 'copper' || node.kind === 'tin' || node.kind === 'iron') {
-        const c = node.kind === 'clay' ? '#a87958' : node.kind === 'copper' ? '#a66a46' : node.kind === 'tin' ? '#a9b3ad' : node.kind === 'iron' ? '#4d5555' : '#90948b'
-        ctx.fillStyle = 'rgba(21,27,25,.3)'; ctx.beginPath(); ctx.ellipse(0, 5, 11, 4, 0, 0, Math.PI * 2); ctx.fill()
-        const rockArt = worldArtRef.current.rock
-        if (rockArt?.complete && rockArt.naturalWidth > 0) {
-          drawImageWithHorizontalBleed(ctx, rockArt, -22, -25, 44, 33, .12)
-        }
-        else {
-          ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-10,3); ctx.lineTo(-7,-4); ctx.lineTo(-1,-8); ctx.lineTo(7,-5); ctx.lineTo(10,2); ctx.lineTo(3,5); ctx.closePath(); ctx.fill()
-          ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-1,-7); ctx.lineTo(3,-4); ctx.closePath(); ctx.fill()
-        }
+        drawProceduralRock(ctx, node.kind)
       } else if (node.kind === 'fiber') {
         const sway = Math.sin(animationTimeRef.current / 820 + node.x * .7 + node.y) * .8
         const grassColors = ['#6e944b', '#9eb56b', '#4f7b45', '#b2bd78']
@@ -1720,62 +1830,46 @@ export default function GameView() {
     ctx.restore()
 
     // The entire world remains visible; there is no exploration fog or vision mask.
-    // Draw only the foreground tree-canopy pass so companions can still pass behind trees.
+    // Repaint only the exact procedural canopy for companions standing behind a tree.
     ctx.save()
     ctx.translate(offsetX, offsetY)
     ctx.scale(scale, scale)
-    // Foreground canopy occlusion uses the exact same transform as the base tree.
-    // Only the top 78% of the same image is redrawn, so the canopy never resizes or jumps.
-    {
-      const treeArt = worldArtRef.current.tree
-      if (treeArt?.complete && treeArt.naturalWidth > 0) {
-        const drawnTreeCanopies = new Set<string>()
-        for (const unit of sceneUnits) {
-          const visual = visualUnitsRef.current[unit.id] ?? unit
-          for (const node of visibleNodes) {
-            if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id)) continue
-            const dx = Math.abs(node.x - visual.x)
-            const dy = node.y - visual.y
-            if (dy <= .25 || dy > 3 || dx > 1.15) continue
-            drawnTreeCanopies.add(node.id)
-            const p = iso(node.x, node.y)
-            ctx.save()
-            ctx.translate(p.x, p.y - 3)
-            ctx.scale(worldPerspective(node.y), worldPerspective(node.y))
-            const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
-            ctx.translate(sway, 0)
-            const treeHeight = 132
-            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
-            const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
-            const crownHeight = treeHeight * .78
-            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth, crownHeight, .08, crownSourceHeight)
-            ctx.restore()
-          }
-        }
-        const drawnScenicCanopies = new Set<string>()
-        for (const unit of sceneUnits) {
-          const visual = visualUnitsRef.current[unit.id] ?? unit
-          for (const tree of scenicTreePoints) {
-            const dx = Math.abs(tree.x - visual.x)
-            const dy = tree.y - visual.y
-            const key = `${tree.x},${tree.y}`
-            if (drawnScenicCanopies.has(key) || dy <= .25 || dy > 3 || dx > 1.15) continue
-            drawnScenicCanopies.add(key)
-            const p = iso(tree.x, tree.y)
-            const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
-            ctx.save()
-            ctx.translate(p.x + sway, p.y - 3)
-            const treeScale = worldPerspective(tree.y) * .82
-            ctx.scale(treeScale, treeScale)
-            ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
-            const treeHeight = 111
-            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
-            const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
-            const crownHeight = treeHeight * .78
-            drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -106, treeWidth, crownHeight, .08, crownSourceHeight)
-            ctx.restore()
-          }
-        }
+    const drawnTreeCanopies = new Set<string>()
+    for (const unit of sceneUnits) {
+      const visual = visualUnitsRef.current[unit.id] ?? unit
+      for (const node of visibleNodes) {
+        if (node.kind !== 'tree' || node.amount <= 0 || drawnTreeCanopies.has(node.id)) continue
+        const dx = Math.abs(node.x - visual.x)
+        const dy = node.y - visual.y
+        if (dy <= .25 || dy > 3 || dx > 1.15) continue
+        drawnTreeCanopies.add(node.id)
+        const p = iso(node.x, node.y)
+        ctx.save()
+        ctx.translate(p.x, p.y - 3)
+        ctx.scale(worldPerspective(node.y), worldPerspective(node.y))
+        const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
+        drawProceduralTreeCanopy(ctx, current.season, sway)
+        ctx.restore()
+      }
+    }
+    const drawnScenicCanopies = new Set<string>()
+    for (const unit of sceneUnits) {
+      const visual = visualUnitsRef.current[unit.id] ?? unit
+      for (const tree of scenicTreePoints) {
+        const dx = Math.abs(tree.x - visual.x)
+        const dy = tree.y - visual.y
+        const key = `${tree.x},${tree.y}`
+        if (drawnScenicCanopies.has(key) || dy <= .25 || dy > 3 || dx > 1.15) continue
+        drawnScenicCanopies.add(key)
+        const p = iso(tree.x, tree.y)
+        const sway = Math.sin(animationTimeRef.current / 1650 + tree.x * .8 + tree.y) * 1.05
+        ctx.save()
+        ctx.translate(p.x + sway, p.y - 3)
+        const treeScale = worldPerspective(tree.y) * .82
+        ctx.scale(treeScale, treeScale)
+        ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
+        drawProceduralTreeCanopy(ctx, current.season, sway, .84)
+        ctx.restore()
       }
     }
 

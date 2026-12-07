@@ -488,7 +488,7 @@ assert(viewSource.includes('function natureGreeting') && viewSource.includes('co
 assert(viewSource.includes('nature-encounter-card') && viewSource.includes('nature-encounter-art') && viewSource.includes('natureEncounter.recorded'), '발견 시 생물 그림·특징·인사말·도감 상태를 팝업으로 표시')
 assert(viewSource.includes('setNatureEncounter({') && viewSource.includes('pendingObservation.species'), '캐릭터가 관찰 대상에 도착했을 때 발견 팝업')
 assert(viewSource.includes('drawRockRightEdge') && viewSource.includes('drawRockRightEdge(ctx, seeded(current.seed, x, y, 8849), w / 44)'), '자원 바위와 작은 배경 돌의 오른쪽 외곽을 모두 보강')
-assert(viewSource.includes('drawTreeEdgeFoliage(ctx, treeWidth, treeHeight, seeded(current.seed, node.x, node.y, 8851), current.season)'), '자원 나무의 기본 그림과 전경 수관에 같은 잎 보정을 적용')
+assert(viewSource.includes('ctx.drawImage(treeArt, -treeWidth / 2, -124, treeWidth, treeHeight)') && !viewSource.includes('drawTreeEdgeFoliage'), '자원 나무는 원본 이미지로만 렌더링하고 인공 잎 덩어리는 사용하지 않음')
 assert(viewSource.includes('natureMarkerPosition') && viewSource.includes('time / (marker.species === \'desertFox\' ? 7200 : 9200)'), '자연 도감 대상도 천천히 이동하며 클릭 위치가 움직임을 따라감')
 assert(viewSource.includes('for(let i=0;i<104;i++)') && viewSource.includes('for (let drop = 0; drop < 142; drop += 1)'), '밤하늘 별과 비 내림을 화면에서 더 선명하게 표시')
 assert(!viewSource.includes("rgba(3, 9, 13, .88)") && !viewSource.includes("globalCompositeOperation='destination-out'") && !viewSource.includes('vision.addColorStop('), '전체 화면을 항상 표시하고 시야 음영·원형 마스크를 사용하지 않음')

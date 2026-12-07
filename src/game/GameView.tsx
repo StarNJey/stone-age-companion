@@ -654,7 +654,7 @@ function ambientAnimalPosition(animal: AmbientAnimal, time: number): Point {
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
   // Each little creature travels briefly, then pauses to sniff, groom or look around.
-  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .38))
+  const travel = Math.min(1, phase / (animal.species === 'rabbit' ? .82 : .68))
   const eased = travel * travel * (3 - 2 * travel)
   return {
     x: from.x + (to.x - from.x) * eased,
@@ -883,7 +883,7 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
   coat.addColorStop(0, white ? '#fff9e8' : '#d1a16a')
   coat.addColorStop(.48, white ? '#e9e3d2' : '#a87849')
   coat.addColorStop(1, white ? '#b9b4a6' : '#765137')
-  const legSwing = step * 1.45
+  const legSwing = step * .72
   const drawLeg = (hipX: number, hipY: number, phase: number, thickness: number) => {
     ctx.save()
     ctx.translate(hipX, hipY)
@@ -906,7 +906,7 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
   // Neck and head counterbalance the stride instead of being baked into a single picture.
   ctx.save()
   ctx.translate(10,-20 + headDip * .38)
-  ctx.rotate(-.27 + Math.sin(time / 320) * .018)
+  ctx.rotate(-.16 + Math.sin(time / 850) * .008)
   ctx.fillStyle = coat; ctx.beginPath(); ctx.moveTo(-3,4); ctx.quadraticCurveTo(3,-8,5,-15); ctx.lineTo(11,-14); ctx.quadraticCurveTo(7,-2,5,7); ctx.closePath(); ctx.fill()
   ctx.fillStyle = coat; ctx.beginPath(); ctx.ellipse(9,-15,5.3,4.1,.1,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = white ? '#e8e1d1' : '#b98656'
@@ -917,8 +917,8 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
   // Antlers branch from the skull and flex slightly with the head.
   ctx.strokeStyle = white ? '#d2c5a1' : '#745237'; ctx.lineWidth = 1.35; ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.moveTo(8,-18); ctx.lineTo(5,-25); ctx.lineTo(2,-28); ctx.moveTo(5,-25); ctx.lineTo(1,-25); ctx.moveTo(5,-25); ctx.lineTo(6,-30)
-  ctx.moveTo(12,-18); ctx.lineTo(15,-25); ctx.lineTo(18,-28); ctx.moveTo(15,-25); ctx.lineTo(20,-25); ctx.moveTo(15,-25); ctx.lineTo(14,-30)
+  ctx.moveTo(8,-18); ctx.lineTo(5,-23); ctx.lineTo(3,-25); ctx.moveTo(5,-23); ctx.lineTo(2,-23); ctx.moveTo(5,-23); ctx.lineTo(6,-27)
+  ctx.moveTo(12,-18); ctx.lineTo(14,-23); ctx.lineTo(16,-25); ctx.moveTo(14,-23); ctx.lineTo(18,-23); ctx.moveTo(14,-23); ctx.lineTo(13,-27)
   ctx.stroke()
   ctx.restore()
   // Near legs swing opposite to the far pair and show separate knees and hooves.
@@ -961,15 +961,18 @@ function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnima
   const fur = ctx.createLinearGradient(-12,-24,10,4)
   fur.addColorStop(0, '#d3a16b'); fur.addColorStop(.58, animal.fur); fur.addColorStop(1, '#704b31')
   const run = moving ? Math.sin(time / 360 + animal.phase) * .28 : Math.sin(time / 1100 + animal.phase) * .06
-  // The large tail bends through its own curve while the feet take alternating steps.
-  ctx.strokeStyle = '#68432d'; ctx.lineWidth = 6.2; ctx.lineCap = 'round'
-  ctx.beginPath(); ctx.moveTo(-5,-4); ctx.bezierCurveTo(-17,-9,-16 + run * 2,-24,-6 + run * 3,-23); ctx.bezierCurveTo(4,-23,2,-13,-5,-12); ctx.stroke()
-  ctx.strokeStyle = '#c08a55'; ctx.lineWidth = 3.8
-  ctx.beginPath(); ctx.moveTo(-5,-4); ctx.bezierCurveTo(-17,-9,-16 + run * 2,-24,-6 + run * 3,-23); ctx.bezierCurveTo(4,-23,2,-13,-5,-12); ctx.stroke()
+  // A soft, rounded plume tail keeps the squirrel's familiar friendly silhouette.
+  ctx.save()
+  ctx.translate(-8,-13 + run * .35)
+  ctx.rotate(-.18 + run * .025)
+  ctx.fillStyle = '#68432d'; ctx.beginPath(); ctx.ellipse(-1,-4,8.2,11.2,-.28,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#c08a55'; ctx.beginPath(); ctx.ellipse(-1,-4.8,5.8,8.8,-.28,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#e7c49a'; ctx.beginPath(); ctx.ellipse(.5,-4,2.2,6.2,-.2,0,Math.PI*2); ctx.fill()
+  ctx.restore()
   ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-1,-5,6.7,8.1,-.16,0,Math.PI*2); ctx.fill()
-  ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.arc(5,-13,4.1,0,Math.PI*2); ctx.fill()
-  ctx.fillStyle = '#b77c55'; ctx.beginPath(); ctx.moveTo(2,-16); ctx.lineTo(2,-21); ctx.lineTo(6,-17); ctx.closePath(); ctx.fill()
-  ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.moveTo(3,-17); ctx.lineTo(3,-20); ctx.lineTo(5,-17); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = animal.fur; ctx.beginPath(); ctx.arc(5,-13,4.4,0,0,Math.PI*2); ctx.fill()
+  ctx.fillStyle = '#b77c55'; ctx.beginPath(); ctx.moveTo(2,-16); ctx.quadraticCurveTo(1,-21,5,-19); ctx.quadraticCurveTo(7,-18,6,-16); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = animal.accent; ctx.beginPath(); ctx.moveTo(3,-17); ctx.quadraticCurveTo(3,-19,5,-18); ctx.lineTo(5,-16); ctx.closePath(); ctx.fill()
   ctx.fillStyle = '#302820'; ctx.beginPath(); ctx.arc(6.5,-13.8,.72,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = '#e7d0ab'; ctx.beginPath(); ctx.ellipse(6,-10,2.1,2.4,0,0,Math.PI*2); ctx.fill()
   ctx.strokeStyle = '#674a34'; ctx.lineWidth = 1.8
@@ -997,7 +1000,7 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const t = time / 1000 + animal.phase
   const segmentDuration = animal.species === 'rabbit' ? 1.05 : 5.2
   const cycle = (time / 1000 + animal.phase) / segmentDuration
-  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .38)
+  const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .82 : .68)
   const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * (retreating ? 27 : 20))) * (retreating ? 1.45 : .9) : Math.sin(t * 1.8) * .08)

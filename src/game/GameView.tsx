@@ -731,12 +731,9 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const pos = { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
-  const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
   const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
-  const from = route[((segment % route.length) + route.length) % route.length]
-  const to = route[((segment + 1) % route.length + route.length) % route.length]
   const routeMoving = (cycle - segment) < (animal.species === 'rabbit' ? .82 : .78)
   const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'

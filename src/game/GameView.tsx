@@ -3,7 +3,7 @@ import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flo
 import { Music2, Volume2, VolumeX } from 'lucide-react'
 import { startStarRouteBgm, type BgmController } from './bgm'
 import {
-  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
+  BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, recordDailyMoment, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
 } from './world'
 import './game.css'
@@ -1720,6 +1720,8 @@ export default function GameView() {
   const dayPhase = getDayPhase(game.tick)
   const gameWeather: Weather = getWeatherForDay(game.seed, game.day)
   const weatherLabel = gameWeather === 'rainy' ? '비 오는 날' : gameWeather === 'cloudy' ? '흐린 날' : '맑은 날'
+  const dailyMoment = getDailyMoment(game)
+  const dailyMomentRecorded = hasExperiencedDailyMoment(game)
   const isNight = dayPhase === '밤'
   const roadSignature = game.buildings.filter((building) => building.progress >= 100).map((building) => `${building.id}:${building.kind}:${building.x}:${building.y}`).join('|')
   const villageRoads = useMemo(() => getVillageRoads(game), [game.seed, roadSignature])
@@ -3559,17 +3561,30 @@ export default function GameView() {
             <p className="kid-gather-hint">나무·풀더미·바위(돌)를 톡 누르면 아루나 아라가 다가가 채집해요. 얕은 물은 걸을 수 있지만 가운데 깊은 물은 건널 수 없어요. 건물은 재료를 모은 뒤 천천히 완성해요.</p>
           </>}
           {kidTab === 'discover' && <>
-            <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>기록을 채우지 않아도 괜찮아요. 천천히 구경해요.</span></div>
+            <div className="kid-panel-heading"><strong>오늘은 무엇을 만났을까요?</strong><span>하루에 하나, 천천히 발견하는 작은 장면이에요.</span></div>
+            <article className="kid-daily-moment" aria-label="오늘의 한 장면">
+              <header className="kid-daily-moment-head">
+                <span className="kid-daily-moment-icon" aria-hidden="true">{dailyMoment.icon}</span>
+                <div><small>{game.season} · {weatherLabel} · {game.day}일째</small><strong>{dailyMoment.title}</strong></div>
+              </header>
+              <p>{dailyMoment.description}</p>
+              <div className="kid-daily-moment-dialogue">
+                <span><b>아루</b>{dailyMoment.aruLine}</span>
+                <span><b>아라</b>{dailyMoment.araLine}</span>
+              </div>
+              <button type="button" disabled={dailyMomentRecorded} onClick={() => { setGame((current) => recordDailyMoment(current)); setToast('오늘의 작은 순간을 추억으로 남겼어요.') }}>
+                {dailyMomentRecorded ? '오늘의 추억으로 남겼어요' : '함께 바라보고 기록하기'}
+              </button>
+            </article>
             <div className="kid-discovery-summary"><span><BookOpen size={20}/></span><strong>우리 주변에서 만난 자연 친구들</strong></div>
-            <div className="kid-discovery-summary"><span><Heart size={18}/></span><strong>오늘은 천천히 둘러봐도 좋아요.</strong></div>
             {game.natureDiscoveries.length > 0 && <div className="kid-discovery-list">{game.natureDiscoveries.slice(-4).map((item) => { const entry = NATURE_GUIDE.find((guide) => guide.species === item.species); return <span key={item.species}>{entry?.icon} {entry?.label}</span> })}</div>}
-            {(game.companionActivities ?? []).length > 0 && <div className="kid-memory-list"><strong>함께한 작은 순간</strong>{game.companionActivities.slice(-2).reverse().map((item) => <p key={item.id}>{item.title} <span>· {item.characterName}</span></p>)}</div>}
+            {(game.companionActivities ?? []).length > 0 && <div className="kid-memory-list"><strong>함께한 작은 순간</strong>{game.companionActivities.slice(-3).reverse().map((item) => <p key={item.id}>{item.title} <span>· {item.characterName}</span></p>)}</div>}
           </>}
         </div>}
         <nav className="kid-tabs" aria-label="놀이 메뉴">
           <button type="button" className={kidPanelOpen && kidTab === 'friends' ? 'active' : ''} aria-expanded={kidPanelOpen && kidTab === 'friends'} onClick={() => openKidTab('friends')}><span><Users size={19}/></span><strong>친구</strong></button>
           <button type="button" className={kidPanelOpen && kidTab === 'decorate' ? 'active' : ''} aria-expanded={kidPanelOpen && kidTab === 'decorate'} onClick={() => openKidTab('decorate')}><span><Home size={19}/></span><strong>꾸미기</strong></button>
-          <button type="button" className={kidPanelOpen && kidTab === 'discover' ? 'active' : ''} aria-expanded={kidPanelOpen && kidTab === 'discover'} onClick={() => openKidTab('discover')}><span><Compass size={19}/></span><strong>관찰</strong></button>
+          <button type="button" className={kidPanelOpen && kidTab === 'discover' ? 'active' : ''} aria-expanded={kidPanelOpen && kidTab === 'discover'} aria-label={!dailyMomentRecorded ? '관찰, 오늘의 한 장면이 있어요' : '관찰'} onClick={() => openKidTab('discover')}><span><Compass size={19}/></span><strong>관찰</strong>{!dailyMomentRecorded && <i className="kid-daily-dot" aria-hidden="true"/>}</button>
         </nav>
         {kidPanelOpen && <div className="kid-toast" role="status">{toast}</div>}
       </section>

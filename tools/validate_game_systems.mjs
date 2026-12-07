@@ -577,9 +577,10 @@ assert(viewSource.includes('for (let i = 0; i < 3; i += 1)') && viewSource.inclu
 
 // Materials and construction must be earned, and the build must take time.
 let economy = world.newGame(8821)
-assert(economy.nodes.filter((node) => node.kind === 'tree').length > 100, '돌도끼를 쓰는 나무 자원이 맵 전역에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'tree').length > 115, '나무 군락 확장 후 채집용 나무가 맵 전역에 더 넉넉히 생성')
 assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 35, '돌도끼를 쓰는 풀 자원이 여러 군락으로 넉넉히 생성')
-assert(economy.nodes.filter((node) => node.kind === 'stone').length > 35, '돌도끼를 쓰는 돌 자원이 여러 노두에 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'stone').length > 40, '확장된 노두 군락에 채집용 돌 자원이 더 넉넉히 생성')
+assert(economy.nodes.filter((node) => node.kind === 'fiber').length > 60, '풀·섬유 채집 군락이 맵 여러 곳에 충분히 생성')
 const stoneHarvestTarget = economy.nodes.find((node) => node.kind === 'stone' && node.amount > 0)
 assert(Boolean(stoneHarvestTarget), '돌도끼로 채집할 돌 노두 존재')
 const treeRespawnProbe = { ...economy, day: 5, tick: 6 * world.TICKS_PER_DAY - 1, nodes: economy.nodes.map((node) => node.id === economy.nodes.find((item) => item.kind === 'tree')?.id ? { ...node, amount: 0 } : node) }

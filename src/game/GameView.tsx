@@ -564,12 +564,12 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
-  const segmentDuration = animal.species === 'rabbit' ? .20 : .23
+  const segmentDuration = animal.species === 'rabbit' ? 1.05 : 1.45
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .84 : .80)
+  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .82 : .78)
   const hop = animal.species === 'rabbit'
     ? (moving ? Math.max(0, Math.sin(t * 20)) * .9 : Math.sin(t * 1.8) * .08)
     : Math.sin(t * (moving ? 16 : 1.2)) * (moving ? .7 : .16)
@@ -670,6 +670,10 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
     findNatureAnchor(seed, { x: riverX - 5, y: MAP_H * .70 }, ['shallowWater'], 38, 9834),
   ].filter((point): point is Point => Boolean(point))
   const desert = findNatureAnchor(seed, { x: MAP_W * .16, y: MAP_H * .53 }, ['desert'], 8, 9835)
+  const flowerRidge = findNatureAnchor(seed, { x: MAP_W * .18, y: MAP_H * .17 }, ['flowerHill'], 24, 9836)
+  const snowRidge = findNatureAnchor(seed, { x: MAP_W * .82, y: MAP_H * .15 }, ['snowMountain'], 24, 9837)
+  const rockRidge = findNatureAnchor(seed, { x: MAP_W * .84, y: MAP_H * .78 }, ['rockMountain'], 26, 9838)
+  const seaShelf = findNatureAnchor(seed, { x: MAP_W * .13, y: MAP_H * .86 }, ['shallowWater'], 34, 9839)
   const spiral: Point[] = [
     { x: 0, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }, { x: -2, y: -2 }, { x: -1, y: -2 }, { x: 0, y: -2 }, { x: 1, y: -2 }, { x: 2, y: -2 }, { x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 1, y: 2 }, { x: 0, y: 2 }, { x: -1, y: 2 }, { x: -2, y: 2 }, { x: -2, y: 1 }, { x: -2, y: 0 }, { x: -2, y: -1 }, { x: -3, y: -3 }, { x: -2, y: -3 }, { x: -1, y: -3 }, { x: 0, y: -3 }, { x: 1, y: -3 }, { x: 2, y: -3 }, { x: 3, y: -3 }, { x: 3, y: -2 }, { x: 3, y: -1 }, { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 2, y: 3 }, { x: 1, y: 3 }, { x: 0, y: 3 }, { x: -1, y: 3 }, { x: -2, y: 3 }, { x: -3, y: 3 }, { x: -3, y: 2 }, { x: -3, y: 1 }, { x: -3, y: 0 }, { x: -3, y: -1 }, { x: -3, y: -2 }, { x: -4, y: -4 }, { x: -3, y: -4 }, { x: -2, y: -4 }, { x: -1, y: -4 }, { x: 0, y: -4 }, { x: 1, y: -4 }, { x: 2, y: -4 }, { x: 3, y: -4 }, { x: 4, y: -4 }, { x: 4, y: -3 }, { x: 4, y: -2 }, { x: 4, y: -1 }, { x: 4, y: 0 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 4, y: 3 }, { x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }, { x: 0, y: 4 }, { x: -1, y: 4 }, { x: -2, y: 4 }, { x: -3, y: 4 }, { x: -4, y: 4 }, { x: -4, y: 3 }, { x: -4, y: 2 }, { x: -4, y: 1 }, { x: -4, y: 0 }, { x: -4, y: -1 }, { x: -4, y: -2 }, { x: -4, y: -3 }, { x: -5, y: -5 }, { x: -4, y: -5 }, { x: -3, y: -5 }, { x: -2, y: -5 }, { x: -1, y: -5 }, { x: 0, y: -5 }, { x: 1, y: -5 }, { x: 2, y: -5 }, { x: 3, y: -5 }, { x: 4, y: -5 }, { x: 5, y: -5 }, { x: 5, y: -4 }, { x: 5, y: -3 }, { x: 5, y: -2 }, { x: 5, y: -1 }, { x: 5, y: 0 }, { x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }, { x: 2, y: 5 }, { x: 1, y: 5 }, { x: 0, y: 5 }, { x: -1, y: 5 }, { x: -2, y: 5 }, { x: -3, y: 5 }, { x: -4, y: 5 }, { x: -5, y: 5 }, { x: -5, y: 4 }, { x: -5, y: 3 }, { x: -5, y: 2 }, { x: -5, y: 1 }, { x: -5, y: 0 }, { x: -5, y: -1 }, { x: -5, y: -2 }, { x: -5, y: -3 }, { x: -5, y: -4 }, { x: -6, y: -6 }, { x: -5, y: -6 }, { x: -4, y: -6 }, { x: -3, y: -6 }, { x: -2, y: -6 }, { x: -1, y: -6 }, { x: 0, y: -6 }, { x: 1, y: -6 }, { x: 2, y: -6 }, { x: 3, y: -6 }, { x: 4, y: -6 }, { x: 5, y: -6 }, { x: 6, y: -6 }, { x: 6, y: -5 }, { x: 6, y: -4 }, { x: 6, y: -3 }, { x: 6, y: -2 }, { x: 6, y: -1 }, { x: 6, y: 0 }, { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 }, { x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }, { x: 1, y: 6 }, { x: 0, y: 6 }, { x: -1, y: 6 }, { x: -2, y: 6 }, { x: -3, y: 6 }, { x: -4, y: 6 }, { x: -5, y: 6 }, { x: -6, y: 6 }, { x: -6, y: 5 }, { x: -6, y: 4 }, { x: -6, y: 3 }, { x: -6, y: 2 }, { x: -6, y: 1 }, { x: -6, y: 0 }, { x: -6, y: -1 }, { x: -6, y: -2 }, { x: -6, y: -3 }, { x: -6, y: -4 }, { x: -6, y: -5 }
   ]
@@ -761,21 +765,28 @@ function createNatureMarkers(seed: number, nodes: GameState['nodes'], buildings:
 
   // Every rare creature below has exactly one deterministic spawn per map.
   // They are spread across the whole world, so the first meeting is a surprise.
-  addPatch('whiteStag', meadow(2), 1, ['meadow', 'grass'], 9921, true)
-  addPatch('riverOtter', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9922, true)
-  addPatch('goldenCarp', shallowBanks[0], 1, ['shallowWater'], 9923, true)
-  addPatch('blackSwan', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9924, true)
+  addPatch('whiteStag', snowRidge ?? meadow(2), 1, ['snowMountain', 'meadow', 'grass'], 9921, true)
+  addPatch('riverOtter', seaShelf ?? shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9922, true)
+  addPatch('goldenCarp', seaShelf ?? shallowBanks[0], 1, ['shallowWater'], 9923, true)
+  addPatch('blackSwan', seaShelf ?? shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9924, true)
   addPatch('moonMoth', grove(2), 1, ['forest'], 9925, true)
-  addPatch('jewelBeetle', grove(1), 1, ['forest'], 9926, true)
-  addPatch('giantDragonfly', shallowBanks[0], 1, ['shallowWater'], 9927, true)
+  addPatch('jewelBeetle', rockRidge ?? grove(1), 1, ['rockMountain', 'forest'], 9926, true)
+  addPatch('giantDragonfly', seaShelf ?? shallowBanks[0], 1, ['shallowWater'], 9927, true)
   addPatch('crimsonPheasant', grove(0), 1, ['forest'], 9928, true)
-  addPatch('silverFox', desert ?? grove(2), 1, ['desert', 'forest'], 9929, true)
-  addPatch('goldenTurtle', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9930, true)
-  addPatch('mountainCat', grove(1), 1, ['forest'], 9931, true)
-  addPatch('snowyOwl', grove(0), 1, ['forest'], 9932, true)
-  addPatch('pearlButterfly', meadow(1), 1, ['meadow', 'grass'], 9933, true)
-  addPatch('rainbowTrout', shallowBanks[0], 1, ['shallowWater'], 9934, true)
-  addPatch('giantSalamander', shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9935, true)
+  addPatch('silverFox', snowRidge ?? grove(2), 1, ['snowMountain', 'forest'], 9929, true)
+  addPatch('goldenTurtle', seaShelf ?? shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9930, true)
+  addPatch('mountainCat', rockRidge ?? grove(1), 1, ['rockMountain', 'forest'], 9931, true)
+  addPatch('snowyOwl', snowRidge ?? grove(0), 1, ['snowMountain', 'forest'], 9932, true)
+  addPatch('pearlButterfly', flowerRidge ?? meadow(1), 1, ['flowerHill', 'meadow', 'grass'], 9933, true)
+  addPatch('rainbowTrout', seaShelf ?? shallowBanks[0], 1, ['shallowWater'], 9934, true)
+  addPatch('giantSalamander', seaShelf ?? shallowBanks[1] ?? shallowBanks[0], 1, ['shallowWater'], 9935, true)
+
+  // Flower mountain has a dense, location-specific bloom instead of the same meadow mix.
+  addPatch('wildflower', flowerRidge, 7, ['flowerHill'], 9941)
+  addPatch('sunflower', flowerRidge, 4, ['flowerHill'], 9942)
+  addPatch('rose', flowerRidge, 3, ['flowerHill'], 9943)
+  addPatch('honeybee', flowerRidge, 3, ['flowerHill'], 9944)
+  addPatch('swallowtail', flowerRidge, 2, ['flowerHill'], 9945)
   return markers
 }
 

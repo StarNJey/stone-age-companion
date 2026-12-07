@@ -335,6 +335,8 @@ function createNodes(seed: number): ResourceNode[] {
     { x: -4, y: 0 }, { x: 4, y: 0 }, { x: -2, y: -4 }, { x: 2, y: -4 },
     { x: -2, y: 4 }, { x: 2, y: 4 }, { x: -5, y: -2 }, { x: 5, y: 2 },
     { x: -5, y: 2 }, { x: 5, y: -2 }, { x: 0, y: -5 }, { x: 0, y: 5 },
+    // A few outer-edge trees thicken each grove without closing its walking gaps.
+    { x: -6, y: -2 }, { x: 6, y: -2 }, { x: -6, y: 2 }, { x: 6, y: 2 },
   ]
   grovePreferences.forEach((preferred, groveIndex) => {
     const anchor = nearestTerrainAnchor(seed, preferred, ['forest'], 24, 3200 + groveIndex)
@@ -358,6 +360,7 @@ function createNodes(seed: number): ResourceNode[] {
     { x: MAP_W * .12, y: MAP_H * .18 }, { x: MAP_W * .36, y: MAP_H * .42 },
     { x: MAP_W * .68, y: MAP_H * .54 }, { x: MAP_W * .88, y: MAP_H * .80 },
     { x: MAP_W * .54, y: MAP_H * .88 }, { x: MAP_W * .42, y: MAP_H * .15 },
+    { x: MAP_W * .43, y: MAP_H * .30 }, { x: MAP_W * .88, y: MAP_H * .55 },
   ]
   const fiberOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: 1 }, { x: -2, y: 1 }, { x: 2, y: -1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
   fiberPreferences.forEach((preferred, patchIndex) => {
@@ -381,9 +384,9 @@ function createNodes(seed: number): ResourceNode[] {
     { x: MAP_HOME_OFFSET_X + 39, y: MAP_HOME_OFFSET_Y + 30 },
     { x: MAP_W * .12, y: MAP_H * .46 }, { x: MAP_W * .82, y: MAP_H * .18 },
     { x: MAP_W * .78, y: MAP_H * .82 }, { x: MAP_W * .36, y: MAP_H * .87 },
-    { x: MAP_W * .84, y: MAP_H * .78 },
+    { x: MAP_W * .84, y: MAP_H * .78 }, { x: MAP_W * .90, y: MAP_H * .86 },
   ]
-  const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }]
+  const stoneOffsets: Point[] = [{ x: 0, y: 0 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -2, y: -1 }, { x: 2, y: -1 }, { x: -2, y: 1 }, { x: 2, y: 1 }, { x: -3, y: 0 }, { x: 3, y: 0 }, { x: 0, y: -3 }]
   stonePreferences.forEach((preferred, patchIndex) => {
     const anchor = nearestTerrainAnchor(seed, preferred, ['hill', 'shore', 'rockMountain'], 32, 3350 + patchIndex)
     if (!anchor) return

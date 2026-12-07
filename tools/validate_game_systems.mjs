@@ -772,5 +772,28 @@ assert(viewSource.includes('function handleCanvasWheel') && viewSource.includes(
 assert(viewSource.includes('className="game-minimap"') && viewSource.includes('className="mobile-joystick"'), '전체 맵 미니맵과 모바일 조이스틱 UI 존재')
 assert(cssSource.includes('.game-minimap') && cssSource.includes('background: rgba(23, 34, 27, .98)') && cssSource.includes('.mobile-joystick'), '미니맵 불투명 배경과 조이스틱 스타일 지정')
 
+// Calm-scene companions occasionally exchange a short line without taking over player orders.
+let calmSocial = world.newGame(77421)
+calmSocial = {
+  ...calmSocial,
+  calmScene: true,
+  companionAutonomy: false,
+  tick: 8,
+  units: calmSocial.units.map((unit) => unit.id === 'aru' || unit.id === 'ara'
+    ? { ...unit, path: [], targetId: null, order: 'idle', progress: 0, companionTask: null, companionNextIdleTick: 0 }
+    : unit),
+}
+const calmSocialStarted = world.advanceCompanionMovement(calmSocial)
+assert(calmSocialStarted.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => unit.companionTask === 'playful_chat' && Boolean(unit.ambientText)), '기본 평온 모드에서 아루와 아라가 하루 한 번 짧은 대화를 나눔')
+let calmSocialFinished = calmSocialStarted
+for (let i = 0; i < 5; i += 1) calmSocialFinished = world.tickGame(calmSocialFinished, 1)
+assert(calmSocialFinished.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask), '일상 대화는 정해진 시간이 지나면 자동으로 끝남')
+assert(calmSocialFinished.companionActivities.some((item) => item.kind === 'playful_chat'), '짧은 대화가 동료 활동 기록에 남음')
+assert(world.newGame(77421).companionAutonomy === false, '별도의 장기 자율 일정 설정을 켜지 않아도 평온 모드의 짧은 행동은 독립적으로 동작')
+assert((world.newGame(77421).units.find((unit) => unit.id === 'aru')).companionNextIdleTick === undefined, '이전 저장 데이터와의 호환을 위해 자율 행동 대기값은 선택적 필드')
+assert(viewSource.includes("unit.companionTask === 'wildlife_watch'") && viewSource.includes("unit.companionTask === 'flower_pause'") && viewSource.includes("unit.companionTask === 'playful_chat'"), '동물 관찰·들꽃 살펴보기·서로 장난치기 전용 행동과 표현이 렌더링됨')
+assert(source.includes('function nearbyCalmNatureSpot') && source.includes('routeAdjacent(unit, deer, state)'), '주변 들꽃 지점과 사슴에 실제 이동 경로를 지정')
+assert(source.includes('companionNextIdleTick: state.tick + 36') && source.includes('const chattedToday = state.companionActivities.some'), '짧은 행동 사이에 충분한 휴식과 하루 한 번의 짝 대화 간격을 둠')
+
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

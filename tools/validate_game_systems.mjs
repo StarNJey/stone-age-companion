@@ -797,6 +797,10 @@ assert(source.includes('companionNextIdleTick: state.tick + 36') && source.inclu
 assert(viewSource.includes('const retreating = (animal.species === \'rabbit\' && companionDistance < 4.8)') && viewSource.includes('const observing = animal.species === \'squirrel\' && companionDistance < 5.8'), '토끼는 캐릭터와 가까워지면 거리를 두고 다람쥐는 가까이서 잠시 관찰') 
 assert(viewSource.includes('const wildlifeLookDirection = nearestWildlife') && viewSource.includes('wildlifeLookDirection < 0 ? \'look-left\' : \'look-right\''), '아루와 아라는 가까운 야생동물 쪽으로 시선을 돌림')
 assert(viewSource.includes('drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion)'), '야생동물 반응은 캐릭터의 보간된 실제 위치를 기준으로 렌더링')
+assert(viewSource.includes('const startledBird = isFlyingBird && companionDistance < 3.8') && viewSource.includes('time / (startledBird ? 105 : 300)'), '새는 캐릭터가 가까이 오면 날갯짓이 빨라지며 놀라는 반응')
+assert(viewSource.includes('const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2') && viewSource.includes('flutteringButterfly ? 7.2 : 4.2'), '나비는 캐릭터 주변에서 더 빠르고 크게 날갯짓')
+assert(viewSource.includes('const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5') && viewSource.includes('const step = alertMammal ? 0'), '사슴·수달·여우 등 포유류는 캐릭터를 발견하면 잠시 걸음을 멈춤')
+assert(viewSource.includes('...natureMarkers') && viewSource.includes('const nearbyWildlife = ['), '아루와 아라의 시선은 토끼·다람쥐뿐 아니라 주변 새·나비·포유류도 인식')
 
 console.log('계획된 월드 배치·입체 생물·채집/건설·건물 이벤트·PC/모바일 조작 검사 통과')
 

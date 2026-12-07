@@ -121,6 +121,34 @@ const constructionFiber = construction.nodes.find((node) => node.kind === 'fiber
 const constructionGather = constructionFiber ? world.orderGather(construction, 'aru', constructionFiber.id) : construction
 assert(constructionGather.units.find((unit) => unit.id === 'aru')?.order === 'build' && constructionGather.units.find((unit) => unit.id === 'ara')?.order === 'gather', '건설 중 자원 클릭도 건설을 보존하고 다른 동료에게 채집을 지시')
 
+// Building must replace an ongoing calm-scene activity and keep progressing.
+let calmConstructionStart = {
+  ...sandbox,
+  selectedUnit: 'aru',
+  calmScene: true,
+  units: sandbox.units.map((unit) => unit.id === 'aru'
+    ? { ...unit, path: [], targetId: null, order: 'idle', companionTask: 'flower_pause', companionTaskTarget: { x: unit.x + 2, y: unit.y }, ambientText: '꽃을 살펴보고 있어요.' }
+    : unit),
+}
+const calmConstructionBeforeCount = calmConstructionStart.buildings.length
+calmConstructionStart = world.placeBuilding(calmConstructionStart, 'hut', constructionSite)
+const calmConstructionHut = calmConstructionStart.buildings.find((item) => !sandbox.buildings.some((old) => old.id === item.id))
+const calmConstructionBuilder = calmConstructionStart.units.find((unit) => unit.id === 'aru')
+assert(calmConstructionStart.buildings.length === calmConstructionBeforeCount + 1, '자율 활동 중에도 건설 명령이 정상적으로 건물을 배치')
+assert(calmConstructionBuilder?.order === 'build' && calmConstructionBuilder.targetId === calmConstructionHut?.id && !calmConstructionBuilder.companionTask, '건설을 시작하면 이전 자율 활동을 종료하고 건설 명령을 유지')
+let calmConstructionProgress = calmConstructionStart
+for (let i = 0; i < 100 && (calmConstructionProgress.buildings.find((item) => item.id === calmConstructionHut?.id)?.progress ?? 0) === 0; i += 1) {
+  calmConstructionProgress = world.advanceCompanionMovement(calmConstructionProgress)
+  calmConstructionProgress = world.tickGame(calmConstructionProgress, 1)
+}
+assert((calmConstructionProgress.buildings.find((item) => item.id === calmConstructionHut?.id)?.progress ?? 0) > 0, '평온 모드에서도 자율 활동 중 시작한 건설이 0%에서 벗어나 실제 진척')
+const staleCalmBuild = {
+  ...calmConstructionStart,
+  units: calmConstructionStart.units.map((unit) => unit.id === 'aru' ? { ...unit, companionTask: 'garden_care', companionTaskTarget: { x: unit.x, y: unit.y } } : unit),
+}
+const staleCalmBuildTick = world.tickGame(staleCalmBuild, 1)
+assert(staleCalmBuildTick.units.find((unit) => unit.id === 'aru')?.order === 'build' && staleCalmBuildTick.units.find((unit) => unit.id === 'aru')?.targetId === calmConstructionHut?.id, '이전 저장에 남은 자율 활동 정보도 진행 중인 건설 명령을 취소하지 않음')
+
 const savedCreative = world.setCreativeMode(game, true)
 globalThis.window = { localStorage: { getItem: () => JSON.stringify(savedCreative), setItem: () => {} } }
 assert(world.loadGame().creativeMode === true, '편안한 꾸미기 모드 설정은 다시 접속해도 저장')

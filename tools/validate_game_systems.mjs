@@ -143,7 +143,7 @@ assert(wildlife.stock.food === foodBeforeObservation, '사슴 관찰로 식량·
 assert(wildlife.units.find((item) => item.id === 'player').mood > 76, '동물 관찰은 즐거운 경험')
 assert(wildlife.log.some((line) => line.includes('사슴') && line.includes('관찰')), '사슴 관찰 기록')
 
-// Calm-scene mode freezes all non-protagonist routes, while the chosen sibling can still move.
+// Calm-scene mode freezes player orders; ordinary residents can take short scenic routes.
 let calmMotion = world.newGame(777)
 calmMotion = {
   ...calmMotion,
@@ -159,7 +159,7 @@ assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_
 calmMotion = world.advanceCompanionMovement(calmMotion)
 assert(calmMotion.units.find((unit) => unit.id === 'aru')?.x === world.MAP_HOME_OFFSET_X + 8, '선택된 주인공은 빠른 이동 시계로 실제 이동')
 assert(calmMotion.units.find((unit) => unit.id === 'player')?.x === 4 && calmMotion.units.find((unit) => unit.id === 'player')?.path.length === 0, '익명 플레이어 경로는 차분한 장면에서 정지')
-assert(calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.x === 2 && calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.path.length === 0, '배경 주민은 차분한 장면에서 움직이지 않음')
+assert(calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.x === 3 && calmMotion.units.find((unit) => unit.id === 'quiet-settler')?.path.length === 0, '평온 모드의 다른 주민도 이미 받은 산책 경로를 천천히 이동')
 
 // Combat is disabled even for old callers or injected legacy threat values.
 assert(world.canCraftMilitaryWeapon(game, 'stone') === false, '무기 제작 비활성')
@@ -659,6 +659,8 @@ assert(viewSource.includes('function drawDeerRig') && viewSource.includes('drawD
 assert(viewSource.includes("function deerVisualMotion(node: GameState['nodes'][number], time: number, nearbyCompanion?: Point)") && viewSource.includes('const wanderX = node.x + xWave * 1.05') && viewSource.includes('const wanderY = node.y + yWave * .42') && viewSource.includes('const bondBlend') && viewSource.includes('const bondedClose'), '일반 사슴은 원래 관찰 지점을 유지하면서 초지 안에서 실제로 천천히 배회')
 assert(viewSource.includes('deerMotion?.screenDx') && viewSource.includes('deerMotion?.screenDy') && viewSource.includes('applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)') && viewSource.includes('deerMotion?.stride') && viewSource.includes('deerMotion?.bob'), '사슴 그림 전체를 실제 화면 이동 벡터에 맞춰 회전시키고 걸음·몸 흔들림을 동기화')
 assert(viewSource.includes('function drawBirdRig') && viewSource.includes('function drawButterflyRig') && viewSource.includes('drawBirdRig(ctx, animationTimeRef.current + bird.phase * 28') && viewSource.includes('drawButterflyRig(ctx, animationTimeRef.current + phase * 17'), '새의 양쪽 날개와 나비의 네 날개가 각각 독립적으로 움직이는 애니메이션')
+assert(viewSource.includes('const bondedPerch = marker.bonded') && viewSource.includes('const bondedTarget = nearbyCompanion') && viewSource.includes('bondedPerch'), '친해진 새는 곁에 내려앉고 나비·포유류는 가까이 다가와 머무름')
+assert(viewSource.includes('function drawLivingGarden') && viewSource.includes('const seasonalBloom') && viewSource.includes('const morningDew') && viewSource.includes('pollinatorSeason') && viewSource.includes('flowerArt?.complete'), '정원은 계절·성장·돌봄에 따라 꽃·열매·이슬·수분 곤충이 달라짐')
 
 // Materials and construction must be earned, and the build must take time.
 let economy = world.newGame(8821)

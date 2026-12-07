@@ -671,21 +671,32 @@ type AmbientButterfly = { tile: Point; screen: Point; phase: number }
 type PendingNatureObservation = { species: NatureSpecies; target: Point; expiresAt: number; alreadyKnown: boolean; rare?: boolean }
 type NatureMarker = { species: NatureSpecies; x: number; y: number; rare?: boolean; bonded?: boolean }
 
-function deerVisualMotion(node: GameState['nodes'][number], time: number) {
+function deerVisualMotion(node: GameState['nodes'][number], time: number, nearbyCompanion?: Point) {
   const phase = time / 12000 + seeded(1, node.x, node.y, 12001) * Math.PI * 2
   const xWave = Math.sin(phase)
   const yWave = Math.sin(phase * .72 + .8)
-  const x = node.x + xWave * 1.05
-  const y = node.y + yWave * .42
+  const wanderX = node.x + xWave * 1.05
+  const wanderY = node.y + yWave * .42
   const velocityX = Math.cos(phase) * 1.05
   const velocityY = Math.cos(phase * .72 + .8) * .72 * .42
-  const moving = Math.abs(velocityX) + Math.abs(velocityY) > .52
+  const distance = nearbyCompanion ? Math.hypot(wanderX - nearbyCompanion.x, wanderY - nearbyCompanion.y) : Infinity
+  const bondBlendRaw = nearbyCompanion ? Math.max(0, Math.min(1, (7.5 - distance) / 3.8)) : 0
+  const bondBlend = bondBlendRaw * bondBlendRaw * (3 - 2 * bondBlendRaw)
+  const side = seeded(1, node.x, node.y, 12014) > .5 ? 1 : -1
+  const friendSpot = nearbyCompanion
+    ? { x: nearbyCompanion.x + side * 2.1, y: nearbyCompanion.y + .8 }
+    : { x: wanderX, y: wanderY }
+  const x = wanderX + (friendSpot.x - wanderX) * bondBlend
+  const y = wanderY + (friendSpot.y - wanderY) * bondBlend
+  const bondedClose = bondBlend > .72
+  const moving = bondedClose ? false : Math.abs(velocityX) + Math.abs(velocityY) > .52
   return {
     x, y,
-    screenDx: velocityX * TILE_W,
-    screenDy: velocityY * DEPTH_STEP,
+    screenDx: bondedClose && nearbyCompanion ? (nearbyCompanion.x - x) * TILE_W : velocityX * TILE_W,
+    screenDy: bondedClose && nearbyCompanion ? (nearbyCompanion.y - y) * DEPTH_STEP : velocityY * DEPTH_STEP,
     moving,
-    stride: Math.sin(phase * 2.4 + node.x) * (moving ? 1 : .16),
+    bondedClose,
+    stride: Math.sin(phase * 2.4 + node.x) * (moving ? 1 : .08),
     bob: moving ? Math.abs(Math.sin(phase * 2.4 + node.x)) * 1.25 : Math.sin(time / 1500 + node.x) * .18,
   }
 }
@@ -750,9 +761,9 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
 }
 
 
-function drawBirdRig(ctx: CanvasRenderingContext2D, time: number, species: NatureSpecies, size = 1, startled = false) {
-  const phase = time / (startled ? 72 : 125) + (species.length * .37)
-  const flap = Math.sin(phase)
+function drawBirdRig(ctx: CanvasRenderingContext2D, time: number, species: NatureSpecies, size = 1, startled = false, perched = false) {
+  const phase = time / (perched ? 380 : startled ? 72 : 125) + (species.length * .37)
+  const flap = perched ? Math.sin(phase) * .08 : Math.sin(phase)
   const longLegged = ['heron','egret','crane'].includes(species)
   const owl = species === 'owl' || species === 'snowyOwl'
   const swan = species === 'blackSwan'
@@ -962,7 +973,7 @@ function drawAmbientRabbit(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   void hop
 }
 
-function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean) {
+function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, moving: boolean, bonded = false) {
   const fur = ctx.createLinearGradient(-12,-24,10,4)
   fur.addColorStop(0, '#d3a16b'); fur.addColorStop(.58, animal.fur); fur.addColorStop(1, '#704b31')
   const run = moving ? Math.sin(time / 620 + animal.phase) * .18 : Math.sin(time / 1100 + animal.phase) * .06
@@ -983,15 +994,33 @@ function drawAmbientSquirrel(ctx: CanvasRenderingContext2D, animal: AmbientAnima
   ctx.strokeStyle = '#674a34'; ctx.lineWidth = 1.8
   ctx.beginPath(); ctx.moveTo(-3,1); ctx.lineTo(-4 + run * 1.6,5); ctx.moveTo(3,1); ctx.lineTo(4 - run * 1.6,5); ctx.stroke()
   ctx.fillStyle = '#b08a58'; ctx.beginPath(); ctx.arc(1,-4,1.2,0,Math.PI*2); ctx.fill()
+  if (bonded) {
+    ctx.fillStyle = '#9a6b35'; ctx.beginPath(); ctx.ellipse(1,3,2.2,2.8,-.2,0,Math.PI*2); ctx.fill()
+    ctx.fillStyle = '#d9b76c'; ctx.beginPath(); ctx.ellipse(1,2.6,1.25,1.7,-.2,0,Math.PI*2); ctx.fill()
+    ctx.strokeStyle = '#65834a'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(1,0); ctx.lineTo(2,-1.6); ctx.stroke()
+  }
   void time
 }
 
 
-function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, _sprite?: HTMLImageElement, nearbyCompanion?: Point) {
+function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, _sprite?: HTMLImageElement, nearbyCompanion?: Point, bonded = false) {
   const basePos = ambientAnimalPosition(animal, time)
   const companionDistance = nearbyCompanion ? Math.hypot(basePos.x - nearbyCompanion.x, basePos.y - nearbyCompanion.y) : Infinity
-  const retreating = (animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 1.6)
-  const observing = animal.species === 'squirrel' && companionDistance < 5.8 && !retreating
+  const bondedNear = bonded && Boolean(nearbyCompanion) && companionDistance < 8.5
+  const bondBlendRaw = bondedNear ? Math.max(0, Math.min(1, (8.5 - companionDistance) / 4.5)) : 0
+  const bondBlend = bondBlendRaw * bondBlendRaw * (3 - 2 * bondBlendRaw)
+  const bondAngle = time / 4600 + animal.phase
+  const bondedTarget = nearbyCompanion
+    ? animal.species === 'squirrel'
+      ? { x: nearbyCompanion.x + Math.cos(bondAngle) * 1.45, y: nearbyCompanion.y + Math.sin(bondAngle) * .78 }
+      : { x: nearbyCompanion.x + Math.cos(bondAngle) * 1.9, y: nearbyCompanion.y + Math.sin(bondAngle) * 1.05 }
+    : basePos
+  const friendlyPos = {
+    x: basePos.x + (bondedTarget.x - basePos.x) * bondBlend,
+    y: basePos.y + (bondedTarget.y - basePos.y) * bondBlend,
+  }
+  const retreating = !bonded && ((animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 1.6))
+  const observing = bondedNear || (animal.species === 'squirrel' && companionDistance < 5.8 && !retreating)
   const separation = Math.max(.001, companionDistance)
   const awayX = nearbyCompanion ? (basePos.x - nearbyCompanion.x) / separation : Math.cos(animal.phase)
   const awayY = nearbyCompanion ? (basePos.y - nearbyCompanion.y) / separation : Math.sin(animal.phase)
@@ -1000,16 +1029,18 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
       ? Math.min(3, (4.8 - companionDistance) * .82 + .5)
       : Math.min(.72, (1.6 - companionDistance) * .3 + .12)
     : 0
-  const pos = { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
+  const pos = bondedNear
+    ? friendlyPos
+    : { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const segmentDuration = animal.species === 'rabbit' ? 3.6 : 12.5
   const cycle = (time / 1000 + animal.phase) / segmentDuration
   const routeMoving = (cycle - Math.floor(cycle)) < (animal.species === 'rabbit' ? .58 : .52)
-  const moving = retreating ? true : observing ? false : routeMoving
+  const moving = bondedNear ? false : retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
-    ? (moving ? Math.max(0, Math.sin(t * (retreating ? 9 : 7.5))) * (retreating ? .62 : .42) : Math.sin(t * 1.8) * .08)
-     : Math.sin(t * (moving ? (retreating ? 8 : 5.5) : .8)) * (moving ? (retreating ? .42 : .22) : .08)
+    ? (moving ? Math.max(0, Math.sin(t * (retreating ? 9 : 7.5))) * (retreating ? .62 : .42) : Math.sin(t * (bondedNear ? 2.3 : 1.8)) * (bondedNear ? .045 : .08))
+    : Math.sin(t * (moving ? (retreating ? 8 : 5.5) : .8)) * (moving ? (retreating ? .42 : .22) : .08)
   ctx.save()
   ctx.translate(p.x, p.y - (animal.species === 'rabbit' ? hop : Math.max(0, hop * .4)))
   const perspective = worldPerspective(pos.y)
@@ -1024,7 +1055,16 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   if (animal.species === 'rabbit') {
     drawAmbientRabbit(ctx, animal, time, moving, hop)
   } else {
-    drawAmbientSquirrel(ctx, animal, time, moving)
+    drawAmbientSquirrel(ctx, animal, time, moving, bondedNear)
+  }
+  if (bondedNear) {
+    ctx.save()
+    ctx.globalAlpha = .58 + Math.sin(time / 510 + animal.phase) * .18
+    ctx.fillStyle = '#ffe3a0'
+    ctx.font = 'bold 8px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('♥', 0, -25)
+    ctx.restore()
   }
   ctx.restore()
 }
@@ -1775,28 +1815,43 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, _
   const companionDistance = nearbyCompanion ? Math.hypot(marker.x - nearbyCompanion.x, marker.y - nearbyCompanion.y) : Infinity
   const startledBird = isFlyingBird && companionDistance < 3.8
   const flutteringButterfly = isFlyingButterfly && companionDistance < 5.2
-  const alertMammal = mammalSpecies.includes(species) && companionDistance < 5.5
+  const alertMammal = mammalSpecies.includes(species) && companionDistance < (marker.bonded ? 8 : 5.5)
   // Butterflies ease into a loose orbit around a visitor instead of snapping to a new point.
   const orbitProximity = flutteringButterfly ? Math.max(0, Math.min(1, (5.2 - companionDistance) / 2.8)) : 0
   const orbitBlend = orbitProximity * orbitProximity * (3 - 2 * orbitProximity)
   const orbitAngle = time / 1750 + marker.x * .73 + marker.y * .41
   const orbitTarget = nearbyCompanion
-    ? iso(nearbyCompanion.x + Math.cos(orbitAngle) * 2.25, nearbyCompanion.y + Math.sin(orbitAngle) * 1.25)
+    ? iso(nearbyCompanion.x + Math.cos(orbitAngle) * (marker.bonded ? 1.55 : 2.25), nearbyCompanion.y + Math.sin(orbitAngle) * (marker.bonded ? .9 : 1.25))
     : basePoint
-  const p = {
+  const bondedApproachRaw = marker.bonded && nearbyCompanion && (birdSpecies.includes(species) || mammalSpecies.includes(species))
+    ? Math.max(0, Math.min(1, (8 - companionDistance) / 4.2))
+    : 0
+  const bondedApproach = bondedApproachRaw * bondedApproachRaw * (3 - 2 * bondedApproachRaw)
+  const bondedSide = species.length % 2 === 0 ? 1 : -1
+  const bondedTarget = nearbyCompanion
+    ? birdSpecies.includes(species)
+      ? iso(nearbyCompanion.x + bondedSide * 1.1, nearbyCompanion.y + .55)
+      : iso(nearbyCompanion.x + bondedSide * 2.05, nearbyCompanion.y + .9)
+    : basePoint
+  const orbitPoint = {
     x: basePoint.x + (orbitTarget.x - basePoint.x) * orbitBlend,
     y: basePoint.y + (orbitTarget.y - basePoint.y) * orbitBlend,
   }
+  const p = {
+    x: orbitPoint.x + (bondedTarget.x - orbitPoint.x) * bondedApproach,
+    y: orbitPoint.y + (bondedTarget.y - orbitPoint.y) * bondedApproach,
+  }
+  const bondedPerch = marker.bonded && birdSpecies.includes(species) && bondedApproach > .72
   // Nearby birds share one gentle take-off pulse, so a small group responds together.
   const flockPulse = startledBird && nearbyCompanion
     ? Math.max(0, Math.sin(time / 430 + nearbyCompanion.x * .6 + nearbyCompanion.y * .4))
     : 0
   const awayX = nearbyCompanion ? (marker.x - nearbyCompanion.x) / Math.max(.001, companionDistance) : 0
-  const birdDriftX = isFlyingBird ? awayX * flockPulse * 4.2 : 0
-  const birdLift = isFlyingBird ? flockPulse * 8.5 : 0
+  const birdDriftX = isFlyingBird && !bondedPerch ? awayX * flockPulse * 4.2 : 0
+  const birdLift = isFlyingBird && !bondedPerch ? flockPulse * 8.5 : 0
   const flightBob = isFlyingButterfly
     ? Math.sin(time / (flutteringButterfly ? 72 : 170) + marker.x * .9) * (flutteringButterfly ? 7.2 : 4.2)
-    : isFlyingBird ? Math.sin(time / (startledBird ? 105 : 300) + marker.y) * (startledBird ? 5.4 : 2.4) : 0
+    : isFlyingBird ? Math.sin(time / (bondedPerch ? 760 : startledBird ? 105 : 300) + marker.y) * (bondedPerch ? 1 : startledBird ? 5.4 : 2.4) : 0
   ctx.translate(p.x + birdDriftX, p.y - 6 - flightBob - birdLift)
   const perspective = worldPerspective(marker.y)
   const markerScale = isFlyingButterfly ? .78 : species === 'whale' ? 1.65 : 1
@@ -1826,7 +1881,7 @@ function drawNatureMarker(ctx: CanvasRenderingContext2D, marker: NatureMarker, _
     applyCreatureHeading(ctx, movementVector.x, movementVector.y)
     ctx.rotate(Math.sin(time / (startledBird ? 170 : 880) + marker.y) * (startledBird ? .035 : .012))
     ctx.shadowColor = 'rgba(26,35,26,.28)'; ctx.shadowBlur = marker.rare ? 8 : 4; ctx.shadowOffsetY = 2
-    drawBirdRig(ctx, time + marker.x * 83, species, ['heron','egret','crane','blackSwan'].includes(species) ? 1.16 : 1, startledBird)
+    drawBirdRig(ctx, time + marker.x * 83, species, ['heron','egret','crane','blackSwan'].includes(species) ? 1.16 : 1, startledBird && !bondedPerch, bondedPerch)
     ctx.shadowBlur = 0; ctx.shadowOffsetY = 0
     ctx.restore()
   } else if (mammalSpecies.includes(species)) {
@@ -2850,7 +2905,14 @@ export default function GameView() {
       if (node.amount <= 0) continue
       if ((node.kind === 'copper' || node.kind === 'tin') && current.era === '신석기 정착기') continue
       if (node.kind === 'iron' && current.era !== '초기 철기') continue
-      const deerMotion = node.kind === 'deer' ? deerVisualMotion(node, animationTimeRef.current) : null
+      const deerFriend = current.natureBonds?.includes('deer') ?? false
+      const nearestDeerCompanion = current.units
+        .filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+        .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
+        .sort((a, b) => Math.hypot(a.x - node.x, a.y - node.y) - Math.hypot(b.x - node.x, b.y - node.y))[0]
+      const deerMotion = node.kind === 'deer'
+        ? deerVisualMotion(node, animationTimeRef.current, deerFriend ? nearestDeerCompanion : undefined)
+        : null
       const renderX = deerMotion?.x ?? node.x
       const renderY = deerMotion?.y ?? node.y
       const p = iso(renderX, renderY)
@@ -2873,7 +2935,10 @@ export default function GameView() {
         applyCreatureHeading(ctx, deerMotion?.screenDx ?? 1, deerMotion?.screenDy ?? 0)
         ctx.translate(0, -(deerMotion?.bob ?? 0))
         ctx.rotate(deerMotion?.moving ? Math.sin(deerTime * 2.4) * .018 : 0)
-        drawDeerRig(ctx, animationTimeRef.current + node.x * 120, deerMotion?.moving ? step : step * .18, headDip, false)
+        drawDeerRig(ctx, animationTimeRef.current + node.x * 120, deerMotion?.moving ? step : step * .18, deerMotion?.bondedClose ? 2.6 + Math.sin(deerTime * .6) * .5 : headDip, false)
+        if (deerMotion?.bondedClose) {
+          ctx.fillStyle = '#ffe2a1'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♥', 15, -38 + Math.sin(deerTime) * 1.4)
+        }
         ctx.restore()
       } else if (node.kind === 'stone' || node.kind === 'clay' || node.kind === 'copper' || node.kind === 'tin' || node.kind === 'iron') {
         drawProceduralRock(ctx, node.kind)
@@ -2899,7 +2964,7 @@ export default function GameView() {
 
     // Depth-sorted scene props and characters. Each object is painted according to
     // its ground contact point, so a friend can pass behind a hut or in front of a tree.
-    const sceneUnits = current.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').sort((a, b) => a.y - b.y)
+    const sceneUnits = current.units.filter((unit) => unit.id !== 'player' && unit.x >= renderMinX - 2 && unit.x <= renderMaxX + 2 && unit.y >= renderMinY - 2 && unit.y <= renderMaxY + 2).sort((a, b) => a.y - b.y)
     const depthItems: Array<{ depth: number; order: number; draw: () => void }> = []
 
     // Props are preplanned in habitat clusters and only the visible slice is depth-sorted.
@@ -2993,11 +3058,12 @@ export default function GameView() {
       const nearestCompanion = sceneUnits
         .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
         .sort((a, b) => Math.hypot(a.x - animalPoint.x, a.y - animalPoint.y) - Math.hypot(b.x - animalPoint.x, b.y - animalPoint.y))[0]
-      const reactionRadius = animal.species === 'rabbit' ? 4.8 : 5.8
+      const bonded = (current.natureBonds ?? []).includes(animal.species)
+      const reactionRadius = bonded ? 8.5 : animal.species === 'rabbit' ? 4.8 : 5.8
       const nearbyCompanion = nearestCompanion && Math.hypot(nearestCompanion.x - animalPoint.x, nearestCompanion.y - animalPoint.y) < reactionRadius
         ? { x: nearestCompanion.x, y: nearestCompanion.y }
         : undefined
-      depthItems.push({ depth: animalPoint.y, order: 2, draw: () => drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion) })
+      depthItems.push({ depth: animalPoint.y, order: 2, draw: () => drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion, bonded) })
     }
     for (const unit of sceneUnits) {
       const visual = visualUnitsRef.current[unit.id] ?? unit

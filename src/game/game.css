@@ -1420,3 +1420,134 @@
   .bgm-control > button { width: 29px; height: 30px; }
   .bgm-volume-panel { width: min(174px, calc(100vw - 24px)); }
 }
+
+
+/* Focus the mobile play surface on the characters and the world. */
+.gather-action-card {
+  position: absolute;
+  z-index: 9;
+  right: 16px;
+  bottom: 122px;
+  width: min(250px, calc(100% - 32px));
+  padding: 11px 12px;
+  border: 1px solid rgba(244, 225, 184, .38);
+  border-radius: 14px;
+  color: #f7efd9;
+  background: rgba(30, 45, 33, .94);
+  box-shadow: 0 8px 24px rgba(10, 18, 12, .32);
+  backdrop-filter: blur(12px);
+}
+.gather-action-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.gather-action-heading strong { color:#ffe3b0; font-size:12px; }
+.gather-action-heading span { color:rgba(245,235,211,.68); font-size:9px; white-space:nowrap; }
+.gather-action-card p { margin:6px 0 8px; color:rgba(247,239,217,.82); font-size:10px; line-height:1.45; }
+.gather-action-card button { width:100%; min-height:38px; border:1px solid rgba(242,206,147,.6); border-radius:10px; color:#382a1b; background:linear-gradient(180deg,#f0d59a,#d5ad6d); font-size:12px; font-weight:850; cursor:pointer; }
+.gather-action-card button:active { transform:translateY(1px); }
+.gather-action-meter { height:7px; overflow:hidden; border-radius:8px; background:rgba(255,255,255,.14); }
+.gather-action-meter span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#c4d28c,#e9c487); transition:width .25s ease; }
+
+@media (max-width: 760px) {
+  .game-topline {
+    top: 7px;
+    left: 8px;
+    right: 8px;
+    align-items: center;
+    gap: 6px;
+  }
+  .game-title-block {
+    display:flex;
+    min-width:0;
+    flex-direction:row;
+    align-items:center;
+    gap:5px;
+    padding:6px 9px;
+    border-radius:999px;
+  }
+  .game-title-block .game-eyebrow,
+  .game-title-block .game-gather-tip,
+  .game-title-block .sky-status { display:none !important; }
+  .game-title-block strong { font-size:12px; white-space:nowrap; }
+  .game-title-block > span:not(.game-eyebrow):not(.game-gather-tip) { color:rgba(255,248,224,.82); font-size:9px; white-space:nowrap; }
+  .game-controls { flex:0 0 auto; gap:4px; }
+  .game-controls button { width:33px; height:33px; border-radius:11px; }
+  .game-controls .zoom-control,
+  .game-controls .zoom-reset,
+  .game-controls > button:not(:first-of-type) { display:none !important; }
+  .bgm-control { gap:3px; }
+  .bgm-control > button { width:31px; height:31px; }
+  .game-minimap { display:none !important; }
+  .mobile-joystick {
+    left:10px;
+    bottom:calc(58px + env(safe-area-inset-bottom));
+    width:76px;
+    height:76px;
+    opacity:.82;
+  }
+  .joystick-thumb { left:20px; top:20px; width:36px; height:36px; }
+  .joystick-ring { inset:10px; }
+  .kid-hub {
+    left:auto;
+    right:8px;
+    bottom:max(7px, env(safe-area-inset-bottom));
+    transform:none;
+    width:auto;
+    max-width:calc(100% - 100px);
+    gap:4px;
+  }
+  .kid-panel {
+    width:min(270px, calc(100vw - 24px));
+    max-height:min(31dvh, 220px);
+    padding:9px 10px;
+    border-radius:15px;
+  }
+  .kid-tabs {
+    align-self:flex-end;
+    display:flex;
+    gap:3px;
+    padding:4px;
+    border-radius:14px;
+  }
+  .kid-tabs button {
+    width:39px;
+    min-width:39px;
+    min-height:39px;
+    padding:0;
+    border-radius:10px;
+  }
+  .kid-tabs button > span { font-size:17px; }
+  .kid-tabs button strong { display:none; }
+  .kid-toast { max-width:220px; font-size:8px; }
+  .stone-axe-status {
+    top:49px;
+    left:8px;
+    min-width:0;
+    gap:5px;
+    padding:5px 7px;
+    border-radius:9px;
+    font-size:9px;
+  }
+  .stone-axe-status > i { width:38px; height:4px; }
+  .stone-axe-status > strong { font-size:9px; }
+  .stone-axe-panel {
+    top:48px;
+    left:8px;
+    width:min(206px, calc(100% - 16px));
+    padding:8px 9px;
+  }
+  .stone-axe-panel > strong { font-size:10px; }
+  .stone-axe-panel p { display:none; }
+  .stone-axe-recipe { gap:3px; margin:5px 0; }
+  .stone-axe-recipe span { padding:3px 4px; font-size:7px; }
+  .stone-axe-panel button { min-height:28px; font-size:9px; }
+  .gather-action-card {
+    right:8px;
+    bottom:calc(58px + env(safe-area-inset-bottom));
+    width:min(190px, calc(100% - 100px));
+    padding:8px 9px;
+    border-radius:12px;
+  }
+  .gather-action-heading strong { font-size:10px; }
+  .gather-action-heading span { font-size:8px; }
+  .gather-action-card p { margin:5px 0 6px; font-size:9px; }
+  .gather-action-card button { min-height:34px; font-size:10px; }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { BookOpen, Compass, Heart, Home, Map as MapIcon, Pause, Play, Users, Flower2, Sun, Moon, Cloud, CloudRain, Star, X } from 'lucide-react'
-import { Music2, Volume2, VolumeX } from 'lucide-react'
-import { startStarRouteBgm, type BgmController } from './bgm'
+import { Music2, Volume2, VolumeX, Waves } from 'lucide-react'
+import { startStarRouteBgm, startNatureAmbience, type BgmController, type NatureAmbienceController, type NatureSoundScene } from './bgm'
 import {
   BUILDINGS, MAP_H, MAP_W, MAP_HOME_OFFSET_X, MAP_HOME_OFFSET_Y, TILE_W, STONE_AXE_MAX_DURABILITY, cardinalDirection, advanceCompanionMovement, getDayPhase, getWeatherForDay, getVillageRoads, loadGame, orderGather, startGathering, orderMove, saveGame, terrainAt, tickGame, NATURE_GUIDE, canObserveNature, observeNature, getDailyMoment, hasExperiencedDailyMoment, startDailyMomentVisit, canCraftStoneAxe, craftStoneAxe, canStartCompanionHearthRest, startCompanionHearthRest, steerUnit, canBuild, recommendBuildingSite, placeBuilding, canPlantGarden, plantGarden, recordBuildingVisit,
   type Building, type BuildingKind, type GameState, type Unit, type Point, type Weather, type NatureSpecies, type ResourceKind, SAVE_KEY, interactWithNature
@@ -2182,6 +2182,35 @@ function writeSkyPlayState(seed: number, state: SkyPlayState) {
   try { window.localStorage.setItem(`${SAVE_KEY}:sky-play:${seed}`, JSON.stringify(state)) } catch { /* Sky animation timing is optional save data. */ }
 }
 
+function natureSoundSceneFor(state: GameState): NatureSoundScene {
+  const focus = state.units.find((unit) => unit.id === state.selectedUnit)
+    ?? state.units.find((unit) => unit.id === 'aru')
+    ?? state.units[0]
+  const x = Math.max(1, Math.min(MAP_W - 2, Math.round(focus?.x ?? MAP_HOME_OFFSET_X + 8)))
+  const y = Math.max(1, Math.min(MAP_H - 2, Math.round(focus?.y ?? MAP_HOME_OFFSET_Y + 11)))
+  const terrain = terrainAt(x, y, state.seed)
+  let nearWater = terrain === 'water' || terrain === 'shallowWater' || terrain === 'shore'
+  let nearForest = terrain === 'forest'
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const nearby = terrainAt(x + dx, y + dy, state.seed)
+      if (nearby === 'water' || nearby === 'shallowWater' || nearby === 'shore') nearWater = true
+      if (nearby === 'forest') nearForest = true
+    }
+  }
+  const hearth = state.buildings.find((building) => building.kind === 'campfire' && building.progress >= 100)
+  const nearHearth = Boolean(hearth && Math.abs(hearth.x - x) + Math.abs(hearth.y - y) <= 7)
+  return {
+    terrain,
+    phase: getDayPhase(state.tick),
+    season: state.season,
+    weather: getWeatherForDay(state.seed, state.day),
+    nearWater,
+    nearForest,
+    nearHearth,
+  }
+}
+
 export default function GameView() {
   const [game, setGame] = useState<GameState>(() => {
     const loaded = loadGame()
@@ -2195,6 +2224,9 @@ export default function GameView() {
   const [bgmStarting, setBgmStarting] = useState(false)
   const [bgmPanelOpen, setBgmPanelOpen] = useState(false)
   const [bgmVolume, setBgmVolume] = useState(.24)
+  const [ambienceEnabled, setAmbienceEnabled] = useState(false)
+  const [ambienceStarting, setAmbienceStarting] = useState(false)
+  const [ambienceVolume, setAmbienceVolume] = useState(.34)
   const [kidTab, setKidTab] = useState<'friends' | 'decorate' | 'discover'>('friends')
   const [kidPanelOpen, setKidPanelOpen] = useState(false)
   const [mapOverview, setMapOverview] = useState(false)
@@ -2205,6 +2237,7 @@ export default function GameView() {
   const [stickOffset, setStickOffset] = useState({ x: 0, y: 0 })
   const [cameraPanVersion, setCameraPanVersion] = useState(0)
   const bgmControllerRef = useRef<BgmController | null>(null)
+  const ambienceControllerRef = useRef<NatureAmbienceController | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const gatherActionRef = useRef<HTMLElement | null>(null)
@@ -2218,7 +2251,16 @@ export default function GameView() {
   const canvasPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStartRef = useRef({ distance: 0, zoom: 1, centerX: 0, centerY: 0, panX: 0, panY: 0 })
   useEffect(() => { bgmControllerRef.current?.setVolume(bgmVolume) }, [bgmVolume])
-  useEffect(() => () => { bgmControllerRef.current?.stop(); bgmControllerRef.current = null }, [])
+  useEffect(() => { ambienceControllerRef.current?.setVolume(ambienceVolume) }, [ambienceVolume])
+  useEffect(() => {
+    if (ambienceEnabled) ambienceControllerRef.current?.setScene(natureSoundSceneFor(game))
+  }, [ambienceEnabled, game.units, game.buildings, game.seed, game.day, game.season, game.tick])
+  useEffect(() => () => {
+    bgmControllerRef.current?.stop()
+    bgmControllerRef.current = null
+    ambienceControllerRef.current?.stop()
+    ambienceControllerRef.current = null
+  }, [])
   const cameraPanRef = useRef({ x: 0, y: 0 })
   const cameraDragRef = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
   const keysPressedRef = useRef(new Set<string>())
@@ -3853,6 +3895,27 @@ export default function GameView() {
     }
   }
 
+  async function toggleNatureAmbience() {
+    if (ambienceStarting) return
+    if (ambienceEnabled) {
+      ambienceControllerRef.current?.stop()
+      ambienceControllerRef.current = null
+      setAmbienceEnabled(false)
+      return
+    }
+    setAmbienceStarting(true)
+    try {
+      const controller = await startNatureAmbience(ambienceVolume)
+      controller.setScene(natureSoundSceneFor(stateRef.current))
+      ambienceControllerRef.current = controller
+      setAmbienceEnabled(true)
+    } catch {
+      setToast('이 브라우저에서는 자연 소리를 재생할 수 없어요.')
+    } finally {
+      setAmbienceStarting(false)
+    }
+  }
+
   function adjustCameraZoom(delta: number) {
     // Use a proportional step so zoom remains controllable even at the new very-low minimum.
     const factor = delta < 0 ? .84 : 1.19
@@ -4186,13 +4249,18 @@ export default function GameView() {
             <button type="button" onClick={() => { void toggleGameBgm() }} title={bgmEnabled ? '배경 음악 끄기' : '배경 음악 켜기'} aria-label={bgmEnabled ? '배경 음악 끄기' : '배경 음악 켜기'} aria-pressed={bgmEnabled} disabled={bgmStarting}>
               {bgmEnabled ? <Volume2 size={17}/> : <Music2 size={17}/>}
             </button>
-            <button type="button" onClick={() => setBgmPanelOpen((open) => !open)} title="배경 음악 음량 조절" aria-label="배경 음악 음량 조절" aria-expanded={bgmPanelOpen}>
-              {bgmVolume === 0 ? <VolumeX size={16}/> : <Volume2 size={16}/>}
+            <button type="button" onClick={() => { void toggleNatureAmbience() }} title={ambienceEnabled ? '자연 소리 끄기' : '자연 소리 켜기'} aria-label={ambienceEnabled ? '자연 소리 끄기' : '자연 소리 켜기'} aria-pressed={ambienceEnabled} disabled={ambienceStarting}>
+              <Waves size={16}/>
+            </button>
+            <button type="button" onClick={() => setBgmPanelOpen((open) => !open)} title="음악과 자연 소리 음량 조절" aria-label="음악과 자연 소리 음량 조절" aria-expanded={bgmPanelOpen}>
+              {(bgmVolume === 0 && ambienceVolume === 0) ? <VolumeX size={16}/> : <Volume2 size={16}/>}
             </button>
             {bgmPanelOpen && <div className="bgm-volume-panel">
-              <label htmlFor="game-bgm-volume"><strong>별빛 항로</strong><b>{Math.round(bgmVolume * 100)}%</b></label>
+              <label htmlFor="game-bgm-volume"><strong>별빛 항로 음악</strong><b>{Math.round(bgmVolume * 100)}%</b></label>
               <input id="game-bgm-volume" type="range" min="0" max=".6" step=".01" value={bgmVolume} onChange={(event) => setBgmVolume(Number(event.target.value))}/>
-              <small>편안한 낮은 음역 · 반복 재생</small>
+              <label htmlFor="game-ambience-volume"><strong>자연 소리</strong><b>{Math.round(ambienceVolume * 100)}%</b></label>
+              <input id="game-ambience-volume" type="range" min="0" max=".6" step=".01" value={ambienceVolume} onChange={(event) => setAmbienceVolume(Number(event.target.value))}/>
+              <small>현재 위치·날씨·시간대에 따라 소리가 달라져요</small>
             </div>}
           </div><button type="button" onClick={() => { setKidPanelOpen(false); setMapOverview((value) => !value) }} title={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-label={mapOverview ? '마을로 돌아가기' : '전체 지도 보기'} aria-pressed={mapOverview}><MapIcon size={17}/></button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(-.10)} title="축소" aria-label="화면 축소">−</button><button type="button" className="zoom-control" disabled={mapOverview} onClick={() => adjustCameraZoom(.10)} title="확대" aria-label="화면 확대">＋</button><button type="button" className="zoom-reset" disabled={mapOverview} onClick={resetCameraZoom} title="기본 배율로 돌아가기" aria-label="기본 배율로 돌아가기">1×</button><button type="button" onClick={() => setPaused((v) => !v)} title={paused ? '계속 놀기' : '잠깐 쉬기'} aria-label={paused ? '계속 놀기' : '잠깐 쉬기'}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button></div>
       </div>

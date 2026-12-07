@@ -985,6 +985,10 @@ function createScenicPropPoints(
     { x: MAP_W * .22, y: MAP_H * .76 }, { x: MAP_W * .78, y: MAP_H * .76 },
     { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
     { x: MAP_W * .36, y: MAP_H * .45 }, { x: MAP_W * .64, y: MAP_H * .57 },
+    // New intermediate anchors break up the long unframed stretches between the main groves.
+    { x: MAP_W * .12, y: MAP_H * .43 }, { x: MAP_W * .88, y: MAP_H * .36 },
+    { x: MAP_W * .13, y: MAP_H * .65 }, { x: MAP_W * .88, y: MAP_H * .77 },
+    { x: MAP_W * .56, y: MAP_H * .49 }, { x: MAP_W * .34, y: MAP_H * .90 },
   ]
   forestCenters.forEach((center, index) => {
     addCluster('fern', center, ['forest'], [{x:-7,y:-1},{x:-6,y:3},{x:6,y:-3},{x:7,y:2}], 10001 + index)
@@ -1001,10 +1005,14 @@ function createScenicPropPoints(
     { x: MAP_W * .34, y: MAP_H * .22 }, { x: MAP_W * .65, y: MAP_H * .37 },
     { x: MAP_W * .35, y: MAP_H * .68 }, { x: MAP_W * .68, y: MAP_H * .83 },
     { x: MAP_HOME_OFFSET_X + 28, y: MAP_HOME_OFFSET_Y + 2 },
+    { x: MAP_W * .14, y: MAP_H * .47 }, { x: MAP_W * .86, y: MAP_H * .52 },
+    { x: MAP_W * .48, y: MAP_H * .72 }, { x: MAP_W * .60, y: MAP_H * .12 },
   ]
   meadowCenters.forEach((center, index) => {
     addCluster('shrub', center, ['meadow', 'grass'], [{x:-5,y:-2},{x:-3,y:3},{x:4,y:3},{x:6,y:-1}], 10501 + index)
     addCluster('fern', center, ['meadow', 'grass'], [{x:-7,y:1},{x:7,y:2}], 10601 + index)
+    addCluster('grass-tuft', center, ['meadow', 'grass'], [{x:-4,y:-5},{x:1,y:-6},{x:5,y:-4},{x:-5,y:5},{x:5,y:5}], 10651 + index)
+    if (index % 2 === 0) addCluster('flower-patch', center, ['meadow'], [{x:-7,y:7},{x:0,y:8},{x:7,y:7}], 10681 + index)
   })
 
   // Flower mountain: low alpine scrub borders broad flower beds.
@@ -1029,9 +1037,9 @@ function createScenicPropPoints(
   addCluster('boulder', coast, ['shore'], [{x:-16,y:2},{x:15,y:-3},{x:0,y:13}], 11201, 30)
 
   // Fill the long gaps between the large planned clusters with low ground cover.
-  // One jittered sample per 5×5 cell creates broad, irregular habitat coverage
+  // One jittered sample per 4×4 cell creates a denser but still irregular habitat carpet
   // without returning to noisy independent per-tile decoration rolls.
-  const coverCell = 5
+  const coverCell = 4
   const homeCenter = { x: MAP_HOME_OFFSET_X + 7.5, y: MAP_HOME_OFFSET_Y + 11 }
   let coverRow = 0
   for (let cellY = 2; cellY < MAP_H - 2; cellY += coverCell, coverRow += 1) {
@@ -1046,28 +1054,28 @@ function createScenicPropPoints(
       let kind: ScenicPropKind = 'grass-tuft'
 
       if (terrain === 'forest') {
-        density = .43
+        density = .47
         kind = variant < .54 ? 'grass-tuft' : variant < .82 ? 'fern' : variant < .94 ? 'shrub' : 'mushrooms'
       } else if (terrain === 'meadow') {
-        density = .48
+        density = .58
         kind = variant < .64 ? 'grass-tuft' : 'flower-patch'
       } else if (terrain === 'grass') {
-        density = .38
+        density = .46
         kind = variant < .82 ? 'grass-tuft' : 'flower-patch'
       } else if (terrain === 'flowerHill') {
-        density = .52
+        density = .66
         kind = variant < .78 ? 'flower-patch' : 'alpine-shrub'
       } else if (terrain === 'hill') {
-        density = .24
+        density = .34
         kind = variant < .72 ? 'pebble-patch' : 'dry-scrub'
       } else if (terrain === 'shore') {
-        density = .32
+        density = .38
         kind = variant < .52 ? 'pebble-patch' : variant < .82 ? 'shell' : 'grass-tuft'
       } else if (terrain === 'desert') {
         density = .30
         kind = variant < .68 ? 'dry-scrub' : 'pebble-patch'
       } else if (terrain === 'snowMountain') {
-        density = .22
+        density = .34
         kind = variant < .68 ? 'snow-tuft' : 'pebble-patch'
       } else if (terrain === 'rockMountain') {
         density = .28
@@ -1178,9 +1186,10 @@ function drawScenicProp(
         : terrain === 'meadow' || terrain === 'flowerHill'
           ? ['#789657','#96aa68','#c2b477']
           : ['#627f51','#83a064','#a7b47b']
-    for (let blade = 0; blade < 6; blade += 1) {
-      const bx = (blade - 2.5) * 2.5
-      const height = (snowy ? 5 : 7) + seeded(seed, prop.x + blade, prop.y, 11411) * (snowy ? 4 : 7)
+    for (let blade = 0; blade < (snowy ? 7 : 9); blade += 1) {
+      const bladeCount = snowy ? 7 : 9
+      const bx = (blade - (bladeCount - 1) / 2) * (snowy ? 2.8 : 3.15)
+      const height = (snowy ? 6 : 8) + seeded(seed, prop.x + blade, prop.y, 11411) * (snowy ? 5 : 9)
       const lean = (seeded(seed, prop.x, prop.y + blade, 11412) - .5) * 4 + sway * .6
       ctx.strokeStyle = colors[blade % colors.length]
       ctx.lineWidth = blade % 3 === 0 ? 1.25 : .9
@@ -1193,8 +1202,8 @@ function drawScenicProp(
     }
   } else if (prop.kind === 'flower-patch') {
     const petals = prop.y < MAP_H * .4 ? ['#e4b6cf','#d3c1e8','#f2d7a3'] : ['#e4b8a9','#e8d4a6','#c8c6df']
-    for (let flower = 0; flower < 3; flower += 1) {
-      const fx = (flower - 1) * 7 + (seeded(seed, prop.x, prop.y + flower, 11421) - .5) * 2
+    for (let flower = 0; flower < 5; flower += 1) {
+      const fx = (flower - 2) * 5.8 + (seeded(seed, prop.x, prop.y + flower, 11421) - .5) * 2
       const height = 7 + seeded(seed, prop.x + flower, prop.y, 11422) * 4
       ctx.strokeStyle = 'rgba(91,125,68,.72)'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(fx, 3); ctx.quadraticCurveTo(fx + sway, -height * .45, fx + sway * .35, -height); ctx.stroke()
@@ -1216,8 +1225,8 @@ function drawScenicProp(
       ctx.beginPath(); ctx.arc(sx - .4, sy - .4, radius * .66, Math.PI * 1.05, Math.PI * 1.8); ctx.stroke()
     }
   } else if (prop.kind === 'dry-scrub') {
-    for (let stem = 0; stem < 5; stem += 1) {
-      const sx = (stem - 2) * 3
+    for (let stem = 0; stem < 7; stem += 1) {
+      const sx = (stem - 3) * 3.2
       const height = 5 + seeded(seed, prop.x + stem, prop.y, 11441) * 7
       ctx.strokeStyle = stem % 2 ? '#9d926a' : '#b4a27a'
       ctx.lineWidth = 1.1; ctx.lineCap = 'round'
@@ -1260,6 +1269,10 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: MAP_W * .50, y: MAP_H * .18 }, { x: MAP_W * .50, y: MAP_H * .83 },
     { x: MAP_W * .36, y: MAP_H * .45 }, { x: MAP_W * .64, y: MAP_H * .57 },
     { x: MAP_W * .43, y: MAP_H * .30 }, { x: MAP_W * .88, y: MAP_H * .56 },
+    // Additional groves occupy the middle distances between the original forest silhouettes.
+    { x: MAP_W * .12, y: MAP_H * .43 }, { x: MAP_W * .88, y: MAP_H * .36 },
+    { x: MAP_W * .13, y: MAP_H * .65 }, { x: MAP_W * .88, y: MAP_H * .77 },
+    { x: MAP_W * .56, y: MAP_H * .49 }, { x: MAP_W * .34, y: MAP_H * .90 },
   ]
   // Broken staggered rows make each grove read as a planted stand, not scattered dots.
   const offsets: Point[] = [
@@ -1267,6 +1280,8 @@ function createScenicTreePoints(seed: number, nodes: GameState['nodes'], buildin
     { x: -7, y: -1 }, { x: -3, y: -2 }, { x: 1, y: -2 }, { x: 5, y: -1 },
     { x: -6, y: 3 }, { x: -2, y: 4 }, { x: 2, y: 4 }, { x: 6, y: 3 },
     { x: -3, y: 7 }, { x: 2, y: 7 },
+    { x: -9, y: -3 }, { x: 8, y: -3 }, { x: -9, y: 2 }, { x: 9, y: 2 },
+    { x: -5, y: 9 }, { x: 5, y: 9 },
   ]
   centers.forEach((preferred, groveIndex) => {
     const anchor = findNatureAnchor(seed, preferred, ['forest'], 28, 9870 + groveIndex)

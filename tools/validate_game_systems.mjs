@@ -344,8 +344,17 @@ for (let step = 0; step < 120 && !world.hasExperiencedDailyMoment(dailyMomentVis
 }
 assert(world.hasExperiencedDailyMoment(dailyMomentVisit), '두 친구가 실제 경로를 따라 모두 도착한 뒤에만 오늘의 추억을 기록')
 assert(dailyMomentVisit.units.find((unit) => unit.id === 'aru')?.ambientText === repeatedDailyMoment.aruLine && dailyMomentVisit.units.find((unit) => unit.id === 'ara')?.ambientText === repeatedDailyMoment.araLine, '장면에 도착하면 두 친구의 전용 대사가 말풍선으로 표시')
-assert(dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask), '추억 기록 후 두 친구의 방문 행동이 정상 종료')
+const pausingVisitors = dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara')
+assert(pausingVisitors.every((unit) => unit.companionTask === 'daily_moment' && Number.isFinite(unit.companionTaskUntilTick) && unit.companionTaskUntilTick > dailyMomentVisit.tick), '추억을 기록한 뒤에도 두 친구가 지정된 시간 동안 장면 곁에 머묾')
+const dailyMomentPauseUntil = Math.max(...pausingVisitors.map((unit) => unit.companionTaskUntilTick ?? dailyMomentVisit.tick))
+while (dailyMomentVisit.tick < dailyMomentPauseUntil) {
+  dailyMomentVisit = world.tickGame(dailyMomentVisit, 1)
+  dailyMomentVisit = world.advanceCompanionMovement(dailyMomentVisit)
+}
+assert(dailyMomentVisit.units.filter((unit) => unit.id === 'aru' || unit.id === 'ara').every((unit) => !unit.companionTask && !unit.companionTaskUntilTick && !unit.ambientText), '함께 바라보는 시간이 끝나면 두 친구가 말풍선과 방문 행동을 정리하고 일상으로 복귀')
 assert(viewSource.includes('kid-daily-moment') && viewSource.includes('startDailyMomentVisit(current, dailyMomentPoint)') && viewSource.includes('아루와 아라와 함께 보러 가기') && viewSource.includes('kid-daily-dot'), '관찰 메뉴에서 두 친구를 장면으로 보내고 도착 후 기록하는 조작 제공')
+assert(viewSource.includes('dailyMomentPoses') && viewSource.includes("'inspect', 'sit'") && viewSource.includes('dailyMomentSpeaker') && viewSource.includes('unit.id === dailyMomentSpeaker'), '두 친구가 바라보기·살펴보기·앉기 동작을 순환하고 말풍선을 번갈아 표시')
+assert(viewSource.includes('두 친구가 잠시 머물며 주변을 살펴보고 있어요.'), '함께 장면을 감상하는 동안 관찰 카드에 머무름 상태를 표시')
 assert(viewSource.includes('function drawDailyMomentScene') && viewSource.includes('drawDailyMomentScene(ctx, dailyMoment.id, dailyMomentPoint') && viewSource.includes('dailyMomentPoint'), '오늘의 장면이 실제 지도에 애니메이션 소품으로 렌더링')
 assert(viewSource.includes('focusDailyMomentOnMap') && viewSource.includes('지도에서 장면 찾기') && viewSource.includes('아루와 아라가 오늘의 장면을 향해 함께 걷고 있어요.'), '관찰 카드에서 장면을 찾거나 두 친구와 함께 방문할 수 있음')
 const dailySceneIds = ['dew-dandelion','swallow-nest','butterfly-rest','seed-travel','deer-tracks','bird-bath','new-leaves','cicada-song','dragonfly-water','firefly-lights','kingfisher-shadow','summer-rain','leaf-shade','lotus-bloom','squirrel-acorn','leaf-carpet','migrating-birds','mushroom-ring','berry-scent','silver-web','acorn-crunch','frost-flowers','fox-tracks','owl-call','fish-under-ice','hearth-stars','winter-bird','quiet-snow']

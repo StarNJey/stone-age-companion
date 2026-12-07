@@ -688,8 +688,21 @@ function ambientFireflyPosition(seed: number, index: number, time: number): Ambi
   return { tile: { x: Math.floor(tx), y: Math.floor(ty) }, screen: { x: base.x, y: base.y - 7 + Math.sin(time / 2600 + index) * .65 }, phase }
 }
 
-function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement) {
-  const pos = ambientAnimalPosition(animal, time)
+function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal, time: number, sprite?: HTMLImageElement, nearbyCompanion?: Point) {
+  const basePos = ambientAnimalPosition(animal, time)
+  const companionDistance = nearbyCompanion ? Math.hypot(basePos.x - nearbyCompanion.x, basePos.y - nearbyCompanion.y) : Infinity
+  // Rabbits keep a little distance; squirrels pause to inspect the visitors before scurrying away if they get very close.
+  const retreating = (animal.species === 'rabbit' && companionDistance < 4.8) || (animal.species === 'squirrel' && companionDistance < 2.2)
+  const observing = animal.species === 'squirrel' && companionDistance < 5.8 && !retreating
+  const separation = Math.max(.001, companionDistance)
+  const awayX = nearbyCompanion ? (basePos.x - nearbyCompanion.x) / separation : Math.cos(animal.phase)
+  const awayY = nearbyCompanion ? (basePos.y - nearbyCompanion.y) / separation : Math.sin(animal.phase)
+  const retreatDistance = retreating
+    ? animal.species === 'rabbit'
+      ? Math.min(3, (4.8 - companionDistance) * .82 + .5)
+      : Math.min(1.8, (2.2 - companionDistance) * .55 + .6)
+    : 0
+  const pos = { x: basePos.x + awayX * retreatDistance, y: basePos.y + awayY * retreatDistance }
   const p = iso(pos.x, pos.y)
   const t = time / 1000 + animal.phase
   const route = animal.waypoints.length > 1 ? animal.waypoints : [{ x: animal.x, y: animal.y }]
@@ -698,16 +711,19 @@ function drawAmbientAnimal(ctx: CanvasRenderingContext2D, animal: AmbientAnimal,
   const segment = Math.floor(cycle)
   const from = route[((segment % route.length) + route.length) % route.length]
   const to = route[((segment + 1) % route.length + route.length) % route.length]
-  const moving = (cycle - segment) < (animal.species === 'rabbit' ? .82 : .78)
+  const routeMoving = (cycle - segment) < (animal.species === 'rabbit' ? .82 : .78)
+  const moving = retreating ? true : observing ? false : routeMoving
   const hop = animal.species === 'rabbit'
-    ? (moving ? Math.max(0, Math.sin(t * 20)) * .9 : Math.sin(t * 1.8) * .08)
-    : Math.sin(t * (moving ? 16 : 1.2)) * (moving ? .7 : .16)
+    ? (moving ? Math.max(0, Math.sin(t * (retreating ? 27 : 20))) * (retreating ? 1.45 : .9) : Math.sin(t * 1.8) * .08)
+    : Math.sin(t * (moving ? (retreating ? 19 : 16) : 1.2)) * (moving ? (retreating ? 1.05 : .7) : .16)
   ctx.save()
   // Every animal is anchored to a walkable ground tile with a visible contact shadow.
   ctx.translate(p.x, p.y + hop)
   const perspective = worldPerspective(pos.y)
   ctx.scale(perspective, perspective)
-  if (to.x < from.x) ctx.scale(-1, 1)
+  if (retreating && nearbyCompanion) ctx.scale(awayX < 0 ? -1 : 1, 1)
+  else if (observing && nearbyCompanion) ctx.scale(nearbyCompanion.x < basePos.x ? -1 : 1, 1)
+  else if (to.x < from.x) ctx.scale(-1, 1)
   ctx.fillStyle = 'rgba(17,25,18,.27)'
   ctx.beginPath(); ctx.ellipse(0, 5, animal.species === 'rabbit' ? 9 : 10, 3.4, 0, 0, Math.PI * 2); ctx.fill()
   if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -2484,11 +2500,24 @@ export default function GameView() {
 
     for (const animal of ambientAnimals) {
       const animalPoint = ambientAnimalPosition(animal, animationTimeRef.current)
-      depthItems.push({ depth: animalPoint.y, order: 2, draw: () => drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species]) })
+      const nearestCompanion = sceneUnits
+        .map((unit) => visualUnitsRef.current[unit.id] ?? unit)
+        .sort((a, b) => Math.hypot(a.x - animalPoint.x, a.y - animalPoint.y) - Math.hypot(b.x - animalPoint.x, b.y - animalPoint.y))[0]
+      const reactionRadius = animal.species === 'rabbit' ? 4.8 : 5.8
+      const nearbyCompanion = nearestCompanion && Math.hypot(nearestCompanion.x - animalPoint.x, nearestCompanion.y - animalPoint.y) < reactionRadius
+        ? { x: nearestCompanion.x, y: nearestCompanion.y }
+        : undefined
+      depthItems.push({ depth: animalPoint.y, order: 2, draw: () => drawAmbientAnimal(ctx, animal, animationTimeRef.current, worldArtRef.current[animal.species], nearbyCompanion) })
     }
     for (const unit of sceneUnits) {
       const visual = visualUnitsRef.current[unit.id] ?? unit
-      depthItems.push({ depth: visual.y, order: 3, draw: () => drawUnit(ctx, unit, unit.id === current.selectedUnit) })
+      const nearestWildlife = ambientAnimals
+        .map((animal) => ambientAnimalPosition(animal, animationTimeRef.current))
+        .sort((a, b) => Math.hypot(a.x - visual.x, a.y - visual.y) - Math.hypot(b.x - visual.x, b.y - visual.y))[0]
+      const wildlifeLookDirection = nearestWildlife && Math.hypot(nearestWildlife.x - visual.x, nearestWildlife.y - visual.y) < 5.8
+        ? (nearestWildlife.x < visual.x ? -1 : 1) as -1 | 1
+        : undefined
+      depthItems.push({ depth: visual.y, order: 3, draw: () => drawUnit(ctx, unit, unit.id === current.selectedUnit, wildlifeLookDirection) })
     }
     depthItems.sort((a, b) => a.depth - b.depth || a.order - b.order)
     for (const item of depthItems) item.draw()
@@ -3055,7 +3084,7 @@ export default function GameView() {
     ctx.restore()
   }
 
-  function drawUnit(ctx: CanvasRenderingContext2D, unit: Unit, selected: boolean) {
+  function drawUnit(ctx: CanvasRenderingContext2D, unit: Unit, selected: boolean, wildlifeLookDirection?: -1 | 1) {
     const visual = visualUnitsRef.current[unit.id] ?? unit
     const moving = Math.abs(unit.x - visual.x) + Math.abs(unit.y - visual.y) > .035 || unit.path.length > 0
     // Keep the siblings visually distinct in every pose. The small screen-space
@@ -3100,7 +3129,9 @@ export default function GameView() {
                 ? 'inspect'
                 : unit.companionTask === 'nature_walk'
                   ? 'look-left'
-                  : idlePose
+                  : wildlifeLookDirection
+                    ? (wildlifeLookDirection < 0 ? 'look-left' : 'look-right')
+                    : idlePose
       const spriteSet = companionSpritesRef.current[unit.id]
       const sprite = spriteSet[spriteKey] ?? spriteSet.idle
       if (sprite?.complete && sprite.naturalWidth > 0) {

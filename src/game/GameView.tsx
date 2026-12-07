@@ -915,13 +915,11 @@ function drawDeerRig(ctx: CanvasRenderingContext2D, time: number, step: number, 
   ctx.fillStyle = '#342b25'; ctx.beginPath(); ctx.arc(11,-16,1,0,Math.PI*2); ctx.fill()
   ctx.fillStyle = white ? '#ded9c9' : '#8f5d39'; ctx.beginPath(); ctx.ellipse(14,-12,2.1,1.5,0,0,Math.PI*2); ctx.fill()
   // Antlers branch from the skull and flex slightly with the head.
-  if (!white || true) {
-    ctx.strokeStyle = white ? '#d2c5a1' : '#745237'; ctx.lineWidth = 1.35; ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(8,-18); ctx.lineTo(5,-25); ctx.lineTo(2,-28); ctx.moveTo(5,-25); ctx.lineTo(1,-25); ctx.moveTo(5,-25); ctx.lineTo(6,-30)
-    ctx.moveTo(12,-18); ctx.lineTo(15,-25); ctx.lineTo(18,-28); ctx.moveTo(15,-25); ctx.lineTo(20,-25); ctx.moveTo(15,-25); ctx.lineTo(14,-30)
-    ctx.stroke()
-  }
+  ctx.strokeStyle = white ? '#d2c5a1' : '#745237'; ctx.lineWidth = 1.35; ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(8,-18); ctx.lineTo(5,-25); ctx.lineTo(2,-28); ctx.moveTo(5,-25); ctx.lineTo(1,-25); ctx.moveTo(5,-25); ctx.lineTo(6,-30)
+  ctx.moveTo(12,-18); ctx.lineTo(15,-25); ctx.lineTo(18,-28); ctx.moveTo(15,-25); ctx.lineTo(20,-25); ctx.moveTo(15,-25); ctx.lineTo(14,-30)
+  ctx.stroke()
   ctx.restore()
   // Near legs swing opposite to the far pair and show separate knees and hooves.
   drawLeg(-7,-12,legSwing,2.8)
@@ -2744,7 +2742,6 @@ export default function GameView() {
         if (!butterfly || !butterflyBefore || !butterflyAfter) continue
         const { x: bx, y: by } = butterfly.screen
         const phase = butterfly.phase
-        const wing = 1.2 + Math.abs(Math.sin(phase * 2.4)) * 1.8
         ctx.save(); ctx.translate(bx, by)
         applyCreatureHeading(ctx, butterflyAfter.screen.x - butterflyBefore.screen.x, butterflyAfter.screen.y - butterflyBefore.screen.y)
         ctx.rotate(Math.sin(phase) * .06)
@@ -2774,7 +2771,6 @@ export default function GameView() {
         const birdBefore = ambientBirdPosition(current.seed, i, animationTimeRef.current - 140).screen
         const birdAfter = ambientBirdPosition(current.seed, i, animationTimeRef.current + 140).screen
         const { x, y } = bird.screen
-        const wing = Math.sin(bird.phase) * 1.7
         ctx.save()
         ctx.translate(x, y + Math.sin(bird.phase * .7) * 1.6)
         applyCreatureHeading(ctx, birdAfter.x - birdBefore.x, birdAfter.y - birdBefore.y)

@@ -3,141 +3,177 @@ export type BgmController = {
   stop: () => void
 }
 
-type VoiceKind = 'dulcimer' | 'panflute' | 'strings' | 'bass'
+export type BgmTrackId = 'moonlit-garden' | 'misty-river' | 'quiet-lake'
 
-const TEMPO = 106
-const BEAT = 60 / TEMPO
-const BARS = 16
-const PHRASE_SECONDS = BARS * 4 * BEAT
-const SEMITONE_DOWN = -2
-
-const progression: Array<[number, number[]]> = [
-  [62, [62, 66, 69, 74]],
-  [59, [59, 62, 66, 71]],
-  [55, [55, 59, 62, 67]],
-  [57, [57, 61, 64, 69]],
-  [52, [52, 55, 59, 64]],
-  [59, [59, 62, 66, 71]],
-  [55, [55, 59, 62, 67]],
-  [57, [57, 61, 64, 69]],
+export const BGM_TRACKS: ReadonlyArray<{ id: BgmTrackId; name: string; description: string }> = [
+  { id: 'moonlit-garden', name: '달빛 정원', description: '잔잔한 피아노 선율과 여백이 있는 따뜻한 밤' },
+  { id: 'misty-river', name: '물안개', description: '맑은 아르페지오가 천천히 흐르는 이른 아침' },
+  { id: 'quiet-lake', name: '별빛 호수', description: '부드러운 화성과 은은한 울림이 머무는 저녁' },
 ]
 
-const melody: Array<Array<[number, number, number]>> = [
-  [[74, 0, .55], [78, .5, .45], [81, 1, .7], [83, 2, .5], [81, 2.5, .45], [78, 3, .8]],
-  [[78, 0, .5], [81, .5, .5], [86, 1, 1], [83, 2, .55], [81, 2.75, .55], [78, 3.5, .4]],
-  [[79, 0, .7], [83, 1, .5], [86, 1.5, .5], [83, 2, .7], [81, 3, .5], [79, 3.5, .4]],
-  [[76, 0, .55], [81, .5, .45], [85, 1, .8], [83, 2, .5], [81, 2.5, .45], [76, 3, .8]],
-  [[76, 0, .6], [79, .5, .5], [83, 1, .9], [81, 2, .5], [79, 2.5, .5], [76, 3, .8]],
-  [[78, 0, .6], [83, .5, .5], [86, 1, .9], [83, 2, .5], [81, 2.5, .5], [78, 3, .8]],
-  [[79, 0, .55], [83, .5, .45], [86, 1, .75], [88, 2, .5], [86, 2.5, .5], [83, 3, .8]],
-  [[76, 0, .65], [81, 1, .55], [85, 1.5, .5], [83, 2.5, .5], [81, 3, .8]],
-]
+type MelodyNote = readonly [midi: number, beat: number, length: number, velocity: number]
+type ChordBar = { bass: number; notes: number[]; melody: MelodyNote[] }
+type Composition = { bpm: number; beatsPerBar: number; pattern: number[]; bars: ChordBar[] }
 
-function frequency(midi: number): number {
-  return 440 * Math.pow(2, (midi + SEMITONE_DOWN - 69) / 12)
+// Three original, impressionist-leaning piano miniatures. Their melodies and
+// harmonic progressions are newly written for this game, not quotations from
+// Debussy or any existing recording.
+const COMPOSITIONS: Record<BgmTrackId, Composition> = {
+  'moonlit-garden': {
+    bpm: 51, beatsPerBar: 3, pattern: [0, 2, 1, 3, 2, 1],
+    bars: [
+      { bass: 37, notes: [61, 65, 68, 72, 75], melody: [[77, .2, 1.5, 43], [80, 2.0, .65, 31]] },
+      { bass: 44, notes: [56, 60, 63, 68, 73], melody: [[78, .55, 1.9, 38]] },
+      { bass: 46, notes: [58, 61, 65, 68, 72], melody: [[75, .25, .95, 34], [77, 1.65, .9, 31]] },
+      { bass: 41, notes: [53, 56, 60, 63, 68], melody: [[73, .55, 1.8, 39]] },
+      { bass: 42, notes: [54, 58, 61, 65, 70], melody: [[72, .2, 1.35, 36], [77, 1.95, .7, 29]] },
+      { bass: 44, notes: [56, 60, 63, 65, 70], melody: [[75, .7, 1.8, 37]] },
+      { bass: 49, notes: [61, 65, 68, 72, 77], melody: [[73, .3, .95, 33], [72, 1.75, .9, 30]] },
+      { bass: 37, notes: [61, 65, 68, 72, 75], melody: [[73, .55, 1.95, 39]] },
+    ],
+  },
+  'misty-river': {
+    bpm: 48, beatsPerBar: 3, pattern: [0, 1, 2, 3, 2, 1],
+    bars: [
+      { bass: 40, notes: [64, 67, 71, 74, 78], melody: [[79, .15, 1.25, 38], [83, 1.9, .65, 30]] },
+      { bass: 45, notes: [69, 73, 76, 79, 83], melody: [[81, .55, 1.6, 36]] },
+      { bass: 43, notes: [67, 71, 74, 78, 81], melody: [[78, .2, .9, 33], [76, 1.55, .95, 31]] },
+      { bass: 47, notes: [71, 74, 78, 81, 85], melody: [[79, .6, 1.65, 37]] },
+      { bass: 40, notes: [64, 67, 71, 74, 78], melody: [[83, .25, 1.2, 37], [81, 1.9, .7, 29]] },
+      { bass: 45, notes: [69, 73, 76, 79, 83], melody: [[79, .65, 1.5, 35]] },
+      { bass: 42, notes: [66, 69, 73, 76, 81], melody: [[76, .25, .9, 32], [74, 1.55, .9, 30]] },
+      { bass: 40, notes: [64, 67, 71, 74, 78], melody: [[76, .5, 1.9, 37]] },
+    ],
+  },
+  'quiet-lake': {
+    bpm: 46, beatsPerBar: 4, pattern: [0, 1, 2, 3, 2, 4, 3, 1],
+    bars: [
+      { bass: 44, notes: [68, 72, 75, 79, 82], melody: [[84, .4, 2.1, 39], [82, 3.0, .7, 28]] },
+      { bass: 39, notes: [63, 67, 70, 74, 77], melody: [[79, .65, 2.0, 35]] },
+      { bass: 41, notes: [65, 68, 72, 75, 79], melody: [[80, .25, 1.1, 33], [84, 2.0, .9, 32]] },
+      { bass: 46, notes: [70, 74, 77, 80, 84], melody: [[82, .6, 2.2, 38]] },
+      { bass: 44, notes: [68, 72, 75, 79, 82], melody: [[87, .35, 1.7, 36], [84, 2.7, .8, 30]] },
+      { bass: 39, notes: [63, 67, 70, 74, 79], melody: [[82, .75, 1.9, 35]] },
+      { bass: 41, notes: [65, 68, 72, 75, 80], melody: [[80, .3, 1.2, 32], [79, 2.1, 1.0, 30]] },
+      { bass: 44, notes: [68, 72, 75, 79, 82], melody: [[80, .65, 2.6, 37]] },
+    ],
+  },
 }
 
-function addVoice(
+function noteFrequency(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12)
+}
+
+function addPianoNote(
   context: AudioContext,
   bus: AudioNode,
-  kind: VoiceKind,
   midi: number,
   start: number,
   beats: number,
   velocity: number,
   pan: number,
+  beatSeconds: number,
 ): void {
-  const duration = Math.max(.12, beats * BEAT)
-  const isPluck = kind === 'dulcimer'
-  const isFlute = kind === 'panflute'
-  const isPad = kind === 'strings'
-  const cutoff = kind === 'dulcimer' ? 3400 : isFlute ? 2450 : isPad ? 1550 : 360
-  const peak = (isPluck ? .043 : isFlute ? .052 : isPad ? .012 : .046) * Math.min(1, velocity / 68)
-
+  const duration = Math.max(.22, beats * beatSeconds)
+  const fundamental = noteFrequency(midi)
+  const peak = .074 * Math.min(1, velocity / 72)
   const filter = context.createBiquadFilter()
   filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(cutoff, start)
-  filter.Q.value = .42
-
+  filter.frequency.setValueAtTime(Math.min(3600, 2450 + midi * 13), start)
+  filter.Q.value = .38
   const envelope = context.createGain()
   envelope.gain.setValueAtTime(.0001, start)
-  if (isPluck) {
-    envelope.gain.linearRampToValueAtTime(peak, start + .012)
-    envelope.gain.exponentialRampToValueAtTime(.0001, start + Math.max(.22, duration * .92))
-  } else if (isPad) {
-    envelope.gain.linearRampToValueAtTime(peak, start + .62)
-    envelope.gain.setValueAtTime(peak * .88, start + Math.max(.65, duration - .18))
-    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration + .45)
-  } else if (isFlute) {
-    envelope.gain.linearRampToValueAtTime(peak, start + .075)
-    envelope.gain.setValueAtTime(peak * .82, start + Math.max(.1, duration - .12))
-    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration + .22)
-  } else {
-    envelope.gain.linearRampToValueAtTime(peak, start + .025)
-    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration + .18)
-  }
-
+  envelope.gain.linearRampToValueAtTime(peak, start + .016)
+  envelope.gain.exponentialRampToValueAtTime(Math.max(.0002, peak * .34), start + Math.min(.19, duration * .28))
+  envelope.gain.exponentialRampToValueAtTime(.0001, start + duration + .36)
   const stereo = context.createStereoPanner()
-  stereo.pan.setValueAtTime(Math.max(-.7, Math.min(.7, pan)), start)
+  stereo.pan.setValueAtTime(Math.max(-.55, Math.min(.55, pan)), start)
   filter.connect(envelope)
   envelope.connect(stereo)
   stereo.connect(bus)
 
-  const fundamental = context.createOscillator()
-  fundamental.type = isPluck ? 'triangle' : 'sine'
-  fundamental.frequency.setValueAtTime(frequency(midi), start)
-  fundamental.connect(filter)
-  fundamental.start(start)
-  fundamental.stop(start + duration + (isPad ? .5 : .25))
+  const fundamentalOsc = context.createOscillator()
+  fundamentalOsc.type = 'sine'
+  fundamentalOsc.frequency.setValueAtTime(fundamental, start)
+  fundamentalOsc.connect(filter)
+  fundamentalOsc.start(start)
+  fundamentalOsc.stop(start + duration + .4)
 
-  // A restrained second partial gives the dulcimer and pan flute some body,
-  // while the low-pass stage keeps the top end gentle on the ears.
-  if (isPluck || isFlute) {
-    const harmonic = context.createOscillator()
-    const harmonicGain = context.createGain()
-    harmonic.type = 'sine'
-    harmonic.frequency.setValueAtTime(frequency(midi) * 2.01, start)
-    harmonicGain.gain.value = isPluck ? .115 : .10
-    harmonic.connect(harmonicGain)
-    harmonicGain.connect(filter)
-    harmonic.start(start)
-    harmonic.stop(start + duration + .25)
-  }
+  // Restrained, slightly inharmonic partials suggest felt piano strings without
+  // adding the brittle high-frequency attack of a bright bell or pluck.
+  const second = context.createOscillator()
+  const secondGain = context.createGain()
+  second.type = 'sine'
+  second.frequency.setValueAtTime(fundamental * 2.002, start)
+  secondGain.gain.value = .16
+  second.connect(secondGain)
+  secondGain.connect(filter)
+  second.start(start)
+  second.stop(start + duration + .36)
+
+  const third = context.createOscillator()
+  const thirdGain = context.createGain()
+  third.type = 'sine'
+  third.frequency.setValueAtTime(fundamental * 3.006, start)
+  thirdGain.gain.value = .035
+  third.connect(thirdGain)
+  thirdGain.connect(filter)
+  third.start(start)
+  third.stop(start + duration + .34)
 }
 
-
-function schedulePhrase(context: AudioContext, bus: AudioNode, phraseStart: number): void {
-  for (let bar = 0; bar < BARS; bar += 1) {
-    const ix = bar % progression.length
-    const [root, chord] = progression[ix]
-    const start = phraseStart + bar * 4 * BEAT
-    const pattern = bar % 2 === 0 ? [0, 2, 1, 2, 3, 2, 1, 2] : [0, 1, 2, 3, 2, 1, 2, 3]
-
-    // Soft, rolling dulcimer ostinato; the melody and rhythm stay recognisable.
-    pattern.forEach((index, step) => {
-      const midi = chord[index] + (step % 4 === 1 || step % 4 === 3 ? 12 : 0)
-      addVoice(context, bus, 'dulcimer', midi, start + step * .5 * BEAT, .34, 54 + (step % 3) * 2, (step % 2 ? .10 : -.10))
-    })
-
-    // A warm bass note anchors the first and third beats.
-    addVoice(context, bus, 'bass', root - 12, start, .75, 37, 0)
-    addVoice(context, bus, 'bass', root - 12, start + 2 * BEAT, .75, 34, 0)
-
-    // Very quiet sustained strings cushion the harmony without crowding it.
-    chord.slice(0, 3).forEach((note, index) => {
-      addVoice(context, bus, 'strings', note + 12, start, 3.85, bar % 4 === 0 ? 27 : 20, (index - 1) * .12)
-    })
-
-    for (const [originalPitch, offset, length] of melody[ix]) {
-      let pitch = originalPitch
-      if (bar >= 8 && (ix === 1 || ix === 5) && offset === 1) pitch += 2
-      addVoice(context, bus, 'panflute', pitch, start + offset * BEAT, length, bar < 8 ? 65 : 68, Math.sin(bar * .72) * .07)
-    }
-  }
+function addWarmSustain(context: AudioContext, bus: AudioNode, midi: number, start: number, duration: number, velocity: number, pan: number): void {
+  const oscillator = context.createOscillator()
+  const envelope = context.createGain()
+  const stereo = context.createStereoPanner()
+  oscillator.type = 'sine'
+  oscillator.frequency.setValueAtTime(noteFrequency(midi), start)
+  const peak = .0048 * Math.min(1, velocity / 40)
+  envelope.gain.setValueAtTime(.0001, start)
+  envelope.gain.linearRampToValueAtTime(peak, start + .72)
+  envelope.gain.setTargetAtTime(.0001, start + Math.max(.8, duration - .1), .42)
+  stereo.pan.setValueAtTime(pan, start)
+  oscillator.connect(envelope)
+  envelope.connect(stereo)
+  stereo.connect(bus)
+  oscillator.start(start)
+  oscillator.stop(start + duration + 1.25)
 }
 
-/** Starts the original "Star Route" theme, transposed down two semitones. */
-export async function startStarRouteBgm(initialVolume = .24): Promise<BgmController> {
+function scheduleComposition(context: AudioContext, bus: AudioNode, composition: Composition, phraseStart: number): void {
+  const beatSeconds = 60 / composition.bpm
+  const phraseBeats = composition.bars.length * composition.beatsPerBar
+  for (let bar = 0; bar < composition.bars.length; bar += 1) {
+    const harmony = composition.bars[bar]
+    const start = phraseStart + bar * composition.beatsPerBar * beatSeconds
+    const step = composition.beatsPerBar / composition.pattern.length
+
+    // A low, unhurried foundation and a soft sustained inner harmony.
+    addPianoNote(context, bus, harmony.bass, start, composition.beatsPerBar * .82, 23, 0, beatSeconds)
+    if (bar % 2 === 1) addPianoNote(context, bus, harmony.bass + 7, start + beatSeconds * 2.05, .72, 15, .04, beatSeconds)
+    harmony.notes.slice(1, 4).forEach((note, index) => {
+      addWarmSustain(context, bus, note, start, composition.beatsPerBar * beatSeconds, 19 + (index === 1 ? 3 : 0), (index - 1) * .13)
+    })
+
+    // A slow, rolling left-hand figure; each miniature has its own contour.
+    composition.pattern.forEach((chordIndex, index) => {
+      const octave = index >= composition.pattern.length / 2 && index % 2 === 0 ? 12 : 0
+      const midi = harmony.notes[chordIndex % harmony.notes.length] + octave
+      const velocity = 29 + (index % 3) * 2
+      addPianoNote(context, bus, midi, start + index * step * beatSeconds, step * 1.22, velocity, (index % 2 ? .12 : -.12), beatSeconds)
+    })
+
+    harmony.melody.forEach(([midi, offset, length, velocity], index) => {
+      addPianoNote(context, bus, midi, start + offset * beatSeconds, length, velocity, index % 2 ? .12 : -.08, beatSeconds)
+    })
+  }
+  // Keep the final chord breathing before the next quiet cycle begins.
+  void phraseBeats
+}
+
+/** Starts one of three original, soft impressionist piano soundtracks. */
+export async function startImpressionistBgm(trackId: BgmTrackId = 'moonlit-garden', initialVolume = .24): Promise<BgmController> {
+  const composition = COMPOSITIONS[trackId] ?? COMPOSITIONS['moonlit-garden']
   const context = new AudioContext()
   await context.resume()
 
@@ -146,52 +182,63 @@ export async function startStarRouteBgm(initialVolume = .24): Promise<BgmControl
   const softFilter = context.createBiquadFilter()
   const compressor = context.createDynamicsCompressor()
   softFilter.type = 'lowpass'
-  softFilter.frequency.value = 5100
-  softFilter.Q.value = .36
-  compressor.threshold.value = -20
-  compressor.knee.value = 18
-  compressor.ratio.value = 2
-  compressor.attack.value = .012
-  compressor.release.value = .28
+  softFilter.frequency.value = 3350
+  softFilter.Q.value = .32
+  compressor.threshold.value = -23
+  compressor.knee.value = 20
+  compressor.ratio.value = 1.8
+  compressor.attack.value = .025
+  compressor.release.value = .48
 
-  const delay = context.createDelay(.8)
-  const feedback = context.createGain()
-  const wet = context.createGain()
-  delay.delayTime.value = .31
-  feedback.gain.value = .14
-  wet.gain.value = .12
+  const delayA = context.createDelay(1.4)
+  const feedbackA = context.createGain()
+  const wetA = context.createGain()
+  const delayB = context.createDelay(1.8)
+  const feedbackB = context.createGain()
+  const wetB = context.createGain()
+  delayA.delayTime.value = .39
+  feedbackA.gain.value = .14
+  wetA.gain.value = .115
+  delayB.delayTime.value = .67
+  feedbackB.gain.value = .09
+  wetB.gain.value = .065
 
   bus.connect(softFilter)
-  bus.connect(delay)
-  delay.connect(feedback)
-  feedback.connect(delay)
-  delay.connect(wet)
-  wet.connect(softFilter)
+  bus.connect(delayA)
+  delayA.connect(feedbackA)
+  feedbackA.connect(delayA)
+  delayA.connect(wetA)
+  wetA.connect(softFilter)
+  bus.connect(delayB)
+  delayB.connect(feedbackB)
+  feedbackB.connect(delayB)
+  delayB.connect(wetB)
+  wetB.connect(softFilter)
   softFilter.connect(master)
   master.connect(compressor)
   compressor.connect(context.destination)
 
   const setVolume = (volume: number) => {
     const safe = Math.max(0, Math.min(.6, volume))
-    master.gain.setTargetAtTime(safe * .78, context.currentTime, .08)
+    master.gain.setTargetAtTime(safe * .72, context.currentTime, .32)
   }
   setVolume(initialVolume)
 
   let stopped = false
   let nextTimer: number | undefined
-  let nextStart = context.currentTime + .16
+  const phraseSeconds = composition.bars.length * composition.beatsPerBar * (60 / composition.bpm)
+  let nextStart = context.currentTime + .22
   const queueNext = () => {
-    const scheduleAt = nextStart + PHRASE_SECONDS * .78
+    const scheduleAt = nextStart + phraseSeconds * .94
     const delayMs = Math.max(40, (scheduleAt - context.currentTime) * 1000)
     nextTimer = window.setTimeout(() => {
       if (stopped) return
-      nextStart += PHRASE_SECONDS
-      schedulePhrase(context, bus, nextStart)
+      nextStart += phraseSeconds
+      scheduleComposition(context, bus, composition, nextStart)
       queueNext()
     }, delayMs)
   }
-
-  schedulePhrase(context, bus, nextStart)
+  scheduleComposition(context, bus, composition, nextStart)
   queueNext()
 
   return {
@@ -200,12 +247,11 @@ export async function startStarRouteBgm(initialVolume = .24): Promise<BgmControl
       if (stopped) return
       stopped = true
       if (nextTimer !== undefined) window.clearTimeout(nextTimer)
-      master.gain.setTargetAtTime(0, context.currentTime, .06)
-      window.setTimeout(() => { void context.close() }, 450)
+      master.gain.setTargetAtTime(.0001, context.currentTime, .42)
+      window.setTimeout(() => { void context.close() }, 1500)
     },
   }
 }
-
 
 export type NatureSoundScene = {
   terrain: string

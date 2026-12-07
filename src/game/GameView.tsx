@@ -1724,7 +1724,7 @@ export default function GameView() {
             const sway = Math.sin(animationTimeRef.current / 1500 + node.x * .8 + node.y) * .7
             ctx.translate(sway, 0)
             const treeHeight = 132
-            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
+            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -124, treeWidth * .86, crownHeight, .08, crownSourceHeight)
@@ -1748,7 +1748,7 @@ export default function GameView() {
             ctx.scale(treeScale, treeScale)
             ctx.rotate(Math.sin(animationTimeRef.current / 2100 + tree.x + tree.y) * .012)
             const treeHeight = 111
-            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.08
+            const treeWidth = treeHeight * treeArt.naturalWidth / treeArt.naturalHeight * 1.12
             const crownSourceHeight = Math.round(treeArt.naturalHeight * .78)
             const crownHeight = treeHeight * .78
             drawImageWithHorizontalBleed(ctx, treeArt, -treeWidth / 2, -106, treeWidth * .86, crownHeight, .08, crownSourceHeight)

@@ -45,7 +45,7 @@ assert(viewSource.includes('terrain === \'flowerHill\'') && viewSource.includes(
 assert(source.includes("'rockMountain') && random01(seed, x, y, 206)") && source.includes("'flowerHill') && random01(seed, x, y, 203)"), '꽃산에는 열매, 바위산에는 돌 자원이 추가로 생성')
 assert(viewSource.includes('flowerRidge') && viewSource.includes('snowRidge') && viewSource.includes('rockRidge') && viewSource.includes('seaShelf'), '네 지역마다 독립된 서식지 기준점이 생성')
 assert(viewSource.includes("addPatch('snowyOwl', snowRidge") && viewSource.includes("addPatch('mountainCat', rockRidge") && viewSource.includes("addPatch('pearlButterfly', flowerRidge") && viewSource.includes("addPatch('blackSwan', seaShelf"), '희귀 동물은 설산·바위산·꽃산·바닷가에 각각 배치')
-assert((viewSource.match(/const segmentDuration = animal\.species === 'rabbit' \\? 1\\.05 : 5\\.2/g) ?? []).length >= 2, '동물 위치 계산과 다리 애니메이션이 같은 이동 주기를 사용')
+assert((viewSource.match(/const segmentDuration = animal\.species === 'rabbit' \? 1\.05 : 5\.2/g) ?? []).length >= 2, '동물 위치 계산과 다리 애니메이션이 같은 이동 주기를 사용')
 assert(viewSource.includes('const segmentDuration = animal.species === \'rabbit\' ? 1.05 : 5.2'), '야생동물은 넓은 서식지를 천천히 돌아다님')
 assert(viewSource.includes('function drawProceduralTreeCanopy') && viewSource.includes('Irregular crown with visible branch gaps') && viewSource.includes('Layered foliage follows the branch structure') && !viewSource.includes('ctx.ellipse(x, y, rx, ry'), '나무는 둥근 풍선형 수관 대신 가지 틈이 보이는 층진 수관을 사용')
 assert(viewSource.includes('nextMeteorAt: 60 * 60 * 1000') && viewSource.includes('writeSkyPlayState'), '유성은 실제 플레이 시간 한 시간 단위로 저장·예약')

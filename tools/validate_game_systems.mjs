@@ -373,14 +373,24 @@ assert(guided.units.find((unit) => unit.id === 'aru').path.length > 0, '목표 �
 assert(guided.log.length === oldLogLength, '이동 경로 변경은 활동 기록을 과도하게 쌓지 않음')
 const walking = world.advanceCompanionMovement(guided)
 assert(walking.units.find((unit) => unit.id === 'aru').x !== exploration.units.find((unit) => unit.id === 'aru').x || walking.units.find((unit) => unit.id === 'aru').y !== exploration.units.find((unit) => unit.id === 'aru').y, '이동 중인 아루는 실제 타일을 이동')
-assert(walking.units.find((unit) => unit.id === 'ara').path.length > 0 || walking.units.find((unit) => unit.id === 'ara').order === 'move', '선택하지 않은 아라는 아루가 지나온 길을 따라오기 시작')
+assert(walking.units.find((unit) => unit.id === 'ara').x === exploration.units.find((unit) => unit.id === 'ara').x && walking.units.find((unit) => unit.id === 'ara').y === exploration.units.find((unit) => unit.id === 'ara').y && walking.units.find((unit) => unit.id === 'ara').path.length === 0, '아루를 움직여도 아라는 독립적으로 현재 위치를 유지')
 assert(world.NATURE_GUIDE.some((entry) => entry.species === 'rabbit') && world.NATURE_GUIDE.some((entry) => entry.species === 'squirrel'), '숲토끼와 다람쥐는 자연 도감에 등록')
 assert(world.canObserveNature(exploration, 'rabbit') && world.canObserveNature(exploration, 'squirrel'), '숲토끼와 다람쥐는 시기 제한 없이 관찰 가능')
+let wildlifeFriend = world.newGame(7767)
+const quietWatch = world.interactWithNature(wildlifeFriend, 'rabbit', 'observe')
+assert(quietWatch.natureAffinity.rabbit === 1, '조용히 관찰하면 해당 생물의 친밀도가 저장')
+const offeredFood = world.interactWithNature(quietWatch, 'rabbit', 'feed')
+assert(offeredFood.stock.food === quietWatch.stock.food - 1 && offeredFood.natureAffinity.rabbit === 3, '먹이를 주면 식량을 소비하고 친밀도가 상승')
+const playfulFriend = world.interactWithNature(offeredFood, 'rabbit', 'play')
+assert(playfulFriend.natureAffinity.rabbit === 6 && playfulFriend.units.find((unit) => unit.id === 'aru').mood > offeredFood.units.find((unit) => unit.id === 'aru').mood, '친밀도가 쌓인 뒤 함께 놀면 친밀도와 기분이 상승')
+const noFoodFriend = world.interactWithNature({ ...wildlifeFriend, stock: { ...wildlifeFriend.stock, food: 0 } }, 'rabbit', 'feed')
+assert(noFoodFriend.natureAffinity?.rabbit == null && noFoodFriend.stock.food === 0, '먹이가 없으면 먹이 주기 보상을 지급하지 않음')
+
 const rabbitObserved = world.observeNature(exploration, 'rabbit')
 assert(rabbitObserved.natureDiscoveries.some((entry) => entry.species === 'rabbit'), '숲토끼 발견이 도감에 저장')
 const squirrelObserved = world.observeNature(rabbitObserved, 'squirrel')
 assert(squirrelObserved.natureDiscoveries.some((entry) => entry.species === 'squirrel'), '다람쥐 발견이 도감에 저장')
-console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 따라오기, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
+console.log('근거리 탐험 검사 통과: 조용한 방향 조작, 동료 독립 이동, 사슴·토끼·다람쥐·새·물고기·곤충·정원 관찰 규칙')
 
 // Terrain should form connected landscape regions rather than isolated tile noise.
 for (const seed of [123, 12345, 31415, 2026, 55555]) {
